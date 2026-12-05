@@ -1,0 +1,1708 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  Droplets,
+  Eraser,
+  Eye,
+  EyeOff,
+  Hand,
+  Maximize2,
+  Paintbrush,
+  RotateCcw,
+  RotateCw,
+  Scissors,
+  Shirt,
+  Sparkles,
+  SunMedium,
+  Undo2,
+  Wand2,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
+import {
+  AttireOption,
+  BgColorState,
+  BgRemoveState,
+  ClothesState,
+  CropTransform,
+  PaperPreset,
+  PassportStandard,
+  PhotoLandmarks,
+  PrintSettings,
+  SegmentationStage,
+  StudioStep,
+} from "../types/passport";
+import {
+  computeAttireLayout,
+  renderPassportComposite,
+  renderPrintSheet,
+} from "../utils/passportRenderer";
+import { applySkinRetouchStamp } from "../utils/skinRetouch";
+
+interface StudioPreviewProps {
+  activeStep: StudioStep;
+  sourceImg: HTMLImageElement;
+  matteCanvas: HTMLCanvasElement | null;
+  decontaminatedCanvas: HTMLCanvasElement | null;
+  brushMaskCanvas: HTMLCanvasElement | null;
+  smoothedSubjectCanvas: HTMLCanvasElement | null;
+  retouchCanvas: HTMLCanvasElement | null;
+  suitMaskCanvas: HTMLCanvasElement | null;
+  attireSprite: HTMLCanvasElement | null;
+  attireOption: AttireOption;
+  standard: PassportStandard;
+  paper: PaperPreset;
+  landmarks: PhotoLandmarks | null;
+  transform: CropTransform;
+  bgRemove: BgRemoveState;
+  bgColor: BgColorState;
+  clothes: ClothesState;
+  printSettings: PrintSettings;
+  segStage: SegmentationStage;
+  isAnalyzing: boolean;
+  suitHandlesVisible: boolean;
+  canUndoTouchUp: boolean;
+  onChangeSuitHandlesVisible: (visible: boolean) => void;
+  onUpdateTransform: (patch: Partial<CropTransform>) => void;
+  onUpdateBgRemove: (patch: Partial<BgRemoveState>) => void;
+  onUpdateBgColor: (patch: Partial<BgColorState>) => void;
+  onUpdateClothes: (patch: Partial<ClothesState>) => void;
+  onBrushStrokeStart: () => void;
+  onBrushStrokeEnd: () => void;
+  onUndoTouchUp: () => void;
+  onResetBrush: () => void;
+}
+
+export const StudioPreview: React.FC<StudioPreviewProps> = ({
+  activeStep,
+  sourceImg,
+  matteCanvas,
+  decontaminatedCanvas,
+  brushMaskCanvas,
+  smoothedSubjectCanvas,
+  retouchCanvas,
+  suitMaskCanvas,
+  attireSprite,
+  attireOption,
+  standard,
+  paper,
+  landmarks,
+  transform,
+  bgRemove,
+  bgColor,
+  clothes,
+  printSettings,
+  segStage,
+  isAnalyzing,
+  suitHandlesVisible,
+  canUndoTouchUp,
+  onChangeSuitHandlesVisible,
+  onUpdateTransform,
+  onUpdateBgRemove,
+  onUpdateBgColor,
+  onUpdateClothes,
+  onBrushStrokeStart,
+  onBrushStrokeEnd,
+  onUndoTouchUp,
+  onResetBrush,
+}) => {
+  const previewContainerRef = useRef<HTMLDivElement>(null);
+  const previewCanvasRef = useRef<HTMLCanvasElement>(null);
+  const wipeCanvasRef = useRef<HTMLCanvasElement>(null);
+  const sheetCanvasRef = useRef<HTMLCanvasElement>(null);
+  const dragRef = useRef<{
+    active: boolean;
+    startX: number;
+    startY: number;
+    origOffsetX: number;
+    origOffsetY: number;
+  }>({ active: false, startX: 0, startY: 0, origOffsetX: 0, origOffsetY: 0 });
+  const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchRef = useRef<{
+    active: boolean;
+    startDist: number;
+    startAngle: number;
+    startMidX: number;
+    startMidY: number;
+    origScale: number;
+    origRotation: number;
+    origOffsetX: number;
+    origOffsetY: number;
+  } | null>(null);
+  const handleDragRef = useRef<{
+    mode: "nw" | "ne" | "sw" | "se" | "n" | "s" | "w" | "e" | "rotate";
+    startX: number;
+    startY: number;
+    boxW: number;
+    boxH: number;
+    pivotClientX: number;
+    pivotClientY: number;
+    startTheta: number;
+    origClothes: ClothesState;
+  } | null>(null);
+  const [activeTransformLabel, setActiveTransformLabel] = useState<string | null>(null);
+  const isBrushingRef = useRef(false);
+  const lastBrushPtRef = useRef<{ x: number; y: number } | null>(null);
+  const [compareOriginal, setCompareOriginal] = useState(false);
+  const [lightingOpen, setLightingOpen] = useState(false);
+  const [touchUpOpen, setTouchUpOpen] = useState(false);
+  const [hoverBrushPos, setHoverBrushPos] = useState<{ x: number; y: number } | null>(null);
+  const prevCutoutReadyRef = useRef(false);
+  const [revealActive, setRevealActive] = useState(false);
+  const [revealAnimKey, setRevealAnimKey] = useState(0);
+
+  // Preview viewport zoom & pan (1x..4x, independent of passport crop export transform)
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const [previewZoom, setPreviewZoom] = useState(1);
+  const [previewPan, setPreviewPan] = useState({ x: 0, y: 0 });
+  const viewStateRef = useRef({ zoom: 1, panX: 0, panY: 0 });
+  const viewportPointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const viewportPinchRef = useRef<{
+    active: boolean;
+    startDist: number;
+    startMidX: number;
+    startMidY: number;
+    startZoom: number;
+    startPanX: number;
+    startPanY: number;
+  } | null>(null);
+  const viewportPanDragRef = useRef<{
+    active: boolean;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    origPanX: number;
+    origPanY: number;
+  } | null>(null);
+
+  const aspect = standard.widthMm / standard.heightMm;
+  const previewH = 680;
+  const previewW = Math.round(previewH * aspect);
+
+  // Hide suit adjustment box automatically when user clicks/taps outside the preview frame
+  useEffect(() => {
+    if (
+      activeStep !== "clothes" ||
+      clothes.attireId === "none" ||
+      !suitHandlesVisible ||
+      compareOriginal ||
+      bgRemove.brushMode !== "none"
+    ) {
+      return;
+    }
+
+    const handleDocPointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      if (previewContainerRef.current?.contains(target)) return;
+      if (target.closest("[data-suit-frame-keep]")) return;
+      onChangeSuitHandlesVisible(false);
+    };
+
+    document.addEventListener("pointerdown", handleDocPointerDown);
+    return () => document.removeEventListener("pointerdown", handleDocPointerDown);
+  }, [
+    activeStep,
+    clothes.attireId,
+    suitHandlesVisible,
+    compareOriginal,
+    bgRemove.brushMode,
+    onChangeSuitHandlesVisible,
+  ]);
+
+  const attireBox = useMemo(() => {
+    if (
+      activeStep !== "clothes" ||
+      clothes.attireId === "none" ||
+      !attireSprite ||
+      compareOriginal ||
+      !suitHandlesVisible ||
+      bgRemove.brushMode !== "none"
+    ) {
+      return null;
+    }
+
+    const layout = computeAttireLayout({
+      attireSprite,
+      attireOption,
+      landmarks,
+      transform,
+      clothes,
+      imgW: sourceImg.naturalWidth,
+      imgH: sourceImg.naturalHeight,
+      outputWidth: previewW,
+      outputHeight: previewH,
+    });
+
+    const clampNum = (v: number, min: number, max: number) =>
+      Math.max(min, Math.min(max, v));
+
+    const imgW = sourceImg.naturalWidth;
+    const imgH = sourceImg.naturalHeight;
+    const coverScale = Math.max(previewW / imgW, previewH / imgH);
+    const scale = coverScale * transform.zoom;
+    const rad = (transform.rotationDeg * Math.PI) / 180;
+    const drawCx = previewW * 0.5 + transform.offsetX * previewW;
+    const drawCy = previewH * 0.5 + transform.offsetY * previewH;
+
+    let chinOutY =
+      (1 - standard.eyeLineFromBottomPct + standard.headHeightPct * 0.56) * previewH;
+    if (landmarks?.faceDetected) {
+      const cxSrc = (landmarks.faceCenterX / 1000) * imgW - imgW * 0.5;
+      const cySrc = (landmarks.chinBottomY / 1000) * imgH - imgH * 0.5;
+      const rotChinY = cxSrc * Math.sin(rad) + cySrc * Math.cos(rad);
+      chinOutY = drawCy + rotChinY * scale;
+    }
+
+    const safeMinTop = clampNum(
+      Math.max(previewH * 0.68, chinOutY + 8),
+      previewH * 0.68,
+      previewH * 0.82
+    );
+
+    const shoulderHalf = layout.targetWidth * attireOption.shoulderSpanRatio * 0.44;
+    const visLeft = clampNum(
+      layout.pivotX - shoulderHalf,
+      previewW * 0.08,
+      previewW * 0.36
+    );
+    const visRight = clampNum(
+      layout.pivotX + shoulderHalf,
+      previewW * 0.64,
+      previewW * 0.92
+    );
+    const visTop = clampNum(
+      layout.finalY + layout.targetHeight * attireOption.collarTopRatio,
+      safeMinTop,
+      previewH * 0.83
+    );
+    const visBottom = clampNum(
+      layout.finalY + layout.targetHeight * 0.86,
+      visTop + 36,
+      previewH * 0.89
+    );
+
+    const visW = Math.max(24, visRight - visLeft);
+    const visH = Math.max(24, visBottom - visTop);
+
+    return {
+      leftPct: (visLeft / previewW) * 100,
+      topPct: (visTop / previewH) * 100,
+      widthPct: (visW / previewW) * 100,
+      heightPct: (visH / previewH) * 100,
+      pivotInBoxXPct: ((layout.pivotX - visLeft) / visW) * 100,
+      pivotInBoxYPct: ((layout.pivotY - visTop) / visH) * 100,
+      pivotPreviewXPct: layout.pivotX / previewW,
+      pivotPreviewYPct: layout.pivotY / previewH,
+    };
+  }, [
+    activeStep,
+    clothes,
+    attireSprite,
+    compareOriginal,
+    suitHandlesVisible,
+    bgRemove.brushMode,
+    attireOption,
+    landmarks,
+    transform,
+    standard.eyeLineFromBottomPct,
+    standard.headHeightPct,
+    sourceImg.naturalWidth,
+    sourceImg.naturalHeight,
+    previewW,
+    previewH,
+  ]);
+
+  const isScanningCutout =
+    activeStep === "bg-remove" &&
+    bgRemove.enabled &&
+    !compareOriginal &&
+    (segStage === "running-fast" || segStage === "modnet-ready");
+
+  const isCutoutReadyOnBgStep =
+    activeStep === "bg-remove" &&
+    bgRemove.enabled &&
+    !compareOriginal &&
+    !isScanningCutout &&
+    Boolean(matteCanvas);
+
+  useEffect(() => {
+    const wasReady = prevCutoutReadyRef.current;
+    prevCutoutReadyRef.current = isCutoutReadyOnBgStep;
+
+    if (!isCutoutReadyOnBgStep) {
+      setRevealActive(false);
+      return;
+    }
+
+    if (!wasReady) {
+      setRevealAnimKey((k) => k + 1);
+      setRevealActive(true);
+      const timer = window.setTimeout(() => setRevealActive(false), 520);
+      return () => window.clearTimeout(timer);
+    }
+  }, [isCutoutReadyOnBgStep]);
+
+  useEffect(() => {
+    if (!revealActive || !wipeCanvasRef.current) return;
+    renderPassportComposite({
+      targetCanvas: wipeCanvasRef.current,
+      sourceImg,
+      matteCanvas: null,
+      decontaminatedCanvas: null,
+      brushMaskCanvas: null,
+      smoothedSubjectCanvas,
+      retouchCanvas,
+      suitMaskCanvas: null,
+      attireSprite,
+      attireOption,
+      standard,
+      landmarks,
+      transform,
+      bgRemove: { ...bgRemove, enabled: false },
+      bgColor,
+      clothes,
+      outputWidth: previewW,
+      outputHeight: previewH,
+      transparentBg: false,
+    });
+    // Snapshot once per wipe animation trigger
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revealActive, revealAnimKey]);
+
+  // Render live single photo OR live print sheet
+  useEffect(() => {
+    const canvas = previewCanvasRef.current;
+    if (!canvas) return;
+
+    const showTransparentChecker =
+      activeStep === "bg-remove" &&
+      bgRemove.enabled &&
+      !compareOriginal &&
+      !isScanningCutout;
+
+    const effectiveBgRemove: BgRemoveState =
+      compareOriginal || isScanningCutout
+        ? { ...bgRemove, enabled: false }
+        : bgRemove;
+    const effectiveClothes: ClothesState = compareOriginal
+      ? { ...clothes, attireId: "none" }
+      : clothes;
+
+    renderPassportComposite({
+      targetCanvas: canvas,
+      sourceImg,
+      matteCanvas,
+      decontaminatedCanvas,
+      brushMaskCanvas,
+      smoothedSubjectCanvas: compareOriginal ? null : smoothedSubjectCanvas,
+      retouchCanvas: compareOriginal ? null : retouchCanvas,
+      suitMaskCanvas: compareOriginal ? null : suitMaskCanvas,
+      attireSprite,
+      attireOption,
+      standard,
+      landmarks,
+      transform,
+      bgRemove: effectiveBgRemove,
+      bgColor: compareOriginal
+        ? { color: "#FFFFFF", brightness: 0, contrast: 0, warmth: 0, faceSmooth: 0 }
+        : bgColor,
+      clothes: effectiveClothes,
+      outputWidth: previewW,
+      outputHeight: previewH,
+      transparentBg: showTransparentChecker,
+    });
+
+    if (
+      activeStep === "print" &&
+      printSettings.previewMode === "sheet" &&
+      sheetCanvasRef.current
+    ) {
+      // Render at crisp preview DPI (150 DPI keeps sheet canvas light and instant)
+      renderPrintSheet(
+        sheetCanvasRef.current,
+        canvas,
+        standard,
+        paper,
+        printSettings,
+        150
+      );
+    }
+  }, [
+    activeStep,
+    sourceImg,
+    matteCanvas,
+    decontaminatedCanvas,
+    brushMaskCanvas,
+    smoothedSubjectCanvas,
+    retouchCanvas,
+    suitMaskCanvas,
+    attireSprite,
+    attireOption,
+    standard,
+    paper,
+    landmarks,
+    transform,
+    bgRemove,
+    bgColor,
+    clothes,
+    printSettings,
+    compareOriginal,
+    isScanningCutout,
+    previewW,
+    previewH,
+  ]);
+
+  const clampViewportPan = (zoomVal: number, rawX: number, rawY: number) => {
+    const vp = viewportRef.current;
+    if (!vp || zoomVal <= 1) return { x: 0, y: 0 };
+    const rect = vp.getBoundingClientRect();
+    const maxX = ((zoomVal - 1) * rect.width) * 0.5;
+    const maxY = ((zoomVal - 1) * rect.height) * 0.5;
+    return {
+      x: Math.max(-maxX, Math.min(maxX, rawX)),
+      y: Math.max(-maxY, Math.min(maxY, rawY)),
+    };
+  };
+
+  const setViewportZoomAndPan = (
+    nextZoomRaw: number,
+    focalClientX?: number,
+    focalClientY?: number,
+    explicitPan?: { x: number; y: number }
+  ) => {
+    const nextZoom = Number(Math.max(1, Math.min(4, nextZoomRaw)).toFixed(3));
+    if (nextZoom <= 1.005) {
+      viewStateRef.current = { zoom: 1, panX: 0, panY: 0 };
+      setPreviewZoom(1);
+      setPreviewPan({ x: 0, y: 0 });
+      return;
+    }
+
+    let nextX = explicitPan?.x ?? viewStateRef.current.panX;
+    let nextY = explicitPan?.y ?? viewStateRef.current.panY;
+
+    if (
+      !explicitPan &&
+      typeof focalClientX === "number" &&
+      typeof focalClientY === "number" &&
+      viewportRef.current
+    ) {
+      const rect = viewportRef.current.getBoundingClientRect();
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.5;
+      const fx = focalClientX - cx;
+      const fy = focalClientY - cy;
+      const prevZ = Math.max(1, viewStateRef.current.zoom);
+      nextX = fx - ((fx - viewStateRef.current.panX) / prevZ) * nextZoom;
+      nextY = fy - ((fy - viewStateRef.current.panY) / prevZ) * nextZoom;
+    }
+
+    const clamped = clampViewportPan(nextZoom, nextX, nextY);
+    viewStateRef.current = { zoom: nextZoom, panX: clamped.x, panY: clamped.y };
+    setPreviewZoom(nextZoom);
+    setPreviewPan(clamped);
+  };
+
+  // Reset preview viewport zoom when a new photo loads or switching between single and print sheet
+  useEffect(() => {
+    viewStateRef.current = { zoom: 1, panX: 0, panY: 0 };
+    setPreviewZoom(1);
+    setPreviewPan({ x: 0, y: 0 });
+  }, [sourceImg, activeStep === "print" && printSettings.previewMode === "sheet"]);
+
+  // Non-passive mouse-wheel & desktop trackpad pinch zoom directly over the preview viewport
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+
+    const handleWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const speed = e.ctrlKey ? 0.012 : 0.0028;
+      const factor = Math.exp(-e.deltaY * speed);
+      const nextZoom = viewStateRef.current.zoom * factor;
+      setViewportZoomAndPan(nextZoom, e.clientX, e.clientY);
+    };
+
+    el.addEventListener("wheel", handleWheel, { passive: false });
+    return () => el.removeEventListener("wheel", handleWheel);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const paintBrushAtClientPoint = (clientX: number, clientY: number, isStart: boolean) => {
+    if (!previewCanvasRef.current) return;
+    const mode = bgRemove.brushMode;
+    if (mode === "none") return;
+
+    const rect = previewCanvasRef.current.getBoundingClientRect();
+    const outX = ((clientX - rect.left) / rect.width) * previewW;
+    const outY = ((clientY - rect.top) / rect.height) * previewH;
+
+    // Map output pixel coordinate back to source image coordinate -> working canvas coordinates
+    const imgW = sourceImg.naturalWidth;
+    const imgH = sourceImg.naturalHeight;
+    const coverScale = Math.max(previewW / imgW, previewH / imgH);
+    const scale = coverScale * transform.zoom;
+    const drawCx = previewW * 0.5 + transform.offsetX * previewW;
+    const drawCy = previewH * 0.5 + transform.offsetY * previewH;
+    const rad = (-transform.rotationDeg * Math.PI) / 180;
+
+    const dx = outX - drawCx;
+    const dy = outY - drawCy;
+    const unrotX = dx * Math.cos(rad) - dy * Math.sin(rad);
+    const unrotY = dx * Math.sin(rad) + dy * Math.cos(rad);
+    const srcX = unrotX / scale + imgW * 0.5;
+    const srcY = unrotY / scale + imgH * 0.5;
+
+    if (mode === "acne" || mode === "blackspot" || mode === "smooth") {
+      if (!retouchCanvas) return;
+      const rx = (srcX / imgW) * retouchCanvas.width;
+      const ry = (srcY / imgH) * retouchCanvas.height;
+      // Exact visual match: brushSize is display CSS diameter in preview px -> convert CSS radius cleanly
+      const radius =
+        (((bgRemove.brushSize * 0.5) / rect.width) * previewW) /
+        scale *
+        (retouchCanvas.width / imgW);
+      const baseSrc = smoothedSubjectCanvas ?? sourceImg;
+
+      if (isStart || !lastBrushPtRef.current) {
+        applySkinRetouchStamp({
+          tool: mode,
+          baseSource: baseSrc,
+          retouchCanvas,
+          cx: rx,
+          cy: ry,
+          radius,
+        });
+      } else {
+        // Interpolate continuous skin dabs for smoothing/spot sweeps
+        const dist = Math.hypot(rx - lastBrushPtRef.current.x, ry - lastBrushPtRef.current.y);
+        const stepSize = Math.max(2, radius * 0.45);
+        if (dist >= stepSize) {
+          applySkinRetouchStamp({
+            tool: mode,
+            baseSource: baseSrc,
+            retouchCanvas,
+            cx: rx,
+            cy: ry,
+            radius,
+          });
+        } else {
+          return;
+        }
+      }
+      lastBrushPtRef.current = { x: rx, y: ry };
+      onBrushStrokeEnd();
+      return;
+    }
+
+    if (mode === "cut-suit" || mode === "restore-suit") {
+      if (!attireSprite || !suitMaskCanvas || clothes.attireId === "none") return;
+      const layout = computeAttireLayout({
+        attireSprite,
+        attireOption,
+        landmarks,
+        transform,
+        clothes,
+        imgW,
+        imgH,
+        outputWidth: previewW,
+        outputHeight: previewH,
+      });
+
+      const pivotX = layout.finalX + layout.targetWidth * 0.5;
+      const pivotY = layout.finalY + layout.targetHeight * attireOption.collarTopRatio;
+      const suitRot = ((clothes.rotationDeg ?? 0) * Math.PI) / 180;
+      const sdx = outX - pivotX;
+      const sdy = outY - pivotY;
+      const sUnrotX = sdx * Math.cos(-suitRot) - sdy * Math.sin(-suitRot);
+      const sUnrotY = sdx * Math.sin(-suitRot) + sdy * Math.cos(-suitRot);
+      const localX = sUnrotX + layout.targetWidth * 0.5;
+      const localY = sUnrotY + layout.targetHeight * attireOption.collarTopRatio;
+
+      const sx = (localX / layout.targetWidth) * suitMaskCanvas.width;
+      const sy = (localY / layout.targetHeight) * suitMaskCanvas.height;
+
+      const rOut = ((bgRemove.brushSize * 0.5) / rect.width) * previewW;
+      const rx = (rOut / layout.targetWidth) * suitMaskCanvas.width;
+      const ry = (rOut / layout.targetHeight) * suitMaskCanvas.height;
+      const rSuit = Math.max(2.5, (rx + ry) * 0.5);
+
+      const sCtx = suitMaskCanvas.getContext("2d");
+      if (!sCtx) return;
+
+      const stampFeatheredDab = (px: number, py: number) => {
+        sCtx.save();
+        sCtx.globalCompositeOperation =
+          mode === "cut-suit" ? "source-over" : "destination-out";
+        const grad = sCtx.createRadialGradient(px, py, rSuit * 0.35, px, py, rSuit);
+        grad.addColorStop(0, "rgba(0, 0, 0, 1)");
+        grad.addColorStop(0.7, "rgba(0, 0, 0, 0.92)");
+        grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+        sCtx.fillStyle = grad;
+        sCtx.beginPath();
+        sCtx.arc(px, py, rSuit, 0, Math.PI * 2);
+        sCtx.fill();
+        sCtx.restore();
+      };
+
+      if (isStart || !lastBrushPtRef.current) {
+        stampFeatheredDab(sx, sy);
+      } else {
+        const prevX = lastBrushPtRef.current.x;
+        const prevY = lastBrushPtRef.current.y;
+        const dist = Math.hypot(sx - prevX, sy - prevY);
+        const step = Math.max(1.5, rSuit * 0.25);
+        const steps = Math.max(1, Math.ceil(dist / step));
+        for (let i = 1; i <= steps; i++) {
+          const t = i / steps;
+          stampFeatheredDab(prevX + (sx - prevX) * t, prevY + (sy - prevY) * t);
+        }
+      }
+
+      lastBrushPtRef.current = { x: sx, y: sy };
+      onBrushStrokeEnd();
+      return;
+    }
+
+    if (!brushMaskCanvas) return;
+    const bx = (srcX / imgW) * brushMaskCanvas.width;
+    const by = (srcY / imgH) * brushMaskCanvas.height;
+    const radius = (((bgRemove.brushSize * 0.5) / rect.width) * previewW) / scale * (brushMaskCanvas.width / imgW);
+
+    const bCtx = brushMaskCanvas.getContext("2d")!;
+    bCtx.save();
+    bCtx.lineCap = "round";
+    bCtx.lineJoin = "round";
+    bCtx.lineWidth = Math.max(4, radius * 2);
+
+    if (mode === "restore") {
+      bCtx.strokeStyle = "rgba(255, 40, 40, 1)";
+      bCtx.fillStyle = "rgba(255, 40, 40, 1)";
+    } else {
+      bCtx.strokeStyle = "rgba(40, 40, 255, 1)";
+      bCtx.fillStyle = "rgba(40, 40, 255, 1)";
+    }
+
+    if (isStart || !lastBrushPtRef.current) {
+      bCtx.beginPath();
+      bCtx.arc(bx, by, Math.max(2, radius), 0, Math.PI * 2);
+      bCtx.fill();
+    } else {
+      bCtx.beginPath();
+      bCtx.moveTo(lastBrushPtRef.current.x, lastBrushPtRef.current.y);
+      bCtx.lineTo(bx, by);
+      bCtx.stroke();
+    }
+    bCtx.restore();
+
+    lastBrushPtRef.current = { x: bx, y: by };
+    onBrushStrokeEnd();
+  };
+
+  const canBrushOnCanvas =
+    activeStep !== "print" &&
+    bgRemove.brushMode !== "none" &&
+    !compareOriginal;
+
+  const isViewportZoomed = previewZoom > 1.01;
+
+  const handleViewportPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("button")) return;
+
+    viewportPointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    // Two-finger pinch-to-zoom & two-finger pan on smartphones/tablets
+    if (viewportPointersRef.current.size === 2) {
+      const suitPinchActive =
+        activeStep === "clothes" &&
+        clothes.attireId !== "none" &&
+        !canBrushOnCanvas &&
+        viewStateRef.current.zoom <= 1.01;
+      if (suitPinchActive) return;
+
+      isBrushingRef.current = false;
+      dragRef.current.active = false;
+      viewportPanDragRef.current = null;
+
+      const pts = Array.from(viewportPointersRef.current.values());
+      const dx = pts[1].x - pts[0].x;
+      const dy = pts[1].y - pts[0].y;
+      viewportPinchRef.current = {
+        active: true,
+        startDist: Math.max(12, Math.hypot(dx, dy)),
+        startMidX: (pts[0].x + pts[1].x) * 0.5,
+        startMidY: (pts[0].y + pts[1].y) * 0.5,
+        startZoom: viewStateRef.current.zoom,
+        startPanX: viewStateRef.current.panX,
+        startPanY: viewStateRef.current.panY,
+      };
+      return;
+    }
+
+    // One-finger/mouse pan while zoomed in (outside brush mode and suit handles)
+    const allowSinglePan =
+      viewStateRef.current.zoom > 1.01 &&
+      !canBrushOnCanvas &&
+      (activeStep !== "clothes" || clothes.attireId === "none" || !suitHandlesVisible);
+
+    if (allowSinglePan && viewportPointersRef.current.size === 1) {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      viewportPanDragRef.current = {
+        active: true,
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        origPanX: viewStateRef.current.panX,
+        origPanY: viewStateRef.current.panY,
+      };
+    }
+  };
+
+  const handleViewportPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (viewportPointersRef.current.has(e.pointerId)) {
+      viewportPointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+
+    if (
+      viewportPinchRef.current?.active &&
+      viewportPointersRef.current.size === 2 &&
+      viewportRef.current
+    ) {
+      const pts = Array.from(viewportPointersRef.current.values());
+      const dx = pts[1].x - pts[0].x;
+      const dy = pts[1].y - pts[0].y;
+      const dist = Math.max(12, Math.hypot(dx, dy));
+      const midX = (pts[0].x + pts[1].x) * 0.5;
+      const midY = (pts[0].y + pts[1].y) * 0.5;
+
+      const pinch = viewportPinchRef.current;
+      const nextZoom = Math.max(1, Math.min(4, pinch.startZoom * (dist / pinch.startDist)));
+      const rect = viewportRef.current.getBoundingClientRect();
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.5;
+      const fx = pinch.startMidX - cx;
+      const fy = pinch.startMidY - cy;
+      const zoomPanX = fx - ((fx - pinch.startPanX) / pinch.startZoom) * nextZoom;
+      const zoomPanY = fy - ((fy - pinch.startPanY) / pinch.startZoom) * nextZoom;
+      const panX = zoomPanX + (midX - pinch.startMidX);
+      const panY = zoomPanY + (midY - pinch.startMidY);
+      setViewportZoomAndPan(nextZoom, undefined, undefined, { x: panX, y: panY });
+      return;
+    }
+
+    if (
+      viewportPanDragRef.current?.active &&
+      viewportPanDragRef.current.pointerId === e.pointerId
+    ) {
+      const pan = viewportPanDragRef.current;
+      setViewportZoomAndPan(viewStateRef.current.zoom, undefined, undefined, {
+        x: pan.origPanX + (e.clientX - pan.startX),
+        y: pan.origPanY + (e.clientY - pan.startY),
+      });
+    }
+  };
+
+  const handleViewportPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    viewportPointersRef.current.delete(e.pointerId);
+    if (viewportPointersRef.current.size < 2) {
+      viewportPinchRef.current = null;
+    }
+    if (viewportPanDragRef.current?.pointerId === e.pointerId) {
+      viewportPanDragRef.current = null;
+    }
+  };
+
+  const handleViewportDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("button") || canBrushOnCanvas) return;
+    if (viewStateRef.current.zoom > 1.05) {
+      setViewportZoomAndPan(1);
+    } else {
+      setViewportZoomAndPan(2.2, e.clientX, e.clientY);
+    }
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (viewportPointersRef.current.size >= 2) return;
+
+    if (canBrushOnCanvas) {
+      isBrushingRef.current = true;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      onBrushStrokeStart();
+      paintBrushAtClientPoint(e.clientX, e.clientY, true);
+      return;
+    }
+
+    if (viewStateRef.current.zoom > 1.01 && activeStep !== "clothes") {
+      return;
+    }
+
+    if (activeStep === "clothes" && clothes.attireId !== "none" && !compareOriginal) {
+      if (viewStateRef.current.zoom > 1.01 && !suitHandlesVisible) {
+        return;
+      }
+      if (!suitHandlesVisible) {
+        onChangeSuitHandlesVisible(true);
+      }
+      e.currentTarget.setPointerCapture(e.pointerId);
+      activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (activePointersRef.current.size === 2) {
+        const pts = Array.from(activePointersRef.current.values());
+        const dx = pts[1].x - pts[0].x;
+        const dy = pts[1].y - pts[0].y;
+        dragRef.current.active = false;
+        pinchRef.current = {
+          active: true,
+          startDist: Math.max(12, Math.hypot(dx, dy)),
+          startAngle: Math.atan2(dy, dx),
+          startMidX: (pts[0].x + pts[1].x) * 0.5,
+          startMidY: (pts[0].y + pts[1].y) * 0.5,
+          origScale: clothes.scale,
+          origRotation: clothes.rotationDeg,
+          origOffsetX: clothes.offsetX,
+          origOffsetY: clothes.offsetY,
+        };
+        return;
+      }
+
+      if (activePointersRef.current.size === 1) {
+        pinchRef.current = null;
+        dragRef.current = {
+          active: true,
+          startX: e.clientX,
+          startY: e.clientY,
+          origOffsetX: clothes.offsetX,
+          origOffsetY: clothes.offsetY,
+        };
+      }
+      return;
+    }
+
+    if (activeStep === "crop") {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      dragRef.current = {
+        active: true,
+        startX: e.clientX,
+        startY: e.clientY,
+        origOffsetX: transform.offsetX,
+        origOffsetY: transform.offsetY,
+      };
+    }
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (viewportPinchRef.current?.active || viewportPanDragRef.current?.active) {
+      return;
+    }
+    if (canBrushOnCanvas && previewContainerRef.current) {
+      const rect = previewContainerRef.current.getBoundingClientRect();
+      const z = Math.max(1, viewStateRef.current.zoom);
+      setHoverBrushPos({
+        x: (e.clientX - rect.left) / z,
+        y: (e.clientY - rect.top) / z,
+      });
+    } else if (hoverBrushPos) {
+      setHoverBrushPos(null);
+    }
+
+    if (isBrushingRef.current && canBrushOnCanvas) {
+      paintBrushAtClientPoint(e.clientX, e.clientY, false);
+      return;
+    }
+
+    if (
+      activeStep === "clothes" &&
+      clothes.attireId !== "none" &&
+      activePointersRef.current.has(e.pointerId)
+    ) {
+      activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (pinchRef.current?.active && activePointersRef.current.size === 2 && previewCanvasRef.current) {
+        const rect = previewCanvasRef.current.getBoundingClientRect();
+        const pts = Array.from(activePointersRef.current.values());
+        const dx = pts[1].x - pts[0].x;
+        const dy = pts[1].y - pts[0].y;
+        const dist = Math.max(12, Math.hypot(dx, dy));
+        const angle = Math.atan2(dy, dx);
+        const midX = (pts[0].x + pts[1].x) * 0.5;
+        const midY = (pts[0].y + pts[1].y) * 0.5;
+
+        const dAngle = Math.atan2(
+          Math.sin(angle - pinchRef.current.startAngle),
+          Math.cos(angle - pinchRef.current.startAngle)
+        );
+        const nextScale = Number(
+          Math.max(0.55, Math.min(1.65, pinchRef.current.origScale * (dist / pinchRef.current.startDist))).toFixed(2)
+        );
+        const nextRot = Number(
+          Math.max(-12, Math.min(12, pinchRef.current.origRotation + (dAngle * 180) / Math.PI)).toFixed(1)
+        );
+        const nextOffX = Number(
+          Math.max(
+            -0.25,
+            Math.min(0.25, pinchRef.current.origOffsetX + (midX - pinchRef.current.startMidX) / rect.width)
+          ).toFixed(3)
+        );
+        const nextOffY = Number(
+          Math.max(
+            -0.22,
+            Math.min(0.22, pinchRef.current.origOffsetY + (midY - pinchRef.current.startMidY) / rect.height)
+          ).toFixed(3)
+        );
+
+        setActiveTransformLabel(`${Math.round(nextScale * 100)}% · ${nextRot > 0 ? "+" : ""}${nextRot}°`);
+        onUpdateClothes({
+          scale: nextScale,
+          rotationDeg: nextRot,
+          offsetX: nextOffX,
+          offsetY: nextOffY,
+        });
+        return;
+      }
+    }
+
+    if (!dragRef.current.active || !previewCanvasRef.current) return;
+    const rect = previewCanvasRef.current.getBoundingClientRect();
+    const dxNorm = (e.clientX - dragRef.current.startX) / rect.width;
+    const dyNorm = (e.clientY - dragRef.current.startY) / rect.height;
+
+    if (activeStep === "crop") {
+      onUpdateTransform({
+        offsetX: Math.max(-0.45, Math.min(0.45, dragRef.current.origOffsetX + dxNorm)),
+        offsetY: Math.max(-0.45, Math.min(0.45, dragRef.current.origOffsetY + dyNorm)),
+      });
+    } else if (activeStep === "clothes" && clothes.attireId !== "none") {
+      const nextOffX = Number(Math.max(-0.25, Math.min(0.25, dragRef.current.origOffsetX + dxNorm)).toFixed(3));
+      const nextOffY = Number(Math.max(-0.22, Math.min(0.22, dragRef.current.origOffsetY + dyNorm)).toFixed(3));
+      setActiveTransformLabel(`Pos ${Math.round(nextOffX * 100)}%, ${Math.round(nextOffY * 100)}%`);
+      onUpdateClothes({
+        offsetX: nextOffX,
+        offsetY: nextOffY,
+      });
+    }
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    isBrushingRef.current = false;
+    activePointersRef.current.delete(e.pointerId);
+    if (activePointersRef.current.size < 2) {
+      pinchRef.current = null;
+    }
+    if (activePointersRef.current.size === 0) {
+      dragRef.current.active = false;
+      setActiveTransformLabel(null);
+    }
+    lastBrushPtRef.current = null;
+  };
+
+  const handleTransformHandleDown = (
+    mode: "nw" | "ne" | "sw" | "se" | "n" | "s" | "w" | "e" | "rotate",
+    e: React.PointerEvent<HTMLButtonElement>
+  ) => {
+    e.stopPropagation();
+    e.preventDefault();
+    if (!previewContainerRef.current || !attireBox) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+
+    const rect = previewContainerRef.current.getBoundingClientRect();
+    const boxW = (attireBox.widthPct / 100) * rect.width;
+    const boxH = (attireBox.heightPct / 100) * rect.height;
+    const pivotClientX = rect.left + attireBox.pivotPreviewXPct * rect.width;
+    const pivotClientY = rect.top + attireBox.pivotPreviewYPct * rect.height;
+
+    handleDragRef.current = {
+      mode,
+      startX: e.clientX,
+      startY: e.clientY,
+      boxW: Math.max(40, boxW),
+      boxH: Math.max(40, boxH),
+      pivotClientX,
+      pivotClientY,
+      startTheta: Math.atan2(e.clientY - pivotClientY, e.clientX - pivotClientX),
+      origClothes: { ...clothes },
+    };
+  };
+
+  const handleTransformHandleMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const drag = handleDragRef.current;
+    if (!drag) return;
+    e.stopPropagation();
+
+    const { mode, origClothes, boxW, boxH, pivotClientX, pivotClientY, startTheta } = drag;
+
+    if (mode === "rotate") {
+      const curTheta = Math.atan2(e.clientY - pivotClientY, e.clientX - pivotClientX);
+      const deltaRad = Math.atan2(
+        Math.sin(curTheta - startTheta),
+        Math.cos(curTheta - startTheta)
+      );
+      const nextRot = Number(
+        Math.max(-12, Math.min(12, origClothes.rotationDeg + (deltaRad * 180) / Math.PI)).toFixed(1)
+      );
+      setActiveTransformLabel(`Tilt ${nextRot > 0 ? "+" : ""}${nextRot}°`);
+      onUpdateClothes({ rotationDeg: nextRot });
+      return;
+    }
+
+    const dx = e.clientX - drag.startX;
+    const dy = e.clientY - drag.startY;
+    const rad = (-origClothes.rotationDeg * Math.PI) / 180;
+    const localDx = dx * Math.cos(rad) - dy * Math.sin(rad);
+    const localDy = dx * Math.sin(rad) + dy * Math.cos(rad);
+
+    if (mode === "e" || mode === "w") {
+      const sign = mode === "e" ? 1 : -1;
+      const nextWidth = Number(
+        Math.max(
+          0.7,
+          Math.min(1.4, origClothes.widthScale * (1 + (sign * localDx * 1.65) / boxW))
+        ).toFixed(2)
+      );
+      setActiveTransformLabel(`Width ${Math.round(nextWidth * 100)}%`);
+      onUpdateClothes({ widthScale: nextWidth });
+      return;
+    }
+
+    if (mode === "n" || mode === "s") {
+      const sign = mode === "s" ? 1 : -1;
+      const nextHeight = Number(
+        Math.max(
+          0.75,
+          Math.min(1.35, origClothes.heightScale * (1 + (sign * localDy * 1.65) / boxH))
+        ).toFixed(2)
+      );
+      setActiveTransformLabel(`Height ${Math.round(nextHeight * 100)}%`);
+      onUpdateClothes({ heightScale: nextHeight });
+      return;
+    }
+
+    // 4 Corner handles -> smooth proportional overall resize from any corner
+    const sx = mode === "ne" || mode === "se" ? 1 : -1;
+    const sy = mode === "sw" || mode === "se" ? 1 : -1;
+    const diagDelta = ((sx * localDx) / boxW + (sy * localDy) / boxH) * 0.9;
+    const nextScale = Number(
+      Math.max(0.55, Math.min(1.65, origClothes.scale * (1 + diagDelta))).toFixed(2)
+    );
+    setActiveTransformLabel(`Size ${Math.round(nextScale * 100)}%`);
+    onUpdateClothes({ scale: nextScale });
+  };
+
+  const handleTransformHandleUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    handleDragRef.current = null;
+    setActiveTransformLabel(null);
+  };
+
+  const showPrintSheet = activeStep === "print" && printSettings.previewMode === "sheet";
+  const showChecker =
+    activeStep === "bg-remove" &&
+    bgRemove.enabled &&
+    !compareOriginal &&
+    !isScanningCutout;
+
+  return (
+    <div className="bg-white border border-slate-200 rounded-xl p-2 sm:p-3 flex flex-col items-center">
+      {/* Top Preview Metadata & Quick Compare */}
+      <div className="w-full flex flex-wrap items-center justify-between gap-1.5 pb-1.5 mb-1.5 border-b border-slate-100 text-[11px] text-slate-600">
+        <div className="flex items-center gap-1 min-w-0">
+          <span className="font-semibold text-slate-900 truncate">
+            {standard.country}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span className="font-mono tabular-nums whitespace-nowrap">
+            {standard.widthMm}×{standard.heightMm}
+          </span>
+          {isAnalyzing && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="text-blue-700 font-medium">Aligning...</span>
+            </>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1 flex-wrap justify-end">
+          {activeStep !== "print" && (
+            <button
+              type="button"
+              data-suit-frame-keep="true"
+              onClick={() => {
+                const next = !(touchUpOpen || bgRemove.brushMode !== "none");
+                setTouchUpOpen(next);
+                if (!next && bgRemove.brushMode !== "none") {
+                  onUpdateBgRemove({ brushMode: "none" });
+                } else if (next && bgRemove.brushMode === "none") {
+                  onUpdateBgRemove({
+                    brushMode:
+                      activeStep === "clothes" && clothes.attireId !== "none"
+                        ? "cut-suit"
+                        : "acne",
+                  });
+                }
+              }}
+              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md font-medium transition-colors ${
+                touchUpOpen || bgRemove.brushMode !== "none"
+                  ? "bg-blue-700 text-white"
+                  : "bg-slate-100 hover:bg-slate-200 text-slate-700"
+              }`}
+            >
+              <Sparkles className="w-3 h-3" aria-hidden="true" />
+              <span>Touch-Up</span>
+            </button>
+          )}
+          {activeStep === "clothes" &&
+            clothes.attireId !== "none" &&
+            !compareOriginal &&
+            bgRemove.brushMode === "none" && (
+              <button
+                type="button"
+                data-suit-frame-keep="true"
+                onClick={() => onChangeSuitHandlesVisible(!suitHandlesVisible)}
+                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md font-medium transition-colors ${
+                  suitHandlesVisible
+                    ? "bg-blue-50 text-blue-700 hover:bg-blue-100"
+                    : "bg-slate-100 hover:bg-slate-200 text-slate-700"
+                }`}
+              >
+                {suitHandlesVisible ? (
+                  <EyeOff className="w-3 h-3" aria-hidden="true" />
+                ) : (
+                  <Maximize2 className="w-3 h-3" aria-hidden="true" />
+                )}
+                <span>{suitHandlesVisible ? "Hide Frame" : "Show Frame"}</span>
+              </button>
+            )}
+          <button
+            type="button"
+            data-suit-frame-keep="true"
+            onClick={() => setCompareOriginal((v) => !v)}
+            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md font-medium transition-colors ${
+              compareOriginal
+                ? "bg-slate-900 text-white"
+                : "bg-slate-100 hover:bg-slate-200 text-slate-700"
+            }`}
+          >
+            {compareOriginal ? (
+              <EyeOff className="w-3 h-3" aria-hidden="true" />
+            ) : (
+              <Eye className="w-3 h-3" aria-hidden="true" />
+            )}
+            <span>{compareOriginal ? "Original" : "Compare"}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Compact Multi-Tool Touch-Up Bar right above Photo Preview */}
+      {activeStep !== "print" && (touchUpOpen || bgRemove.brushMode !== "none") && (
+        <div
+          data-suit-frame-keep="true"
+          className="w-full mb-1.5 p-1.5 bg-slate-50 border border-slate-200 rounded-lg space-y-1.5 print:hidden"
+        >
+          <div
+            className={`grid gap-1 ${
+              clothes.attireId !== "none"
+                ? "grid-cols-4"
+                : "grid-cols-3 sm:grid-cols-6"
+            }`}
+          >
+            {(
+              [
+                { id: "none", label: "Hand", icon: Hand },
+                { id: "acne", label: "Acne", icon: Sparkles },
+                { id: "blackspot", label: "Spot", icon: Wand2 },
+                { id: "smooth", label: "Smooth", icon: Droplets },
+                ...(clothes.attireId !== "none"
+                  ? ([
+                      { id: "cut-suit", label: "Cut Suit", icon: Scissors },
+                      { id: "restore-suit", label: "Fix Suit", icon: Shirt },
+                    ] as const)
+                  : []),
+                { id: "erase", label: "Erase", icon: Eraser },
+                { id: "restore", label: "Restore", icon: Paintbrush },
+              ] as const
+            ).map((tool) => {
+              const Icon = tool.icon;
+              const active = bgRemove.brushMode === tool.id;
+              return (
+                <button
+                  key={tool.id}
+                  type="button"
+                  onClick={() => onUpdateBgRemove({ brushMode: tool.id })}
+                  className={`inline-flex items-center justify-center gap-1 min-h-[26px] px-1.5 py-0.5 rounded-md text-[10px] font-semibold border transition-colors ${
+                    active
+                      ? tool.id === "none"
+                        ? "bg-slate-900 text-white border-slate-900"
+                        : "bg-blue-700 text-white border-blue-700"
+                      : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
+                  }`}
+                >
+                  <Icon className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{tool.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center justify-between gap-2 text-[10px]">
+            {bgRemove.brushMode !== "none" ? (
+              <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                <span className="text-slate-600 shrink-0">Size</span>
+                <input
+                  type="range"
+                  min={6}
+                  max={48}
+                  step={2}
+                  value={bgRemove.brushSize}
+                  onChange={(e) =>
+                    onUpdateBgRemove({ brushSize: Number(e.target.value) })
+                  }
+                  aria-label="Touch-up brush size"
+                  className="w-full studio-slider"
+                />
+                <span className="font-mono tabular-nums text-slate-700 shrink-0 w-6 text-right">
+                  {bgRemove.brushSize}
+                </span>
+              </div>
+            ) : (
+              <span className="text-slate-500">
+                {clothes.attireId !== "none"
+                  ? "Tap Cut Suit, Acne, or Spot"
+                  : "Tap Acne or Spot on face"}
+              </span>
+            )}
+
+            <div className="flex items-center gap-1 shrink-0">
+              {canUndoTouchUp && (
+                <button
+                  type="button"
+                  onClick={onUndoTouchUp}
+                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 min-h-[22px] rounded border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-medium"
+                >
+                  <Undo2 className="w-2.5 h-2.5" aria-hidden="true" />
+                  <span>Undo</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  onResetBrush();
+                  onUpdateBgColor({ faceSmooth: 0 });
+                }}
+                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 min-h-[22px] rounded border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-medium"
+              >
+                <RotateCcw className="w-2.5 h-2.5" aria-hidden="true" />
+                <span>Clear</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTouchUpOpen(false);
+                  onUpdateBgRemove({ brushMode: "none" });
+                }}
+                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 min-h-[22px] rounded bg-slate-900 text-white font-medium"
+              >
+                <Check className="w-2.5 h-2.5" aria-hidden="true" />
+                <span>Done</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Whole-Face Skin Smoothness slider */}
+          <div className="flex items-center gap-2 pt-1 border-t border-slate-200/70 text-[10px]">
+            <span className="font-medium text-slate-700 shrink-0">Face Smooth</span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={bgColor.faceSmooth}
+              onChange={(e) =>
+                onUpdateBgColor({ faceSmooth: Number(e.target.value) })
+              }
+              aria-label="Face skin smoothness level"
+              className="w-full studio-slider"
+            />
+            <span className="font-mono tabular-nums text-slate-700 shrink-0 w-7 text-right">
+              {bgColor.faceSmooth}%
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Compact Interactive Canvas Frame with Smartphone Pinch & Desktop Wheel/Button Zoom */}
+      <div className="w-full bg-slate-100/80 rounded-lg p-1.5 sm:p-2.5 space-y-1.5">
+        <div
+          ref={viewportRef}
+          onPointerDown={handleViewportPointerDown}
+          onPointerMove={handleViewportPointerMove}
+          onPointerUp={handleViewportPointerUp}
+          onPointerCancel={handleViewportPointerUp}
+          onDoubleClick={handleViewportDoubleClick}
+          className={`w-full flex items-center justify-center overflow-hidden touch-none rounded-md ${
+            isViewportZoomed && !canBrushOnCanvas
+              ? "cursor-grab active:cursor-grabbing"
+              : ""
+          }`}
+        >
+          <div
+            className="w-full flex items-center justify-center will-change-transform"
+            style={{
+              transform: `translate3d(${previewPan.x}px, ${previewPan.y}px, 0) scale(${previewZoom})`,
+              transformOrigin: "center center",
+              transition:
+                viewportPinchRef.current?.active || viewportPanDragRef.current?.active
+                  ? "none"
+                  : "transform 120ms cubic-bezier(0.16, 1, 0.3, 1)",
+            }}
+          >
+            {/* Single Photo Canvas */}
+            <div
+              ref={previewContainerRef}
+              className={`relative shadow-sm rounded-sm overflow-hidden border border-slate-300/80 select-none ${
+                showChecker ? "checkerboard-bg" : "bg-white"
+              } ${showPrintSheet ? "hidden" : "block"}`}
+              style={{
+                width: `min(100%, clamp(${Math.round(175 * aspect)}px, 42vw, ${Math.round(235 * aspect)}px))`,
+                aspectRatio: `${standard.widthMm} / ${standard.heightMm}`,
+              }}
+            >
+              <canvas
+                ref={previewCanvasRef}
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={handlePointerUp}
+                onPointerLeave={() => setHoverBrushPos(null)}
+                onPointerCancel={handlePointerUp}
+                className={`w-full h-full block touch-none ${
+                  canBrushOnCanvas
+                    ? "cursor-none"
+                    : isViewportZoomed
+                      ? "cursor-grab active:cursor-grabbing"
+                      : activeStep === "crop" || (activeStep === "clothes" && clothes.attireId !== "none")
+                        ? "cursor-grab active:cursor-grabbing"
+                        : "cursor-default"
+                }`}
+              />
+
+          {/* Studio Scanning Beam Overlay during Auto Background Removal */}
+          {isScanningCutout && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 overflow-hidden bg-slate-950/10"
+            >
+              <div className="absolute inset-0 bg-gradient-to-b from-blue-500/10 via-transparent to-cyan-400/10 animate-pulse" />
+              <div className="absolute left-0 right-0 h-1 bg-gradient-to-r from-cyan-400 via-blue-500 to-cyan-400 shadow-[0_0_18px_5px_rgba(59,130,246,0.75)] animate-bg-scan-beam" />
+            </div>
+          )}
+
+          {/* Top-to-Bottom Wipe Reveal directly unveiling Final Cutout Photo */}
+          {revealActive && !isScanningCutout && (
+            <>
+              <canvas
+                key={`wipe-${revealAnimKey}`}
+                ref={wipeCanvasRef}
+                className="pointer-events-none absolute inset-0 w-full h-full block animate-bg-wipe-reveal"
+              />
+              <div
+                key={`beam-${revealAnimKey}`}
+                aria-hidden="true"
+                className="pointer-events-none absolute left-0 right-0 h-1 bg-gradient-to-r from-cyan-400 via-blue-500 to-cyan-400 shadow-[0_0_18px_5px_rgba(59,130,246,0.75)] animate-bg-wipe-line"
+              />
+            </>
+          )}
+
+          {/* Live Touch-Up Brush Circle Indicator */}
+          {canBrushOnCanvas && hoverBrushPos && (
+            <div
+              className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full border border-white ring-1 ring-slate-900/80 shadow-xs"
+              style={{
+                left: `${hoverBrushPos.x}px`,
+                top: `${hoverBrushPos.y}px`,
+                width: `${bgRemove.brushSize / previewZoom}px`,
+                height: `${bgRemove.brushSize / previewZoom}px`,
+              }}
+            />
+          )}
+
+          {/* Interactive Suit Transform Handles (Step 4: corners, edges, rotate, pinch/drag) */}
+          {attireBox && (
+            <div
+              className="absolute inset-0 pointer-events-none print:hidden"
+              aria-label="Suit transform handles"
+            >
+              <div
+                className="absolute border-x border-b border-dashed border-blue-500/60 rounded-b-sm"
+                style={{
+                  left: `${attireBox.leftPct}%`,
+                  top: `${attireBox.topPct}%`,
+                  width: `${attireBox.widthPct}%`,
+                  height: `${attireBox.heightPct}%`,
+                  transform: `rotate(${clothes.rotationDeg}deg)`,
+                  transformOrigin: `${attireBox.pivotInBoxXPct}% ${attireBox.pivotInBoxYPct}%`,
+                }}
+              >
+                {/* Rotate handle placed cleanly at bottom chest edge so nothing ever crosses the face */}
+                <button
+                  type="button"
+                  aria-label="Rotate suit"
+                  onPointerDown={(e) => handleTransformHandleDown("rotate", e)}
+                  onPointerMove={handleTransformHandleMove}
+                  onPointerUp={handleTransformHandleUp}
+                  onPointerCancel={handleTransformHandleUp}
+                  className="pointer-events-auto touch-none absolute left-1/2 top-[calc(100%+18px)] -translate-x-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center cursor-grab active:cursor-grabbing"
+                >
+                  <span className="w-6 h-6 rounded-full bg-blue-600 text-white border-2 border-white shadow-md flex items-center justify-center">
+                    <RotateCw className="w-3 h-3" aria-hidden="true" />
+                  </span>
+                </button>
+
+                {/* 4 Corner Handles (Overall Proportional Resize) */}
+                {(
+                  [
+                    { mode: "nw", pos: "left-0 top-0", cursor: "cursor-nwse-resize", label: "Resize top-left corner" },
+                    { mode: "ne", pos: "left-full top-0", cursor: "cursor-nesw-resize", label: "Resize top-right corner" },
+                    { mode: "sw", pos: "left-0 top-full", cursor: "cursor-nesw-resize", label: "Resize bottom-left corner" },
+                    { mode: "se", pos: "left-full top-full", cursor: "cursor-nwse-resize", label: "Resize bottom-right corner" },
+                  ] as const
+                ).map((h) => (
+                  <button
+                    key={h.mode}
+                    type="button"
+                    aria-label={h.label}
+                    onPointerDown={(e) => handleTransformHandleDown(h.mode, e)}
+                    onPointerMove={handleTransformHandleMove}
+                    onPointerUp={handleTransformHandleUp}
+                    onPointerCancel={handleTransformHandleUp}
+                    className={`pointer-events-auto touch-none absolute ${h.pos} -translate-x-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center ${h.cursor}`}
+                  >
+                    <span className="w-3.5 h-3.5 rounded-full bg-white border-2 border-blue-600 shadow-md" />
+                  </button>
+                ))}
+
+                {/* 4 Edge Handles (Width & Height Stretch) */}
+                <button
+                  type="button"
+                  aria-label="Stretch suit top height"
+                  onPointerDown={(e) => handleTransformHandleDown("n", e)}
+                  onPointerMove={handleTransformHandleMove}
+                  onPointerUp={handleTransformHandleUp}
+                  onPointerCancel={handleTransformHandleUp}
+                  className="pointer-events-auto touch-none absolute left-1/2 top-0 -translate-x-1/2 -translate-y-1/2 w-10 h-8 flex items-center justify-center cursor-ns-resize"
+                >
+                  <span className="w-3.5 h-2 rounded-full bg-blue-600/90 border border-white shadow" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Stretch suit bottom height"
+                  onPointerDown={(e) => handleTransformHandleDown("s", e)}
+                  onPointerMove={handleTransformHandleMove}
+                  onPointerUp={handleTransformHandleUp}
+                  onPointerCancel={handleTransformHandleUp}
+                  className="pointer-events-auto touch-none absolute left-1/2 top-full -translate-x-1/2 -translate-y-1/2 w-10 h-8 flex items-center justify-center cursor-ns-resize"
+                >
+                  <span className="w-4 h-2 rounded-full bg-blue-600/90 border border-white shadow" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Stretch suit left shoulder width"
+                  onPointerDown={(e) => handleTransformHandleDown("w", e)}
+                  onPointerMove={handleTransformHandleMove}
+                  onPointerUp={handleTransformHandleUp}
+                  onPointerCancel={handleTransformHandleUp}
+                  className="pointer-events-auto touch-none absolute left-0 top-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-10 flex items-center justify-center cursor-ew-resize"
+                >
+                  <span className="w-2.5 h-5 rounded-full bg-white border-2 border-blue-600 shadow" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Stretch suit right shoulder width"
+                  onPointerDown={(e) => handleTransformHandleDown("e", e)}
+                  onPointerMove={handleTransformHandleMove}
+                  onPointerUp={handleTransformHandleUp}
+                  onPointerCancel={handleTransformHandleUp}
+                  className="pointer-events-auto touch-none absolute left-full top-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-10 flex items-center justify-center cursor-ew-resize"
+                >
+                  <span className="w-2.5 h-5 rounded-full bg-white border-2 border-blue-600 shadow" />
+                </button>
+              </div>
+
+              {activeTransformLabel && (
+                <div className="absolute top-2.5 left-1/2 -translate-x-1/2 px-2.5 py-1 rounded-md bg-slate-900/85 text-white text-[11px] font-mono tabular-nums shadow">
+                  {activeTransformLabel}
+                </div>
+              )}
+            </div>
+          )}
+
+        </div>
+
+        {/* Multi-Copy Print Sheet Preview (Step 5 sheet mode) */}
+        {showPrintSheet && (
+          <div id="print-sheet-target" className="w-full flex justify-center">
+            <canvas
+              ref={sheetCanvasRef}
+              className="max-w-full max-h-[205px] sm:max-h-[270px] w-auto h-auto rounded shadow-sm border border-slate-300 bg-white touch-none"
+            />
+          </div>
+        )}
+          </div>
+        </div>
+
+        {/* Compact Preview Zoom Controls (- / 100% / +) for Desktop & Smartphone */}
+        <div className="flex items-center justify-center gap-1 print:hidden">
+          <button
+            type="button"
+            disabled={previewZoom <= 1.01}
+            onClick={() => setViewportZoomAndPan(previewZoom - 0.4)}
+            aria-label="Zoom out preview"
+            className="inline-flex items-center justify-center w-8 h-7 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 disabled:opacity-40 transition-colors"
+          >
+            <ZoomOut className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewportZoomAndPan(1)}
+            aria-label="Reset preview zoom"
+            className={`inline-flex items-center justify-center min-w-[52px] h-7 px-2 rounded-md border text-[11px] font-mono tabular-nums transition-colors ${
+              isViewportZoomed
+                ? "border-blue-300 bg-blue-50 text-blue-700 font-semibold hover:bg-blue-100"
+                : "border-slate-200 bg-white text-slate-600"
+            }`}
+          >
+            {Math.round(previewZoom * 100)}%
+          </button>
+          <button
+            type="button"
+            disabled={previewZoom >= 3.99}
+            onClick={() => setViewportZoomAndPan(previewZoom + 0.4)}
+            aria-label="Zoom in preview"
+            className="inline-flex items-center justify-center w-8 h-7 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 disabled:opacity-40 transition-colors"
+          >
+            <ZoomIn className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      {/* Compact Studio Lighting Balance directly below photo preview */}
+      <div className="w-full mt-1 pt-1 border-t border-slate-100 print:hidden">
+        <div className="flex items-center justify-between gap-1.5">
+          <button
+            type="button"
+            onClick={() => setLightingOpen((v) => !v)}
+            aria-expanded={lightingOpen}
+            className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 hover:text-blue-700 transition-colors min-h-[22px]"
+          >
+            <SunMedium className="w-3 h-3 text-blue-700 shrink-0" aria-hidden="true" />
+            <span>Lighting</span>
+            {lightingOpen ? (
+              <ChevronUp className="w-3 h-3 text-slate-400" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="w-3 h-3 text-slate-400" aria-hidden="true" />
+            )}
+          </button>
+
+          <div className="flex items-center gap-1.5">
+            {!lightingOpen && (
+              <button
+                type="button"
+                onClick={() => setLightingOpen(true)}
+                className="text-[10px] font-mono tabular-nums text-slate-500 hover:text-slate-800 px-1 py-0.5 rounded bg-slate-50"
+              >
+                B{bgColor.brightness >= 0 ? "+" : ""}{bgColor.brightness} · C{bgColor.contrast >= 0 ? "+" : ""}{bgColor.contrast} · W{bgColor.warmth >= 0 ? "+" : ""}{bgColor.warmth}
+              </button>
+            )}
+            {(bgColor.brightness !== 0 ||
+              bgColor.contrast !== 0 ||
+              bgColor.warmth !== 0) && (
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdateBgColor({ brightness: 0, contrast: 0, warmth: 0 })
+                }
+                aria-label="Reset lighting balance"
+                className="inline-flex items-center gap-0.5 text-[10px] text-slate-500 hover:text-slate-900 min-h-[22px] px-1 rounded hover:bg-slate-100 transition-colors"
+              >
+                <RotateCcw className="w-2.5 h-2.5" aria-hidden="true" />
+                <span>Reset</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {lightingOpen && (
+          <div className="grid grid-cols-3 gap-1.5 pt-1">
+            <div className="space-y-0">
+              <div className="flex justify-between text-[10px] leading-none">
+                <span className="text-slate-600">Bright</span>
+                <span className="font-mono tabular-nums text-slate-700">
+                  {bgColor.brightness > 0 ? "+" : ""}
+                  {bgColor.brightness}
+                </span>
+              </div>
+              <input
+                type="range"
+                min={-20}
+                max={25}
+                step={1}
+                value={bgColor.brightness}
+                onChange={(e) =>
+                  onUpdateBgColor({ brightness: Number(e.target.value) })
+                }
+                aria-label="Portrait brightness"
+                className="w-full studio-slider"
+              />
+            </div>
+
+            <div className="space-y-0">
+              <div className="flex justify-between text-[10px] leading-none">
+                <span className="text-slate-600">Contrast</span>
+                <span className="font-mono tabular-nums text-slate-700">
+                  {bgColor.contrast > 0 ? "+" : ""}
+                  {bgColor.contrast}
+                </span>
+              </div>
+              <input
+                type="range"
+                min={-15}
+                max={20}
+                step={1}
+                value={bgColor.contrast}
+                onChange={(e) =>
+                  onUpdateBgColor({ contrast: Number(e.target.value) })
+                }
+                aria-label="Portrait contrast"
+                className="w-full studio-slider"
+              />
+            </div>
+
+            <div className="space-y-0">
+              <div className="flex justify-between text-[10px] leading-none">
+                <span className="text-slate-600">Warmth</span>
+                <span className="font-mono tabular-nums text-slate-700">
+                  {bgColor.warmth > 0 ? "+" : ""}
+                  {bgColor.warmth}
+                </span>
+              </div>
+              <input
+                type="range"
+                min={-15}
+                max={15}
+                step={1}
+                value={bgColor.warmth}
+                onChange={(e) =>
+                  onUpdateBgColor({ warmth: Number(e.target.value) })
+                }
+                aria-label="Skin tone warmth"
+                className="w-full studio-slider"
+              />
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

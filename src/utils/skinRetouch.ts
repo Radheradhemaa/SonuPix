@@ -1,0 +1,434 @@
+import { PhotoLandmarks, TouchUpTool } from "../types/passport";
+
+function clampByte(v: number): number {
+  return v < 0 ? 0 : v > 255 ? 255 : Math.round(v);
+}
+
+function clamp(v: number, min: number, max: number): number {
+  return v < min ? min : v > max ? max : v;
+}
+
+function hashNoise(x: number, y: number): number {
+  const n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+  return n - Math.floor(n);
+}
+
+/**
+ * Applies fast local skin retouching (acne/pimple harmonic heal, dark/black spot lift,
+ * or edge-preserving bilateral skin smoothing) onto `retouchCanvas` at `(cx, cy)`.
+ */
+export function applySkinRetouchStamp(opts: {
+  tool: Exclude<TouchUpTool, "none" | "erase" | "restore">;
+  baseSource: HTMLImageElement | HTMLCanvasElement;
+  retouchCanvas: HTMLCanvasElement;
+  cx: number;
+  cy: number;
+  radius: number;
+}): void {
+  const { tool, baseSource, retouchCanvas, cx, cy, radius } = opts;
+  const rw = retouchCanvas.width;
+  const rh = retouchCanvas.height;
+  const r = Math.max(3.5, radius);
+
+  const outerPad = tool === "smooth" ? Math.ceil(r * 1.45) : Math.ceil(r * 1.85);
+  const x0 = Math.max(0, Math.floor(cx - outerPad));
+  const y0 = Math.max(0, Math.floor(cy - outerPad));
+  const x1 = Math.min(rw - 1, Math.ceil(cx + outerPad));
+  const y1 = Math.min(rh - 1, Math.ceil(cy + outerPad));
+  const patchW = x1 - x0 + 1;
+  const patchH = y1 - y0 + 1;
+  if (patchW <= 2 || patchH <= 2) return;
+
+  const srcW =
+    baseSource instanceof HTMLImageElement
+      ? baseSource.naturalWidth
+      : baseSource.width;
+  const srcH =
+    baseSource instanceof HTMLImageElement
+      ? baseSource.naturalHeight
+      : baseSource.height;
+
+  // Render composite patch (portrait + prior retouch strokes) into tiny scratch canvas
+  const patchCanvas = document.createElement("canvas");
+  patchCanvas.width = patchW;
+  patchCanvas.height = patchH;
+  const pCtx = patchCanvas.getContext("2d", { willReadFrequently: true })!;
+
+  const scaleX = srcW / rw;
+  const scaleY = srcH / rh;
+  pCtx.drawImage(
+    baseSource,
+    x0 * scaleX,
+    y0 * scaleY,
+    patchW * scaleX,
+    patchH * scaleY,
+    0,
+    0,
+    patchW,
+    patchH
+  );
+  pCtx.drawImage(retouchCanvas, x0, y0, patchW, patchH, 0, 0, patchW, patchH);
+
+  const srcData = pCtx.getImageData(0, 0, patchW, patchH).data;
+  const rCtx = retouchCanvas.getContext("2d", { willReadFrequently: true })!;
+  const outImg = rCtx.getImageData(x0, y0, patchW, patchH);
+  const out = outImg.data;
+
+  const localCx = cx - x0;
+  const localCy = cy - y0;
+
+  if (tool === "acne" || tool === "blackspot") {
+    const innerRing = Math.max(r * 1.03, r + 1.2);
+    const outerRing = Math.max(r * 1.65, innerRing + 3);
+
+    const rawSamples: Array<{
+      px: number;
+      py: number;
+      r: number;
+      g: number;
+      b: number;
+      lum: number;
+      redness: number;
+    }> = [];
+
+    const step = patchW > 54 ? 2 : 1;
+    for (let py = 0; py < patchH; py += step) {
+      const dy = py - localCy;
+      for (let px = 0; px < patchW; px += step) {
+        const dx = px - localCx;
+        const dist = Math.hypot(dx, dy);
+        if (dist < innerRing || dist > outerRing) continue;
+        const idx = (py * patchW + px) * 4;
+        const pr = srcData[idx];
+        const pg = srcData[idx + 1];
+        const pb = srcData[idx + 2];
+        const lum = 0.299 * pr + 0.587 * pg + 0.114 * pb;
+        const redness = pr - (pg + pb) * 0.5;
+        rawSamples.push({ px, py, r: pr, g: pg, b: pb, lum, redness });
+      }
+    }
+
+    if (rawSamples.length < 4) return;
+
+    // Filter out dark blemishes/hair and bright specular highlights to isolate healthy perimeter skin
+    rawSamples.sort((a, b) => a.lum - b.lum);
+    const loCut =
+      tool === "blackspot"
+        ? Math.floor(rawSamples.length * 0.40)
+        : Math.floor(rawSamples.length * 0.24);
+    const hiCut = Math.ceil(rawSamples.length * 0.88);
+    let healthy = rawSamples.slice(loCut, Math.max(loCut + 3, hiCut));
+
+    // Reject inflamed red halo outliers when healing acne/pimples
+    if (tool === "acne" && healthy.length >= 8) {
+      const byRed = [...healthy].sort((a, b) => a.redness - b.redness);
+      healthy = byRed.slice(0, Math.max(4, Math.ceil(byRed.length * 0.72)));
+    }
+
+    // Downsample perimeter points evenly up to 42 anchors so harmonic IDW runs in <1ms
+    const stride = Math.max(1, Math.floor(healthy.length / 42));
+    const anchors = healthy.filter((_, idx) => idx % stride === 0);
+    const softenDistSq = Math.max(4, r * 0.36 * (r * 0.36));
+
+    const rMinX = Math.max(0, Math.floor(localCx - r));
+    const rMaxX = Math.min(patchW - 1, Math.ceil(localCx + r));
+    const rMinY = Math.max(0, Math.floor(localCy - r));
+    const rMaxY = Math.min(patchH - 1, Math.ceil(localCy + r));
+
+    for (let py = rMinY; py <= rMaxY; py++) {
+      const dy = py - localCy;
+      for (let px = rMinX; px <= rMaxX; px++) {
+        const dx = px - localCx;
+        const dist = Math.hypot(dx, dy);
+        if (dist >= r) continue;
+
+        const norm = dist / r;
+        // Full 100% strength inside core [0..0.64r], smooth cubic Hermite feather in outer rim
+        let strength = 1;
+        if (norm > 0.64) {
+          const t = (1 - norm) / 0.36;
+          strength = t * t * (3 - 2 * t);
+        }
+        if (tool === "blackspot") {
+          strength *= 0.92;
+        }
+
+        // Inverse-distance-squared interpolation from clean surrounding skin anchors preserves cheek curvature & lighting
+        let wSum = 0;
+        let tR = 0;
+        let tG = 0;
+        let tB = 0;
+        for (let k = 0; k < anchors.length; k++) {
+          const a = anchors[k];
+          const adx = px - a.px;
+          const ady = py - a.py;
+          const w = 1 / (adx * adx + ady * ady + softenDistSq);
+          wSum += w;
+          tR += a.r * w;
+          tG += a.g * w;
+          tB += a.b * w;
+        }
+        if (wSum <= 0) continue;
+
+        const interpR = tR / wSum;
+        const interpG = tG / wSum;
+        const interpB = tB / wSum;
+
+        // Subtle organic skin micro-texture keeps healed spot looking natural instead of flat
+        const microGrain = (hashNoise(x0 + px, y0 + py) - 0.5) * 3.0;
+        let targetR = interpR + microGrain;
+        let targetG = interpG + microGrain;
+        let targetB = interpB + microGrain;
+
+        const idx = (py * patchW + px) * 4;
+        if (tool === "blackspot") {
+          // For black spot tool, selectively lift darker pigment cleanly while preserving natural lighter pores
+          const sr = srcData[idx];
+          const sg = srcData[idx + 1];
+          const sb = srcData[idx + 2];
+          const sLum = 0.299 * sr + 0.587 * sg + 0.114 * sb;
+          const cLum = 0.299 * interpR + 0.587 * interpG + 0.114 * interpB;
+          const liftBias = clamp((cLum - sLum) / 18, 0.35, 1.0);
+          const effective = strength * liftBias;
+          targetR = sr * (1 - effective) + targetR * effective;
+          targetG = sg * (1 - effective) + targetG * effective;
+          targetB = sb * (1 - effective) + targetB * effective;
+          strength = Math.max(strength * 0.78, effective);
+        }
+
+        const prevA = out[idx + 3] / 255;
+        if (prevA > 0.02) {
+          out[idx] = clampByte(out[idx] * (1 - strength) + targetR * strength);
+          out[idx + 1] = clampByte(out[idx + 1] * (1 - strength) + targetG * strength);
+          out[idx + 2] = clampByte(out[idx + 2] * (1 - strength) + targetB * strength);
+          out[idx + 3] = Math.max(out[idx + 3], clampByte(strength * 255));
+        } else {
+          out[idx] = clampByte(targetR);
+          out[idx + 1] = clampByte(targetG);
+          out[idx + 2] = clampByte(targetB);
+          out[idx + 3] = clampByte(strength * 255);
+        }
+      }
+    }
+  } else {
+    // Edge-preserving bilateral skin smoothing brush inside circle
+    const kR = Math.max(2, Math.min(6, Math.round(r * 0.38)));
+    const colorSigmaSq = 2 * 26 * 26;
+    const rMinX = Math.max(0, Math.floor(localCx - r));
+    const rMaxX = Math.min(patchW - 1, Math.ceil(localCx + r));
+    const rMinY = Math.max(0, Math.floor(localCy - r));
+    const rMaxY = Math.min(patchH - 1, Math.ceil(localCy + r));
+
+    for (let py = rMinY; py <= rMaxY; py++) {
+      const dy = py - localCy;
+      for (let px = rMinX; px <= rMaxX; px++) {
+        const dx = px - localCx;
+        const dist = Math.hypot(dx, dy);
+        if (dist >= r) continue;
+
+        const norm = dist / r;
+        let strength = 0.88;
+        if (norm > 0.56) {
+          const t = (1 - norm) / 0.44;
+          strength = 0.88 * (t * t * (3 - 2 * t));
+        }
+
+        const cIdx = (py * patchW + px) * 4;
+        const cr = srcData[cIdx];
+        const cg = srcData[cIdx + 1];
+        const cb = srcData[cIdx + 2];
+
+        let wSum = 0;
+        let rSum = 0;
+        let gSum = 0;
+        let bSum = 0;
+
+        const ky0 = Math.max(0, py - kR);
+        const ky1 = Math.min(patchH - 1, py + kR);
+        const kx0 = Math.max(0, px - kR);
+        const kx1 = Math.min(patchW - 1, px + kR);
+
+        for (let ny = ky0; ny <= ky1; ny++) {
+          const sdy = ny - py;
+          for (let nx = kx0; nx <= kx1; nx++) {
+            const sdx = nx - px;
+            const nIdx = (ny * patchW + nx) * 4;
+            const nr = srcData[nIdx];
+            const ng = srcData[nIdx + 1];
+            const nb = srcData[nIdx + 2];
+            const diffSq =
+              (nr - cr) * (nr - cr) +
+              (ng - cg) * (ng - cg) +
+              (nb - cb) * (nb - cb);
+            const w =
+              Math.exp(-(sdx * sdx + sdy * sdy) / (2 * kR * kR)) *
+              Math.exp(-diffSq / colorSigmaSq);
+            wSum += w;
+            rSum += nr * w;
+            gSum += ng * w;
+            bSum += nb * w;
+          }
+        }
+
+        if (wSum > 0) {
+          const sR = rSum / wSum;
+          const sG = gSum / wSum;
+          const sB = bSum / wSum;
+          const prevA = out[cIdx + 3] / 255;
+          if (prevA > 0.02) {
+            out[cIdx] = clampByte(out[cIdx] * (1 - strength) + sR * strength);
+            out[cIdx + 1] = clampByte(out[cIdx + 1] * (1 - strength) + sG * strength);
+            out[cIdx + 2] = clampByte(out[cIdx + 2] * (1 - strength) + sB * strength);
+            out[cIdx + 3] = Math.max(out[cIdx + 3], clampByte(strength * 255));
+          } else {
+            out[cIdx] = clampByte(sR);
+            out[cIdx + 1] = clampByte(sG);
+            out[cIdx + 2] = clampByte(sB);
+            out[cIdx + 3] = clampByte(strength * 255);
+          }
+        }
+      }
+    }
+  }
+
+  rCtx.putImageData(outImg, x0, y0);
+}
+
+/**
+ * Generates a full-face + neck edge-preserving studio skin-smoothed portrait canvas
+ * strictly masked inside facial skin areas so eyes, eyebrows, lips, hair, and clothes stay razor-sharp.
+ */
+export function generateFaceSmoothCanvas(
+  sourceImg: HTMLImageElement,
+  landmarks: PhotoLandmarks | null,
+  strengthPct: number
+): HTMLCanvasElement | null {
+  if (strengthPct <= 0) return null;
+
+  const strength = clamp(strengthPct / 100, 0, 1);
+  const nw = sourceImg.naturalWidth;
+  const nh = sourceImg.naturalHeight;
+  const maxDim = 800;
+  const scale = Math.min(1, maxDim / Math.max(nw, nh));
+  const w = Math.max(64, Math.round(nw * scale));
+  const h = Math.max(64, Math.round(nh * scale));
+
+  // Sample scaled portrait pixels
+  const srcCanvas = document.createElement("canvas");
+  srcCanvas.width = w;
+  srcCanvas.height = h;
+  const sCtx = srcCanvas.getContext("2d", { willReadFrequently: true })!;
+  sCtx.imageSmoothingEnabled = true;
+  sCtx.imageSmoothingQuality = "high";
+  sCtx.drawImage(sourceImg, 0, 0, w, h);
+
+  // Transparent output overlay that only holds smoothed facial skin pixels
+  const outCanvas = document.createElement("canvas");
+  outCanvas.width = w;
+  outCanvas.height = h;
+  const oCtx = outCanvas.getContext("2d", { willReadFrequently: true })!;
+
+  // Determine face + neck ROI
+  let faceCx = w * 0.5;
+  let faceCy = h * 0.44;
+  let faceHalfW = w * 0.24;
+  let faceHalfH = h * 0.28;
+
+  if (landmarks?.faceDetected) {
+    faceCx = (landmarks.faceCenterX / 1000) * w;
+    const topY = (landmarks.headTopY / 1000) * h;
+    const chinY = (landmarks.chinBottomY / 1000) * h;
+    const neckY = Math.min(h * 0.92, (landmarks.neckBaseY / 1000) * h);
+    const eyeSpan = Math.hypot(
+      ((landmarks.rightEyeX - landmarks.leftEyeX) / 1000) * w,
+      ((landmarks.rightEyeY - landmarks.leftEyeY) / 1000) * h
+    );
+    const skinTopY = topY + (chinY - topY) * 0.16;
+    faceCy = (skinTopY + neckY) * 0.5;
+    faceHalfW = clamp(eyeSpan * 1.48, w * 0.14, w * 0.36);
+    faceHalfH = clamp((neckY - skinTopY) * 0.56, h * 0.16, h * 0.42);
+  }
+
+  const x0 = Math.max(2, Math.floor(faceCx - faceHalfW));
+  const y0 = Math.max(2, Math.floor(faceCy - faceHalfH));
+  const x1 = Math.min(w - 3, Math.ceil(faceCx + faceHalfW));
+  const y1 = Math.min(h - 3, Math.ceil(faceCy + faceHalfH));
+  const roiW = x1 - x0 + 1;
+  const roiH = y1 - y0 + 1;
+  if (roiW <= 8 || roiH <= 8) return outCanvas;
+
+  const src = sCtx.getImageData(x0, y0, roiW, roiH).data;
+  const outImg = oCtx.createImageData(roiW, roiH);
+  const dst = outImg.data;
+
+  const kR = Math.max(2, Math.min(5, Math.round(Math.min(roiW, roiH) * 0.02 * (0.7 + strength * 0.7))));
+  const colorSigmaSq = 2 * (18 + strength * 18) * (18 + strength * 18);
+  const spatialSigmaSq = 2 * kR * kR;
+  const localCx = faceCx - x0;
+  const localCy = faceCy - y0;
+
+  for (let py = 0; py < roiH; py++) {
+    const nyNorm = (py - localCy) / Math.max(1, faceHalfH);
+    for (let px = 0; px < roiW; px++) {
+      const nxNorm = (px - localCx) / Math.max(1, faceHalfW);
+      const ovalDist = Math.hypot(nxNorm, nyNorm);
+      if (ovalDist >= 1.0) continue;
+
+      const idx = (py * roiW + px) * 4;
+      const cr = src[idx];
+      const cg = src[idx + 1];
+      const cb = src[idx + 2];
+
+      // Skin-chroma gate: keeps dark hair, eyebrows, irises, nostrils, lip lines crisp
+      const maxC = Math.max(cr, cg, cb);
+      const minC = Math.min(cr, cg, cb);
+      const lum = 0.299 * cr + 0.587 * cg + 0.114 * cb;
+      if (lum < 48 || cr < cb - 10) continue;
+      const isSkinTone = cr >= cg - 10 && cg >= cb - 14 && (maxC - minC >= 10 || lum > 140);
+      if (!isSkinTone) continue;
+
+      let wSum = 0;
+      let rSum = 0;
+      let gSum = 0;
+      let bSum = 0;
+
+      const ky0 = Math.max(0, py - kR);
+      const ky1 = Math.min(roiH - 1, py + kR);
+      const kx0 = Math.max(0, px - kR);
+      const kx1 = Math.min(roiW - 1, px + kR);
+
+      for (let ny = ky0; ny <= ky1; ny++) {
+        const dy = ny - py;
+        for (let nx = kx0; nx <= kx1; nx++) {
+          const dx = nx - px;
+          const nIdx = (ny * roiW + nx) * 4;
+          const nr = src[nIdx];
+          const ng = src[nIdx + 1];
+          const nb = src[nIdx + 2];
+          const diffSq =
+            (nr - cr) * (nr - cr) +
+            (ng - cg) * (ng - cg) +
+            (nb - cb) * (nb - cb);
+          const weight =
+            Math.exp(-(dx * dx + dy * dy) / spatialSigmaSq) *
+            Math.exp(-diffSq / colorSigmaSq);
+          wSum += weight;
+          rSum += nr * weight;
+          gSum += ng * weight;
+          bSum += nb * weight;
+        }
+      }
+
+      if (wSum > 0) {
+        const ovalFalloff = ovalDist <= 0.72 ? 1 : (1 - ovalDist) / 0.28;
+        dst[idx] = clampByte(rSum / wSum);
+        dst[idx + 1] = clampByte(gSum / wSum);
+        dst[idx + 2] = clampByte(bSum / wSum);
+        dst[idx + 3] = clampByte(strength * 0.85 * ovalFalloff * 255);
+      }
+    }
+  }
+
+  oCtx.putImageData(outImg, x0, y0);
+  return outCanvas;
+}

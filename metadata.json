@@ -1,0 +1,6 @@
+{
+  "name": "StudioPass — Passport Photo Maker",
+  "description": "Step-by-step official passport and visa photo studio with biometric auto-cropping, pure white background removal, custom background colors, formal attire fitting, and high-resolution print sheets.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

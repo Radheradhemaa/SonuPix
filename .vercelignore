@@ -1,0 +1,7 @@
+node_modules
+models_cache
+dist
+.env
+.env.local
+.env.*.local
+*.log
