@@ -78,7 +78,7 @@ async function startServer() {
   }
 
   app.listen(PORT, "0.0.0.0", () => {
-    console.log(`StudioPass server running on http://0.0.0.0:${PORT}`);
+    console.log(`SonuPix Passport Photo Maker server running on http://0.0.0.0:${PORT}`);
     warmupSegmentationModels();
   });
 }
