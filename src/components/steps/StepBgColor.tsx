@@ -28,14 +28,14 @@ export const StepBgColor: React.FC<StepBgColorProps> = ({
       </div>
 
       {!bgRemoveEnabled && (
-        <div className="p-2 bg-blue-50 border border-blue-200 rounded-lg flex items-center justify-between gap-2">
-          <p className="text-[11px] text-blue-900">
+        <div className="p-2 bg-pix-50 border border-pix-200 rounded-lg flex items-center justify-between gap-2">
+          <p className="text-[11px] text-pix-900">
             Turn on Cutout to apply colors.
           </p>
           <button
             type="button"
             onClick={onEnableBgRemove}
-            className="px-2 py-1 min-h-[28px] bg-blue-700 text-white text-[11px] font-medium rounded-md whitespace-nowrap shrink-0"
+            className="px-2 py-1 min-h-[28px] bg-pix-500 hover:bg-pix-600 text-white text-[11px] font-medium rounded-md whitespace-nowrap shrink-0"
           >
             Enable
           </button>
@@ -54,7 +54,7 @@ export const StepBgColor: React.FC<StepBgColorProps> = ({
               onClick={() => onUpdateBgColor({ color: preset.hex })}
               className={`flex items-center gap-2 px-2 py-1.5 min-h-[36px] rounded-lg border text-left transition-all ${
                 active
-                  ? "border-blue-700 bg-blue-50/70 ring-1 ring-blue-700"
+                  ? "border-pix-500 bg-pix-50/70 ring-1 ring-pix-500"
                   : "border-slate-200 bg-white hover:bg-slate-50"
               }`}
             >
@@ -70,7 +70,7 @@ export const StepBgColor: React.FC<StepBgColorProps> = ({
                       preset.hex === "#EAECEF" ||
                       preset.hex === "#DCEEFF" ||
                       preset.hex === "#F6F2EA"
-                        ? "text-blue-700"
+                        ? "text-pix-700"
                         : "text-white"
                     }`}
                     aria-hidden="true"

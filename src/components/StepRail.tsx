@@ -47,9 +47,9 @@ export const StepRail: React.FC<StepRailProps> = ({
                 type="button"
                 aria-selected={isActive}
                 onClick={() => onSelectStep(step.id)}
-                className={`group flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 min-h-[32px] px-1 sm:px-2 py-1 rounded-md text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                className={`group flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1 min-h-[32px] px-1 sm:px-2 py-1 rounded-md text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pix-500 ${
                   isActive
-                    ? "bg-blue-700 text-white shadow-xs"
+                    ? "bg-pix-500 text-white shadow-xs"
                     : isDone
                       ? "bg-slate-100 text-slate-900 hover:bg-slate-200/80"
                       : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"

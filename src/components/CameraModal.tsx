@@ -140,7 +140,7 @@ export const CameraModal: React.FC<CameraModalProps> = ({
                   y1="150"
                   x2="240"
                   y2="150"
-                  stroke="rgba(59,130,246,0.85)"
+                  stroke="rgba(253,120,0,0.88)"
                   strokeWidth="1.5"
                 />
                 <path
@@ -171,7 +171,7 @@ export const CameraModal: React.FC<CameraModalProps> = ({
             type="button"
             disabled={!!error}
             onClick={handleCapture}
-            className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] bg-blue-700 text-white rounded-xl text-sm font-medium hover:bg-blue-800 disabled:opacity-50"
+            className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] bg-pix-500 text-white rounded-xl text-sm font-medium hover:bg-pix-600 disabled:opacity-50"
           >
             <Camera className="w-4 h-4" aria-hidden="true" />
             <span>Take Photo</span>

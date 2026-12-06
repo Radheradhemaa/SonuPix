@@ -4,6 +4,14 @@
   --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-pix-50: #fff4eb;
+  --color-pix-100: #ffe6d1;
+  --color-pix-200: #ffd0a6;
+  --color-pix-300: #ffb16d;
+  --color-pix-500: #fd7800;
+  --color-pix-600: #e56900;
+  --color-pix-700: #c25500;
+  --color-pix-900: #7c3400;
 }
 
 @layer base {
@@ -45,7 +53,7 @@ input[type="range"].studio-slider::-webkit-slider-thumb {
   width: 20px;
   height: 20px;
   border-radius: 999px;
-  background: #1d4ed8;
+  background: #fd7800;
   border: 2.5px solid #ffffff;
   box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
   cursor: pointer;
@@ -60,7 +68,7 @@ input[type="range"].studio-slider::-moz-range-thumb {
   width: 20px;
   height: 20px;
   border-radius: 999px;
-  background: #1d4ed8;
+  background: #fd7800;
   border: 2.5px solid #ffffff;
   box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
   cursor: pointer;

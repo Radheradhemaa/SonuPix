@@ -58,7 +58,7 @@ export const UploadScreen: React.FC<UploadScreenProps> = ({
               id="landing-standard"
               value={selectedStandardId}
               onChange={(e) => onSelectStandard(e.target.value)}
-              className="w-full min-h-[36px] px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              className="w-full min-h-[36px] px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-pix-500"
             >
               {PASSPORT_STANDARDS.map((std) => (
                 <option key={std.id} value={std.id}>
@@ -80,11 +80,11 @@ export const UploadScreen: React.FC<UploadScreenProps> = ({
             onDrop={handleDrop}
             className={`flex flex-col items-center justify-center text-center border-2 border-dashed rounded-xl px-3 py-4 sm:py-6 transition-colors ${
               dragActive
-                ? "border-blue-600 bg-blue-50/60"
+                ? "border-pix-500 bg-pix-50/70"
                 : "border-slate-300 bg-slate-50/60 hover:border-slate-400"
             }`}
           >
-            <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center mb-1.5">
+            <div className="w-8 h-8 rounded-lg bg-pix-50 text-pix-600 flex items-center justify-center mb-1.5">
               <Upload className="w-4 h-4" aria-hidden="true" />
             </div>
             <h2 className="font-display text-sm sm:text-base font-semibold text-slate-900">
@@ -106,7 +106,7 @@ export const UploadScreen: React.FC<UploadScreenProps> = ({
               <button
                 type="button"
                 onClick={() => inputRef.current?.click()}
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[36px] bg-blue-700 text-white text-xs font-medium rounded-lg hover:bg-blue-800 active:scale-[0.98] transition-all whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[36px] bg-pix-500 text-white text-xs font-medium rounded-lg hover:bg-pix-600 active:scale-[0.98] transition-all whitespace-nowrap"
               >
                 <Upload className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>Choose Photo</span>
@@ -134,7 +134,7 @@ export const UploadScreen: React.FC<UploadScreenProps> = ({
                   key={sample.id}
                   type="button"
                   onClick={() => onSampleSelected(sample.url)}
-                  className="group flex items-center gap-2 p-1.5 min-h-[42px] bg-slate-50 hover:bg-blue-50/70 border border-slate-200 hover:border-blue-300 rounded-lg text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                  className="group flex items-center gap-2 p-1.5 min-h-[42px] bg-slate-50 hover:bg-pix-50/70 border border-slate-200 hover:border-pix-300 rounded-lg text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pix-500"
                 >
                   <img
                     src={sample.url}

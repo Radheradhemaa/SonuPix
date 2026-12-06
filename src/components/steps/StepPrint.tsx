@@ -146,7 +146,7 @@ export const StepPrint: React.FC<StepPrintProps> = ({
                 copies: nextPaper?.fixedCols ? nextPaper.fixedCols : 0,
               });
             }}
-            className="w-full min-h-[34px] px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+            className="w-full min-h-[34px] px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-pix-500"
           >
             {PAPER_PRESETS.map((p) => (
               <option key={p.id} value={p.id}>
@@ -229,7 +229,7 @@ export const StepPrint: React.FC<StepPrintProps> = ({
                         onClick={() => onUpdatePrint({ copies: count })}
                         className={`min-h-[26px] px-1 rounded-md border text-[10px] font-semibold transition-colors ${
                           active
-                            ? "bg-blue-700 text-white border-blue-700"
+                            ? "bg-pix-500 text-white border-pix-500"
                             : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
                         }`}
                       >
@@ -251,7 +251,7 @@ export const StepPrint: React.FC<StepPrintProps> = ({
                 onChange={(e) =>
                   onUpdatePrint({ showCutMarks: e.target.checked })
                 }
-                className="w-3.5 h-3.5 rounded accent-blue-700"
+                className="w-3.5 h-3.5 rounded accent-pix-500"
               />
               <span className="text-[11px] text-slate-700">Scissor cut lines</span>
             </label>
@@ -286,7 +286,7 @@ export const StepPrint: React.FC<StepPrintProps> = ({
               ? onDownloadSingle
               : onDownloadSheet
           }
-          className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3 py-1.5 bg-blue-700 text-white text-xs font-semibold rounded-lg hover:bg-blue-800 active:scale-[0.99] transition-all disabled:opacity-60"
+          className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3 py-1.5 bg-pix-500 text-white text-xs font-semibold rounded-lg hover:bg-pix-600 active:scale-[0.99] transition-all disabled:opacity-60"
         >
           <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           <span className="truncate">

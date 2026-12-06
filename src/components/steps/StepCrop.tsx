@@ -59,7 +59,7 @@ export const StepCrop: React.FC<StepCropProps> = ({
           aria-label="Document Standard"
           value={selectedStandardId}
           onChange={(e) => onSelectStandard(e.target.value)}
-          className="w-full min-h-[36px] px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+          className="w-full min-h-[36px] px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-pix-500"
         >
           {PASSPORT_STANDARDS.map((std) => (
             <option key={std.id} value={std.id}>
@@ -113,7 +113,7 @@ export const StepCrop: React.FC<StepCropProps> = ({
           type="button"
           onClick={onAutoAlign}
           disabled={isAnalyzing}
-          className="inline-flex items-center justify-center gap-1.5 min-h-[34px] px-2.5 py-1 bg-blue-700 text-white text-xs font-medium rounded-lg hover:bg-blue-800 disabled:opacity-60 transition-colors"
+          className="inline-flex items-center justify-center gap-1.5 min-h-[34px] px-2.5 py-1 bg-pix-500 text-white text-xs font-medium rounded-lg hover:bg-pix-600 disabled:opacity-60 transition-colors"
         >
           <Crosshair className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           <span className="truncate">

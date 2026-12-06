@@ -55,7 +55,7 @@ export const StepClothes: React.FC<StepClothesProps> = ({
               className={`inline-flex items-center gap-1 text-[11px] min-h-[26px] px-2 rounded-md border transition-colors ${
                 suitHandlesVisible
                   ? "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                  : "border-blue-700 bg-blue-50 text-blue-700 font-medium"
+                  : "border-pix-500 bg-pix-50 text-pix-700 font-medium"
               }`}
             >
               {suitHandlesVisible ? (
@@ -116,7 +116,7 @@ export const StepClothes: React.FC<StepClothesProps> = ({
               onClick={() => onUpdateClothes({ attireId: item.id })}
               className={`flex items-center gap-1.5 p-1.5 min-h-[40px] rounded-lg border text-left transition-all ${
                 active
-                  ? "border-blue-700 bg-blue-50/70 ring-1 ring-blue-700"
+                  ? "border-pix-500 bg-pix-50/70 ring-1 ring-pix-500"
                   : "border-slate-200 bg-white hover:bg-slate-50"
               }`}
             >
@@ -164,7 +164,7 @@ export const StepClothes: React.FC<StepClothesProps> = ({
               onClick={() => onSelectBrushMode("cut-suit")}
               className={`inline-flex items-center justify-center gap-1 min-h-[30px] px-2 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
                 brushMode === "cut-suit"
-                  ? "bg-blue-700 text-white border-blue-700"
+                  ? "bg-pix-500 text-white border-pix-500"
                   : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
               }`}
             >
@@ -177,7 +177,7 @@ export const StepClothes: React.FC<StepClothesProps> = ({
               onClick={() => onSelectBrushMode("restore-suit")}
               className={`inline-flex items-center justify-center gap-1 min-h-[30px] px-2 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
                 brushMode === "restore-suit"
-                  ? "bg-blue-700 text-white border-blue-700"
+                  ? "bg-pix-500 text-white border-pix-500"
                   : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
               }`}
             >

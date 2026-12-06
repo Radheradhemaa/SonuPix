@@ -3,6 +3,7 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Download,
   Droplets,
   Eraser,
   Eye,
@@ -73,6 +74,8 @@ interface StudioPreviewProps {
   onBrushStrokeEnd: () => void;
   onUndoTouchUp: () => void;
   onResetBrush: () => void;
+  isExporting?: boolean;
+  onDownloadSingle: () => void;
 }
 
 export const StudioPreview: React.FC<StudioPreviewProps> = ({
@@ -107,6 +110,8 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
   onBrushStrokeEnd,
   onUndoTouchUp,
   onResetBrush,
+  isExporting = false,
+  onDownloadSingle,
 }) => {
   const previewContainerRef = useRef<HTMLDivElement>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -1120,7 +1125,7 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
           {isAnalyzing && (
             <>
               <span aria-hidden="true">·</span>
-              <span className="text-blue-700 font-medium">Aligning...</span>
+              <span className="text-pix-700 font-medium">Aligning...</span>
             </>
           )}
         </div>
@@ -1146,7 +1151,7 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
               }}
               className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md font-medium transition-colors ${
                 touchUpOpen || bgRemove.brushMode !== "none"
-                  ? "bg-blue-700 text-white"
+                  ? "bg-pix-500 text-white"
                   : "bg-slate-100 hover:bg-slate-200 text-slate-700"
               }`}
             >
@@ -1164,7 +1169,7 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
                 onClick={() => onChangeSuitHandlesVisible(!suitHandlesVisible)}
                 className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md font-medium transition-colors ${
                   suitHandlesVisible
-                    ? "bg-blue-50 text-blue-700 hover:bg-blue-100"
+                    ? "bg-pix-50 text-pix-700 hover:bg-pix-100"
                     : "bg-slate-100 hover:bg-slate-200 text-slate-700"
                 }`}
               >
@@ -1193,143 +1198,155 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
             )}
             <span>{compareOriginal ? "Original" : "Compare"}</span>
           </button>
+          <button
+            type="button"
+            data-suit-frame-keep="true"
+            disabled={isExporting}
+            onClick={onDownloadSingle}
+            title="Download Single Photo"
+            aria-label="Download Single Photo"
+            className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-pix-500 hover:bg-pix-600 text-white transition-colors disabled:opacity-60 shrink-0"
+          >
+            <Download className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
         </div>
       </div>
 
-      {/* Compact Multi-Tool Touch-Up Bar right above Photo Preview */}
-      {activeStep !== "print" && (touchUpOpen || bgRemove.brushMode !== "none") && (
+      {/* Icon-Only Touch-Up Strip on Top of Photo Preview */}
+      {activeStep !== "print" && (
         <div
           data-suit-frame-keep="true"
-          className="w-full mb-1.5 p-1.5 bg-slate-50 border border-slate-200 rounded-lg space-y-1.5 print:hidden"
+          className="w-full mb-1.5 p-1 bg-slate-50 border border-slate-200 rounded-lg space-y-1.5 print:hidden"
         >
-          <div
-            className={`grid gap-1 ${
-              clothes.attireId !== "none"
-                ? "grid-cols-4"
-                : "grid-cols-3 sm:grid-cols-6"
-            }`}
-          >
-            {(
-              [
-                { id: "none", label: "Hand", icon: Hand },
-                { id: "acne", label: "Acne", icon: Sparkles },
-                { id: "blackspot", label: "Spot", icon: Wand2 },
-                { id: "smooth", label: "Smooth", icon: Droplets },
-                ...(clothes.attireId !== "none"
-                  ? ([
-                      { id: "cut-suit", label: "Cut Suit", icon: Scissors },
-                      { id: "restore-suit", label: "Fix Suit", icon: Shirt },
-                    ] as const)
-                  : []),
-                { id: "erase", label: "Erase", icon: Eraser },
-                { id: "restore", label: "Restore", icon: Paintbrush },
-              ] as const
-            ).map((tool) => {
-              const Icon = tool.icon;
-              const active = bgRemove.brushMode === tool.id;
-              return (
-                <button
-                  key={tool.id}
-                  type="button"
-                  onClick={() => onUpdateBgRemove({ brushMode: tool.id })}
-                  className={`inline-flex items-center justify-center gap-1 min-h-[26px] px-1.5 py-0.5 rounded-md text-[10px] font-semibold border transition-colors ${
-                    active
-                      ? tool.id === "none"
-                        ? "bg-slate-900 text-white border-slate-900"
-                        : "bg-blue-700 text-white border-blue-700"
-                      : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
-                  }`}
-                >
-                  <Icon className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
-                  <span className="truncate">{tool.label}</span>
-                </button>
-              );
-            })}
-          </div>
+          <div className="flex items-center justify-between gap-1 overflow-x-auto no-scrollbar">
+            <div className="flex items-center gap-1">
+              {(
+                [
+                  { id: "none", label: "Off / Move", icon: Hand },
+                  { id: "acne", label: "Acne Remove", icon: Sparkles },
+                  { id: "blackspot", label: "Spot Remove", icon: Wand2 },
+                  { id: "smooth", label: "Skin Smooth Brush", icon: Droplets },
+                  ...(clothes.attireId !== "none"
+                    ? ([
+                        { id: "cut-suit", label: "Cut Suit Collar", icon: Scissors },
+                        { id: "restore-suit", label: "Restore Suit", icon: Shirt },
+                      ] as const)
+                    : []),
+                  { id: "erase", label: "Erase Background", icon: Eraser },
+                  { id: "restore", label: "Restore Subject", icon: Paintbrush },
+                ] as const
+              ).map((tool) => {
+                const Icon = tool.icon;
+                const active = bgRemove.brushMode === tool.id;
+                return (
+                  <button
+                    key={tool.id}
+                    type="button"
+                    title={tool.label}
+                    aria-label={tool.label}
+                    aria-pressed={active}
+                    onClick={() => {
+                      onUpdateBgRemove({ brushMode: tool.id });
+                      if (tool.id !== "none") setTouchUpOpen(true);
+                    }}
+                    className={`inline-flex items-center justify-center w-7 h-7 rounded-md border transition-colors shrink-0 ${
+                      active
+                        ? tool.id === "none"
+                          ? "bg-slate-900 text-white border-slate-900"
+                          : "bg-pix-500 text-white border-pix-500"
+                        : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                );
+              })}
+            </div>
 
-          <div className="flex items-center justify-between gap-2 text-[10px]">
-            {bgRemove.brushMode !== "none" ? (
-              <div className="flex items-center gap-1.5 flex-1 min-w-0">
-                <span className="text-slate-600 shrink-0">Size</span>
-                <input
-                  type="range"
-                  min={6}
-                  max={48}
-                  step={2}
-                  value={bgRemove.brushSize}
-                  onChange={(e) =>
-                    onUpdateBgRemove({ brushSize: Number(e.target.value) })
-                  }
-                  aria-label="Touch-up brush size"
-                  className="w-full studio-slider"
-                />
-                <span className="font-mono tabular-nums text-slate-700 shrink-0 w-6 text-right">
-                  {bgRemove.brushSize}
-                </span>
-              </div>
-            ) : (
-              <span className="text-slate-500">
-                {clothes.attireId !== "none"
-                  ? "Tap Cut Suit, Acne, or Spot"
-                  : "Tap Acne or Spot on face"}
-              </span>
-            )}
-
-            <div className="flex items-center gap-1 shrink-0">
+            <div className="flex items-center gap-1 shrink-0 pl-1 border-l border-slate-200">
               {canUndoTouchUp && (
                 <button
                   type="button"
+                  title="Undo Touch-Up"
+                  aria-label="Undo Touch-Up"
                   onClick={onUndoTouchUp}
-                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 min-h-[22px] rounded border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-medium"
+                  className="inline-flex items-center justify-center w-7 h-7 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700"
                 >
-                  <Undo2 className="w-2.5 h-2.5" aria-hidden="true" />
-                  <span>Undo</span>
+                  <Undo2 className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
               )}
               <button
                 type="button"
+                title="Reset Touch-Up & Face Smooth"
+                aria-label="Reset Touch-Up & Face Smooth"
                 onClick={() => {
                   onResetBrush();
                   onUpdateBgColor({ faceSmooth: 0 });
                 }}
-                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 min-h-[22px] rounded border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-medium"
+                className="inline-flex items-center justify-center w-7 h-7 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700"
               >
-                <RotateCcw className="w-2.5 h-2.5" aria-hidden="true" />
-                <span>Clear</span>
+                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setTouchUpOpen(false);
-                  onUpdateBgRemove({ brushMode: "none" });
-                }}
-                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 min-h-[22px] rounded bg-slate-900 text-white font-medium"
-              >
-                <Check className="w-2.5 h-2.5" aria-hidden="true" />
-                <span>Done</span>
-              </button>
+              {(touchUpOpen || bgRemove.brushMode !== "none") && (
+                <button
+                  type="button"
+                  title="Collapse Touch-Up Sliders"
+                  aria-label="Collapse Touch-Up Sliders"
+                  onClick={() => {
+                    setTouchUpOpen(false);
+                    onUpdateBgRemove({ brushMode: "none" });
+                  }}
+                  className="inline-flex items-center justify-center w-7 h-7 rounded-md bg-slate-900 text-white hover:bg-slate-800"
+                >
+                  <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              )}
             </div>
           </div>
 
-          {/* Whole-Face Skin Smoothness slider */}
-          <div className="flex items-center gap-2 pt-1 border-t border-slate-200/70 text-[10px]">
-            <span className="font-medium text-slate-700 shrink-0">Face Smooth</span>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              step={5}
-              value={bgColor.faceSmooth}
-              onChange={(e) =>
-                onUpdateBgColor({ faceSmooth: Number(e.target.value) })
-              }
-              aria-label="Face skin smoothness level"
-              className="w-full studio-slider"
-            />
-            <span className="font-mono tabular-nums text-slate-700 shrink-0 w-7 text-right">
-              {bgColor.faceSmooth}%
-            </span>
-          </div>
+          {(touchUpOpen || bgRemove.brushMode !== "none" || bgColor.faceSmooth > 0) && (
+            <div className="space-y-1.5 pt-1 border-t border-slate-200/70">
+              {bgRemove.brushMode !== "none" && (
+                <div className="flex items-center gap-1.5 text-[10px]">
+                  <span className="text-slate-600 shrink-0">Size</span>
+                  <input
+                    type="range"
+                    min={6}
+                    max={48}
+                    step={2}
+                    value={bgRemove.brushSize}
+                    onChange={(e) =>
+                      onUpdateBgRemove({ brushSize: Number(e.target.value) })
+                    }
+                    aria-label="Touch-up brush size"
+                    className="w-full studio-slider"
+                  />
+                  <span className="font-mono tabular-nums text-slate-700 shrink-0 w-6 text-right">
+                    {bgRemove.brushSize}
+                  </span>
+                </div>
+              )}
+
+              <div className="flex items-center gap-2 text-[10px]">
+                <span className="font-medium text-slate-700 shrink-0">Face Smooth</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={bgColor.faceSmooth}
+                  onChange={(e) =>
+                    onUpdateBgColor({ faceSmooth: Number(e.target.value) })
+                  }
+                  aria-label="Face skin smoothness level"
+                  className="w-full studio-slider"
+                />
+                <span className="font-mono tabular-nums text-slate-700 shrink-0 w-7 text-right">
+                  {bgColor.faceSmooth}%
+                </span>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -1394,8 +1411,8 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 overflow-hidden bg-slate-950/10"
             >
-              <div className="absolute inset-0 bg-gradient-to-b from-blue-500/10 via-transparent to-cyan-400/10 animate-pulse" />
-              <div className="absolute left-0 right-0 h-1 bg-gradient-to-r from-cyan-400 via-blue-500 to-cyan-400 shadow-[0_0_18px_5px_rgba(59,130,246,0.75)] animate-bg-scan-beam" />
+              <div className="absolute inset-0 bg-gradient-to-b from-[#fd7800]/10 via-transparent to-amber-400/10 animate-pulse" />
+              <div className="absolute left-0 right-0 h-1 bg-gradient-to-r from-amber-300 via-[#fd7800] to-amber-300 shadow-[0_0_18px_5px_rgba(253,120,0,0.75)] animate-bg-scan-beam" />
             </div>
           )}
 
@@ -1410,7 +1427,7 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
               <div
                 key={`beam-${revealAnimKey}`}
                 aria-hidden="true"
-                className="pointer-events-none absolute left-0 right-0 h-1 bg-gradient-to-r from-cyan-400 via-blue-500 to-cyan-400 shadow-[0_0_18px_5px_rgba(59,130,246,0.75)] animate-bg-wipe-line"
+                className="pointer-events-none absolute left-0 right-0 h-1 bg-gradient-to-r from-amber-300 via-[#fd7800] to-amber-300 shadow-[0_0_18px_5px_rgba(253,120,0,0.75)] animate-bg-wipe-line"
               />
             </>
           )}
@@ -1435,7 +1452,7 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
               aria-label="Suit transform handles"
             >
               <div
-                className="absolute border-x border-b border-dashed border-blue-500/60 rounded-b-sm"
+                className="absolute border-x border-b border-dashed border-pix-500/60 rounded-b-sm"
                 style={{
                   left: `${attireBox.leftPct}%`,
                   top: `${attireBox.topPct}%`,
@@ -1455,7 +1472,7 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
                   onPointerCancel={handleTransformHandleUp}
                   className="pointer-events-auto touch-none absolute left-1/2 top-[calc(100%+18px)] -translate-x-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center cursor-grab active:cursor-grabbing"
                 >
-                  <span className="w-6 h-6 rounded-full bg-blue-600 text-white border-2 border-white shadow-md flex items-center justify-center">
+                  <span className="w-6 h-6 rounded-full bg-pix-500 text-white border-2 border-white shadow-md flex items-center justify-center">
                     <RotateCw className="w-3 h-3" aria-hidden="true" />
                   </span>
                 </button>
@@ -1479,7 +1496,7 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
                     onPointerCancel={handleTransformHandleUp}
                     className={`pointer-events-auto touch-none absolute ${h.pos} -translate-x-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center ${h.cursor}`}
                   >
-                    <span className="w-3.5 h-3.5 rounded-full bg-white border-2 border-blue-600 shadow-md" />
+                    <span className="w-3.5 h-3.5 rounded-full bg-white border-2 border-pix-500 shadow-md" />
                   </button>
                 ))}
 
@@ -1493,7 +1510,7 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
                   onPointerCancel={handleTransformHandleUp}
                   className="pointer-events-auto touch-none absolute left-1/2 top-0 -translate-x-1/2 -translate-y-1/2 w-10 h-8 flex items-center justify-center cursor-ns-resize"
                 >
-                  <span className="w-3.5 h-2 rounded-full bg-blue-600/90 border border-white shadow" />
+                  <span className="w-3.5 h-2 rounded-full bg-pix-500/90 border border-white shadow" />
                 </button>
                 <button
                   type="button"
@@ -1504,7 +1521,7 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
                   onPointerCancel={handleTransformHandleUp}
                   className="pointer-events-auto touch-none absolute left-1/2 top-full -translate-x-1/2 -translate-y-1/2 w-10 h-8 flex items-center justify-center cursor-ns-resize"
                 >
-                  <span className="w-4 h-2 rounded-full bg-blue-600/90 border border-white shadow" />
+                  <span className="w-4 h-2 rounded-full bg-pix-500/90 border border-white shadow" />
                 </button>
                 <button
                   type="button"
@@ -1515,7 +1532,7 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
                   onPointerCancel={handleTransformHandleUp}
                   className="pointer-events-auto touch-none absolute left-0 top-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-10 flex items-center justify-center cursor-ew-resize"
                 >
-                  <span className="w-2.5 h-5 rounded-full bg-white border-2 border-blue-600 shadow" />
+                  <span className="w-2.5 h-5 rounded-full bg-white border-2 border-pix-500 shadow" />
                 </button>
                 <button
                   type="button"
@@ -1526,7 +1543,7 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
                   onPointerCancel={handleTransformHandleUp}
                   className="pointer-events-auto touch-none absolute left-full top-1/2 -translate-x-1/2 -translate-y-1/2 w-8 h-10 flex items-center justify-center cursor-ew-resize"
                 >
-                  <span className="w-2.5 h-5 rounded-full bg-white border-2 border-blue-600 shadow" />
+                  <span className="w-2.5 h-5 rounded-full bg-white border-2 border-pix-500 shadow" />
                 </button>
               </div>
 
@@ -1569,7 +1586,7 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
             aria-label="Reset preview zoom"
             className={`inline-flex items-center justify-center min-w-[52px] h-7 px-2 rounded-md border text-[11px] font-mono tabular-nums transition-colors ${
               isViewportZoomed
-                ? "border-blue-300 bg-blue-50 text-blue-700 font-semibold hover:bg-blue-100"
+                ? "border-pix-300 bg-pix-50 text-pix-700 font-semibold hover:bg-pix-100"
                 : "border-slate-200 bg-white text-slate-600"
             }`}
           >
@@ -1594,9 +1611,9 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
             type="button"
             onClick={() => setLightingOpen((v) => !v)}
             aria-expanded={lightingOpen}
-            className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 hover:text-blue-700 transition-colors min-h-[22px]"
+            className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 hover:text-pix-700 transition-colors min-h-[22px]"
           >
-            <SunMedium className="w-3 h-3 text-blue-700 shrink-0" aria-hidden="true" />
+            <SunMedium className="w-3 h-3 text-pix-500 shrink-0" aria-hidden="true" />
             <span>Lighting</span>
             {lightingOpen ? (
               <ChevronUp className="w-3 h-3 text-slate-400" aria-hidden="true" />

@@ -19,7 +19,7 @@ export const Header: React.FC<HeaderProps> = ({
           type="button"
           onClick={onResetToUpload}
           aria-label="SonuPix Home"
-          className="inline-flex items-center shrink-0 hover:opacity-90 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded"
+          className="inline-flex items-center shrink-0 hover:opacity-90 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pix-500 rounded"
         >
           <img
             src="/assets/aistudio/SonuPix_Camera_Wordmark_Logo_cec453f3.png"
@@ -32,7 +32,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={onTriggerUpload}
-            className="inline-flex items-center justify-center gap-1 px-2.5 py-1 min-h-[30px] text-[11px] sm:text-xs font-medium text-white bg-blue-700 rounded-lg hover:bg-blue-800 active:scale-[0.98] transition-all whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1"
+            className="inline-flex items-center justify-center gap-1 px-2.5 py-1 min-h-[30px] text-[11px] sm:text-xs font-medium text-white bg-pix-500 rounded-lg hover:bg-pix-600 active:scale-[0.98] transition-all whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pix-500 focus-visible:ring-offset-1"
           >
             <Upload className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
             <span>{hasPhoto ? "New Photo" : "Upload Photo"}</span>

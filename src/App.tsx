@@ -1021,6 +1021,8 @@ export default function App() {
                   }
                   onUndoTouchUp={handleUndoTouchUp}
                   onResetBrush={handleResetBrush}
+                  isExporting={isExporting}
+                  onDownloadSingle={handleExportSingle}
                 />
 
                 {/* Back & Next Step Navigation right below photo preview */}
@@ -1049,7 +1051,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => goToStep(nextStep.id)}
-                      className="flex-1 inline-flex items-center justify-center gap-1 px-3 py-1.5 min-h-[34px] bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold rounded-lg transition-colors"
+                      className="flex-1 inline-flex items-center justify-center gap-1 px-3 py-1.5 min-h-[34px] bg-pix-500 hover:bg-pix-600 text-white text-xs font-semibold rounded-lg transition-colors"
                     >
                       <span>Next: {nextStep.fullLabel}</span>
                       <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -1103,31 +1105,10 @@ export default function App() {
                 {activeStep === "bg-remove" && (
                   <StepBgRemove
                     bgRemove={bgRemove}
-                    segStage={segStage}
                     segError={segError}
-                    onUpdateBgRemove={(patch) => {
-                      if (typeof patch.enabled === "boolean") {
-                        userToggledBgRef.current = true;
-                        if (
-                          patch.enabled &&
-                          sourceImg &&
-                          (segSourceImgRef.current !== sourceImg ||
-                            (!segRunningRef.current &&
-                              !maskBuffers?.mpAlpha &&
-                              !maskBuffers?.modnetAlpha &&
-                              !maskBuffers?.rmbgAlpha))
-                        ) {
-                          void runTriModelSegmentation(sourceImg);
-                        }
-                      }
-                      setBgRemove((prev) => ({ ...prev, ...patch }));
-                    }}
-                    onRerunCutout={() => {
-                      if (sourceImg) {
-                        void runTriModelSegmentation(sourceImg);
-                      }
-                    }}
-                    onResetBrush={handleResetBrush}
+                    onUpdateBgRemove={(patch) =>
+                      setBgRemove((prev) => ({ ...prev, ...patch }))
+                    }
                   />
                 )}
 
@@ -1289,7 +1270,7 @@ export default function App() {
               <a
                 href={printModal.blobUrl}
                 download={printModal.filename}
-                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 bg-blue-700 text-white text-sm font-semibold rounded-xl hover:bg-blue-800 transition-colors"
+                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 bg-pix-500 text-white text-sm font-semibold rounded-xl hover:bg-pix-600 transition-colors"
               >
                 <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>Download Sheet</span>
