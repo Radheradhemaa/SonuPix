@@ -85,7 +85,7 @@ export async function fetchServerMaskAlpha(
 export function encodePortraitForSegmentation(
   sourceImg: HTMLImageElement,
   inferMaxDim = 512,
-  matteMaxDim = 768
+  matteMaxDim = 1024
 ): {
   pngBase64: string;
   width: number;
@@ -654,12 +654,19 @@ export function fuseTriModelMattes(
           g = Math.round(unmixedG);
           b = Math.round(unmixedB);
         }
-      }
 
-      deconImg.data[idx] = r;
-      deconImg.data[idx + 1] = g;
-      deconImg.data[idx + 2] = b;
-      deconImg.data[idx + 3] = 255;
+        // Only emit edge-halo overlay pixels so interior portrait stays 100% native full resolution
+        const edgeBlend = a >= 232 ? Math.round(((252 - a) / 20) * 255) : 255;
+        deconImg.data[idx] = r;
+        deconImg.data[idx + 1] = g;
+        deconImg.data[idx + 2] = b;
+        deconImg.data[idx + 3] = clamp(edgeBlend, 0, 255);
+      } else {
+        deconImg.data[idx] = 0;
+        deconImg.data[idx + 1] = 0;
+        deconImg.data[idx + 2] = 0;
+        deconImg.data[idx + 3] = 0;
+      }
     }
   }
 

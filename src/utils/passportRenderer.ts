@@ -250,7 +250,6 @@ export interface CompositeOptions {
   decontaminatedCanvas: HTMLCanvasElement | null;
   brushMaskCanvas: HTMLCanvasElement | null;
   ultraHdSourceCanvas?: HTMLCanvasElement | null;
-  ultraHdDecontaminatedCanvas?: HTMLCanvasElement | null;
   smoothedSubjectCanvas?: HTMLCanvasElement | null;
   retouchCanvas?: HTMLCanvasElement | null;
   suitMaskCanvas?: HTMLCanvasElement | null;
@@ -389,7 +388,6 @@ export function renderPassportComposite(opts: CompositeOptions): void {
     decontaminatedCanvas,
     brushMaskCanvas,
     ultraHdSourceCanvas,
-    ultraHdDecontaminatedCanvas,
     smoothedSubjectCanvas,
     retouchCanvas,
     suitMaskCanvas,
@@ -444,18 +442,24 @@ export function renderPassportComposite(opts: CompositeOptions): void {
   const hueShift = bgColor.warmth < 0 ? bgColor.warmth * 0.45 : 0;
   sCtx.filter = `brightness(${brightPct}%) contrast(${contrastPct}%) sepia(${sepiaPct}%) hue-rotate(${hueShift}deg)`;
 
-  const activeSubjectImg =
-    bgRemove.enabled && decontaminatedCanvas
-      ? ultraHdDecontaminatedCanvas ?? decontaminatedCanvas
-      : ultraHdSourceCanvas ?? sourceImg;
+  const baseSubjectImg = ultraHdSourceCanvas ?? sourceImg;
 
   sCtx.drawImage(
-    activeSubjectImg,
+    baseSubjectImg,
     (-imgW * scale) / 2,
     (-imgH * scale) / 2,
     imgW * scale,
     imgH * scale
   );
+  if (bgRemove.enabled && decontaminatedCanvas) {
+    sCtx.drawImage(
+      decontaminatedCanvas,
+      (-imgW * scale) / 2,
+      (-imgH * scale) / 2,
+      imgW * scale,
+      imgH * scale
+    );
+  }
   if (smoothedSubjectCanvas) {
     sCtx.drawImage(
       smoothedSubjectCanvas,
@@ -893,6 +897,8 @@ export function renderPrintSheet(
   targetCanvas.height = layout.sheetH;
 
   const ctx = targetCanvas.getContext("2d")!;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
   ctx.fillStyle = "#FFFFFF";
   ctx.fillRect(0, 0, layout.sheetW, layout.sheetH);
 

@@ -72,13 +72,13 @@ function loadImageElement(src: string): Promise<HTMLImageElement> {
 }
 
 /**
- * Downscales oversized 12-48MP smartphone photos once to <=1600px max edge
- * (still >4x 600 DPI passport pixels) so canvas compositing stays 60fps with zero freeze.
+ * Preserves native photo quality up to 3200px untouched and downscales only ultra-huge
+ * multi-megapixel inputs losslessly so canvas compositing stays responsive without blur or JPEG artifacts.
  */
 async function normalizePortraitImage(
   img: HTMLImageElement
 ): Promise<HTMLImageElement> {
-  const maxDim = 1600;
+  const maxDim = 3200;
   const nw = img.naturalWidth;
   const nh = img.naturalHeight;
   if (Math.max(nw, nh) <= maxDim) return img;
@@ -95,7 +95,7 @@ async function normalizePortraitImage(
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(img, 0, 0, w, h);
 
-  const dataUrl = canvas.toDataURL("image/jpeg", 0.94);
+  const dataUrl = canvas.toDataURL("image/png");
   return await loadImageElement(dataUrl);
 }
 
@@ -214,7 +214,7 @@ export default function App() {
   const [printSettings, setPrintSettings] = useState<PrintSettings>({
     dpi: 300,
     format: "image/png",
-    jpegQuality: 0.95,
+    jpegQuality: 0.98,
     paperId: "4x6",
     copies: 0,
     gapMm: 2,
@@ -256,17 +256,8 @@ export default function App() {
 
   const ultraHdSourceCanvas = useMemo(() => {
     if (!sourceImg || bgColor.ultraHd <= 0) return null;
-    return generateUltraHdCanvas(sourceImg, bgColor.ultraHd, 1400);
+    return generateUltraHdCanvas(sourceImg, bgColor.ultraHd, 2600);
   }, [sourceImg, bgColor.ultraHd]);
-
-  const ultraHdDecontaminatedCanvas = useMemo(() => {
-    if (!matteResult?.decontaminatedCanvas || bgColor.ultraHd <= 0) return null;
-    return generateUltraHdCanvas(
-      matteResult.decontaminatedCanvas,
-      bgColor.ultraHd,
-      1024
-    );
-  }, [matteResult?.decontaminatedCanvas, bgColor.ultraHd]);
 
   // Analyze facial landmarks, hair crown, neck, and shoulders locally without any API key
   const analyzeAndAlignPhoto = useCallback(
@@ -319,7 +310,7 @@ export default function App() {
 
     const matteScale = Math.min(
       1,
-      768 / Math.max(img.naturalWidth, img.naturalHeight)
+      1024 / Math.max(img.naturalWidth, img.naturalHeight)
     );
     const width = Math.max(64, Math.round(img.naturalWidth * matteScale));
     const height = Math.max(64, Math.round(img.naturalHeight * matteScale));
@@ -330,7 +321,7 @@ export default function App() {
         fastModnetPngBase64 = encodePortraitForSegmentation(
           img,
           384,
-          768
+          1024
         ).pngBase64;
       }
       return fastModnetPngBase64;
@@ -342,7 +333,7 @@ export default function App() {
         rmbgPngBase64 = encodePortraitForSegmentation(
           img,
           512,
-          768
+          1024
         ).pngBase64;
       }
       return rmbgPngBase64;
@@ -501,8 +492,8 @@ export default function App() {
           }
         }
 
-        // Prepare fresh brush & skin-retouch canvases matching 768px matte resolution
-        const maxDim = 768;
+        // Prepare high-resolution brush & skin-retouch canvases
+        const maxDim = 1280;
         const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
         const bw = Math.max(64, Math.round(img.naturalWidth * scale));
         const bh = Math.max(64, Math.round(img.naturalHeight * scale));
@@ -703,7 +694,7 @@ export default function App() {
       ctx.restore();
 
       const blob = await new Promise<Blob | null>((resolve) =>
-        canvas.toBlob(resolve, "image/jpeg", 0.95)
+        canvas.toBlob(resolve, "image/png")
       );
       if (!blob) return;
       const url = URL.createObjectURL(blob);
@@ -862,7 +853,6 @@ export default function App() {
         decontaminatedCanvas: matteResult?.decontaminatedCanvas ?? null,
         brushMaskCanvas: brushMaskCanvasRef.current,
         ultraHdSourceCanvas,
-        ultraHdDecontaminatedCanvas,
         smoothedSubjectCanvas,
         retouchCanvas: retouchCanvasRef.current,
         suitMaskCanvas: activeSuitMaskCanvas,
@@ -907,7 +897,6 @@ export default function App() {
         decontaminatedCanvas: matteResult?.decontaminatedCanvas ?? null,
         brushMaskCanvas: brushMaskCanvasRef.current,
         ultraHdSourceCanvas,
-        ultraHdDecontaminatedCanvas,
         smoothedSubjectCanvas,
         retouchCanvas: retouchCanvasRef.current,
         suitMaskCanvas: activeSuitMaskCanvas,
@@ -962,7 +951,7 @@ export default function App() {
     setIsPrinting(true);
 
     try {
-      const printDpi = Math.min(300, printSettings.dpi);
+      const printDpi = printSettings.dpi;
       const singleW = mmToPixels(activeStandard.widthMm, printDpi);
       const singleH = mmToPixels(activeStandard.heightMm, printDpi);
       const singleCanvas = document.createElement("canvas");
@@ -974,7 +963,6 @@ export default function App() {
         decontaminatedCanvas: matteResult?.decontaminatedCanvas ?? null,
         brushMaskCanvas: brushMaskCanvasRef.current,
         ultraHdSourceCanvas,
-        ultraHdDecontaminatedCanvas,
         smoothedSubjectCanvas,
         retouchCanvas: retouchCanvasRef.current,
         suitMaskCanvas: activeSuitMaskCanvas,
@@ -1139,7 +1127,6 @@ export default function App() {
                   decontaminatedCanvas={matteResult?.decontaminatedCanvas ?? null}
                   brushMaskCanvas={brushMaskCanvasRef.current}
                   ultraHdSourceCanvas={ultraHdSourceCanvas}
-                  ultraHdDecontaminatedCanvas={ultraHdDecontaminatedCanvas}
                   smoothedSubjectCanvas={smoothedSubjectCanvas}
                   retouchCanvas={retouchCanvasRef.current}
                   suitMaskCanvas={activeSuitMaskCanvas}

@@ -313,7 +313,7 @@ export function generateFaceSmoothCanvas(
 
   const nw = sourceImg.naturalWidth;
   const nh = sourceImg.naturalHeight;
-  const maxDim = 800;
+  const maxDim = 1200;
   const scale = Math.min(1, maxDim / Math.max(nw, nh));
   const w = Math.max(64, Math.round(nw * scale));
   const h = Math.max(64, Math.round(nh * scale));
@@ -491,7 +491,7 @@ export function generateFaceSmoothCanvas(
 export function generateUltraHdCanvas(
   source: HTMLImageElement | HTMLCanvasElement,
   strengthPct: number,
-  maxDim = 1400
+  maxDim = 2600
 ): HTMLCanvasElement | null {
   if (strengthPct <= 0) return null;
 
@@ -504,7 +504,7 @@ export function generateUltraHdCanvas(
 
   const maxEdge = Math.max(nw, nh);
   const targetMax =
-    maxEdge < 900 ? Math.min(maxDim, Math.round(maxEdge * 1.5)) : Math.min(maxDim, maxEdge);
+    maxEdge < 1000 ? Math.min(maxDim, Math.round(maxEdge * 1.6)) : Math.min(maxDim, maxEdge);
   const scale = targetMax / maxEdge;
   const w = Math.max(64, Math.round(nw * scale));
   const h = Math.max(64, Math.round(nh * scale));

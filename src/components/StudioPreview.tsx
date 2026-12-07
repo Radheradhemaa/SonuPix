@@ -56,7 +56,6 @@ interface StudioPreviewProps {
   decontaminatedCanvas: HTMLCanvasElement | null;
   brushMaskCanvas: HTMLCanvasElement | null;
   ultraHdSourceCanvas: HTMLCanvasElement | null;
-  ultraHdDecontaminatedCanvas: HTMLCanvasElement | null;
   smoothedSubjectCanvas: HTMLCanvasElement | null;
   retouchCanvas: HTMLCanvasElement | null;
   suitMaskCanvas: HTMLCanvasElement | null;
@@ -97,7 +96,6 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
   decontaminatedCanvas,
   brushMaskCanvas,
   ultraHdSourceCanvas,
-  ultraHdDecontaminatedCanvas,
   smoothedSubjectCanvas,
   retouchCanvas,
   suitMaskCanvas,
@@ -234,7 +232,7 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
   } | null>(null);
 
   const aspect = standard.widthMm / standard.heightMm;
-  const previewH = 680;
+  const previewH = 1000;
   const previewW = Math.round(previewH * aspect);
 
   // Hide suit adjustment box automatically when user clicks/taps outside the preview frame
@@ -409,6 +407,7 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
       matteCanvas: null,
       decontaminatedCanvas: null,
       brushMaskCanvas: null,
+      ultraHdSourceCanvas,
       smoothedSubjectCanvas,
       retouchCanvas,
       suitMaskCanvas: null,
@@ -454,9 +453,6 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
       decontaminatedCanvas,
       brushMaskCanvas,
       ultraHdSourceCanvas: compareOriginal ? null : ultraHdSourceCanvas,
-      ultraHdDecontaminatedCanvas: compareOriginal
-        ? null
-        : ultraHdDecontaminatedCanvas,
       smoothedSubjectCanvas: compareOriginal ? null : smoothedSubjectCanvas,
       retouchCanvas: compareOriginal ? null : retouchCanvas,
       suitMaskCanvas: compareOriginal ? null : suitMaskCanvas,
@@ -505,7 +501,6 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
     decontaminatedCanvas,
     brushMaskCanvas,
     ultraHdSourceCanvas,
-    ultraHdDecontaminatedCanvas,
     smoothedSubjectCanvas,
     retouchCanvas,
     suitMaskCanvas,
@@ -608,7 +603,7 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
     if (!manualCropActive || activeStep !== "crop") return;
     const canvas = cropSourceCanvasRef.current;
     if (!canvas) return;
-    const maxEdge = 960;
+    const maxEdge = 1440;
     const scale = Math.min(
       1,
       maxEdge / Math.max(sourceImg.naturalWidth, sourceImg.naturalHeight)
