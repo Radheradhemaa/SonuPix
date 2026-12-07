@@ -249,6 +249,8 @@ export interface CompositeOptions {
   matteCanvas: HTMLCanvasElement | null;
   decontaminatedCanvas: HTMLCanvasElement | null;
   brushMaskCanvas: HTMLCanvasElement | null;
+  ultraHdSourceCanvas?: HTMLCanvasElement | null;
+  ultraHdDecontaminatedCanvas?: HTMLCanvasElement | null;
   smoothedSubjectCanvas?: HTMLCanvasElement | null;
   retouchCanvas?: HTMLCanvasElement | null;
   suitMaskCanvas?: HTMLCanvasElement | null;
@@ -386,6 +388,8 @@ export function renderPassportComposite(opts: CompositeOptions): void {
     matteCanvas,
     decontaminatedCanvas,
     brushMaskCanvas,
+    ultraHdSourceCanvas,
+    ultraHdDecontaminatedCanvas,
     smoothedSubjectCanvas,
     retouchCanvas,
     suitMaskCanvas,
@@ -441,7 +445,9 @@ export function renderPassportComposite(opts: CompositeOptions): void {
   sCtx.filter = `brightness(${brightPct}%) contrast(${contrastPct}%) sepia(${sepiaPct}%) hue-rotate(${hueShift}deg)`;
 
   const activeSubjectImg =
-    bgRemove.enabled && decontaminatedCanvas ? decontaminatedCanvas : sourceImg;
+    bgRemove.enabled && decontaminatedCanvas
+      ? ultraHdDecontaminatedCanvas ?? decontaminatedCanvas
+      : ultraHdSourceCanvas ?? sourceImg;
 
   sCtx.drawImage(
     activeSubjectImg,

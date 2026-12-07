@@ -483,3 +483,151 @@ export function generateFaceSmoothCanvas(
   oCtx.putImageData(outImg, x0, y0);
   return outCanvas;
 }
+
+/**
+ * Enhances portrait detail into Ultra HD clarity: cleanly upscales low-res photos,
+ * sharpens eyes/hair/edges via noise-gated luminance unsharp masking, and removes smartphone haze.
+ */
+export function generateUltraHdCanvas(
+  source: HTMLImageElement | HTMLCanvasElement,
+  strengthPct: number,
+  maxDim = 1400
+): HTMLCanvasElement | null {
+  if (strengthPct <= 0) return null;
+
+  const strength = clamp(strengthPct / 100, 0, 1);
+  const nw =
+    source instanceof HTMLImageElement ? source.naturalWidth : source.width;
+  const nh =
+    source instanceof HTMLImageElement ? source.naturalHeight : source.height;
+  if (nw <= 4 || nh <= 4) return null;
+
+  const maxEdge = Math.max(nw, nh);
+  const targetMax =
+    maxEdge < 900 ? Math.min(maxDim, Math.round(maxEdge * 1.5)) : Math.min(maxDim, maxEdge);
+  const scale = targetMax / maxEdge;
+  const w = Math.max(64, Math.round(nw * scale));
+  const h = Math.max(64, Math.round(nh * scale));
+
+  const outCanvas = document.createElement("canvas");
+  outCanvas.width = w;
+  outCanvas.height = h;
+  const ctx = outCanvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return null;
+
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(source, 0, 0, w, h);
+
+  const imgData = ctx.getImageData(0, 0, w, h);
+  const px = imgData.data;
+  const n = w * h;
+
+  const lum = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const p = i * 4;
+    lum[i] = 0.299 * px[p] + 0.587 * px[p + 1] + 0.114 * px[p + 2];
+  }
+
+  // Pass 1: 5-tap separable Gaussian blur [1, 4, 6, 4, 1]/16 for fine edge detail
+  const tmp1 = new Float32Array(n);
+  const blurFine = new Float32Array(n);
+  for (let y = 0; y < h; y++) {
+    const row = y * w;
+    for (let x = 0; x < w; x++) {
+      const xm2 = x >= 2 ? x - 2 : 0;
+      const xm1 = x >= 1 ? x - 1 : 0;
+      const xp1 = x + 1 < w ? x + 1 : w - 1;
+      const xp2 = x + 2 < w ? x + 2 : w - 1;
+      tmp1[row + x] =
+        (lum[row + xm2] +
+          4 * lum[row + xm1] +
+          6 * lum[row + x] +
+          4 * lum[row + xp1] +
+          lum[row + xp2]) *
+        0.0625;
+    }
+  }
+  for (let y = 0; y < h; y++) {
+    const ym2 = (y >= 2 ? y - 2 : 0) * w;
+    const ym1 = (y >= 1 ? y - 1 : 0) * w;
+    const y0 = y * w;
+    const yp1 = (y + 1 < h ? y + 1 : h - 1) * w;
+    const yp2 = (y + 2 < h ? y + 2 : h - 1) * w;
+    for (let x = 0; x < w; x++) {
+      blurFine[y0 + x] =
+        (tmp1[ym2 + x] +
+          4 * tmp1[ym1 + x] +
+          6 * tmp1[y0 + x] +
+          4 * tmp1[yp1 + x] +
+          tmp1[yp2 + x]) *
+        0.0625;
+    }
+  }
+
+  // Pass 2: Fast O(1) sliding window box blur (radius 4) for local clarity & haze removal
+  const r2 = 4;
+  const win = r2 * 2 + 1;
+  const invWin = 1 / win;
+  const tmp2 = new Float32Array(n);
+  const blurClarity = new Float32Array(n);
+
+  for (let y = 0; y < h; y++) {
+    const row = y * w;
+    let sum = 0;
+    for (let k = -r2; k <= r2; k++) {
+      sum += lum[row + clamp(k, 0, w - 1)];
+    }
+    tmp2[row] = sum * invWin;
+    for (let x = 1; x < w; x++) {
+      sum +=
+        lum[row + (x + r2 < w ? x + r2 : w - 1)] -
+        lum[row + (x - r2 - 1 >= 0 ? x - r2 - 1 : 0)];
+      tmp2[row + x] = sum * invWin;
+    }
+  }
+
+  for (let x = 0; x < w; x++) {
+    let sum = 0;
+    for (let k = -r2; k <= r2; k++) {
+      sum += tmp2[clamp(k, 0, h - 1) * w + x];
+    }
+    blurClarity[x] = sum * invWin;
+    for (let y = 1; y < h; y++) {
+      const addY = y + r2 < h ? y + r2 : h - 1;
+      const subY = y - r2 - 1 >= 0 ? y - r2 - 1 : 0;
+      sum += tmp2[addY * w + x] - tmp2[subY * w + x];
+      blurClarity[y * w + x] = sum * invWin;
+    }
+  }
+
+  const sharpGain = strength * 1.25;
+  const clarityGain = strength * 0.24;
+  const vibGain = strength * 0.08;
+
+  for (let i = 0; i < n; i++) {
+    const p = i * 4;
+    if (px[p + 3] === 0) continue;
+
+    const L = lum[i];
+    const fineDiff = L - blurFine[i];
+    const absFine = Math.abs(fineDiff);
+    // Smoothly suppress micro sensor noise below threshold 2.5 while sharpening real edges cleanly
+    const noiseGate = absFine <= 2.2 ? 0 : Math.min(1, (absFine - 2.2) / 4.5);
+    const sharpDelta = clamp(fineDiff * noiseGate * sharpGain, -40, 40);
+    const clarityDelta = clamp((L - blurClarity[i]) * clarityGain, -18, 18);
+    const contrastDelta = strength * (L / 255 - 0.46) * 7.5;
+    const dY = sharpDelta + clarityDelta + contrastDelta;
+
+    const r = px[p];
+    const g = px[p + 1];
+    const b = px[p + 2];
+
+    px[p] = clampByte(r + dY + (r - L) * vibGain);
+    px[p + 1] = clampByte(g + dY + (g - L) * vibGain);
+    px[p + 2] = clampByte(b + dY + (b - L) * vibGain);
+  }
+
+  ctx.putImageData(imgData, 0, 0);
+  return outCanvas;
+}

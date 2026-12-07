@@ -98,6 +98,7 @@ export interface BgColorState {
   warmth: number; // -20..20
   faceSmooth: number; // 0..100
   faceGlow: number; // 0..100
+  ultraHd: number; // 0..100
 }
 
 export interface AttireOption {

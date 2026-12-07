@@ -56,7 +56,10 @@ import {
   renderPassportComposite,
   renderPrintSheet,
 } from "./utils/passportRenderer";
-import { generateFaceSmoothCanvas } from "./utils/skinRetouch";
+import {
+  generateFaceSmoothCanvas,
+  generateUltraHdCanvas,
+} from "./utils/skinRetouch";
 
 function loadImageElement(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -185,6 +188,7 @@ export default function App() {
     warmth: 0,
     faceSmooth: 0,
     faceGlow: 0,
+    ultraHd: 0,
   });
 
   // Step 4: Formal Clothes
@@ -249,6 +253,20 @@ export default function App() {
       bgColor.faceGlow
     );
   }, [sourceImg, landmarks, bgColor.faceSmooth, bgColor.faceGlow]);
+
+  const ultraHdSourceCanvas = useMemo(() => {
+    if (!sourceImg || bgColor.ultraHd <= 0) return null;
+    return generateUltraHdCanvas(sourceImg, bgColor.ultraHd, 1400);
+  }, [sourceImg, bgColor.ultraHd]);
+
+  const ultraHdDecontaminatedCanvas = useMemo(() => {
+    if (!matteResult?.decontaminatedCanvas || bgColor.ultraHd <= 0) return null;
+    return generateUltraHdCanvas(
+      matteResult.decontaminatedCanvas,
+      bgColor.ultraHd,
+      1024
+    );
+  }, [matteResult?.decontaminatedCanvas, bgColor.ultraHd]);
 
   // Analyze facial landmarks, hair crown, neck, and shoulders locally without any API key
   const analyzeAndAlignPhoto = useCallback(
@@ -534,6 +552,7 @@ export default function App() {
           warmth: 0,
           faceSmooth: 0,
           faceGlow: 0,
+          ultraHd: 0,
         });
         setClothes({
           attireId: "none",
@@ -842,6 +861,8 @@ export default function App() {
         matteCanvas: matteResult?.maskCanvas ?? null,
         decontaminatedCanvas: matteResult?.decontaminatedCanvas ?? null,
         brushMaskCanvas: brushMaskCanvasRef.current,
+        ultraHdSourceCanvas,
+        ultraHdDecontaminatedCanvas,
         smoothedSubjectCanvas,
         retouchCanvas: retouchCanvasRef.current,
         suitMaskCanvas: activeSuitMaskCanvas,
@@ -885,6 +906,8 @@ export default function App() {
         matteCanvas: matteResult?.maskCanvas ?? null,
         decontaminatedCanvas: matteResult?.decontaminatedCanvas ?? null,
         brushMaskCanvas: brushMaskCanvasRef.current,
+        ultraHdSourceCanvas,
+        ultraHdDecontaminatedCanvas,
         smoothedSubjectCanvas,
         retouchCanvas: retouchCanvasRef.current,
         suitMaskCanvas: activeSuitMaskCanvas,
@@ -950,6 +973,8 @@ export default function App() {
         matteCanvas: matteResult?.maskCanvas ?? null,
         decontaminatedCanvas: matteResult?.decontaminatedCanvas ?? null,
         brushMaskCanvas: brushMaskCanvasRef.current,
+        ultraHdSourceCanvas,
+        ultraHdDecontaminatedCanvas,
         smoothedSubjectCanvas,
         retouchCanvas: retouchCanvasRef.current,
         suitMaskCanvas: activeSuitMaskCanvas,
@@ -1113,6 +1138,8 @@ export default function App() {
                   matteCanvas={matteResult?.maskCanvas ?? null}
                   decontaminatedCanvas={matteResult?.decontaminatedCanvas ?? null}
                   brushMaskCanvas={brushMaskCanvasRef.current}
+                  ultraHdSourceCanvas={ultraHdSourceCanvas}
+                  ultraHdDecontaminatedCanvas={ultraHdDecontaminatedCanvas}
                   smoothedSubjectCanvas={smoothedSubjectCanvas}
                   retouchCanvas={retouchCanvasRef.current}
                   suitMaskCanvas={activeSuitMaskCanvas}

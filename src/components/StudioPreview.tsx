@@ -55,6 +55,8 @@ interface StudioPreviewProps {
   matteCanvas: HTMLCanvasElement | null;
   decontaminatedCanvas: HTMLCanvasElement | null;
   brushMaskCanvas: HTMLCanvasElement | null;
+  ultraHdSourceCanvas: HTMLCanvasElement | null;
+  ultraHdDecontaminatedCanvas: HTMLCanvasElement | null;
   smoothedSubjectCanvas: HTMLCanvasElement | null;
   retouchCanvas: HTMLCanvasElement | null;
   suitMaskCanvas: HTMLCanvasElement | null;
@@ -94,6 +96,8 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
   matteCanvas,
   decontaminatedCanvas,
   brushMaskCanvas,
+  ultraHdSourceCanvas,
+  ultraHdDecontaminatedCanvas,
   smoothedSubjectCanvas,
   retouchCanvas,
   suitMaskCanvas,
@@ -191,16 +195,19 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
   } | null>(null);
 
   const beautifiedBaseCanvas = useMemo(() => {
-    if (!smoothedSubjectCanvas) return null;
+    const baseImg = ultraHdSourceCanvas ?? sourceImg;
+    if (!smoothedSubjectCanvas && !ultraHdSourceCanvas) return null;
     const c = document.createElement("canvas");
-    c.width = smoothedSubjectCanvas.width;
-    c.height = smoothedSubjectCanvas.height;
+    c.width = smoothedSubjectCanvas?.width ?? baseImg.width;
+    c.height = smoothedSubjectCanvas?.height ?? baseImg.height;
     const ctx = c.getContext("2d");
     if (!ctx) return null;
-    ctx.drawImage(sourceImg, 0, 0, c.width, c.height);
-    ctx.drawImage(smoothedSubjectCanvas, 0, 0, c.width, c.height);
+    ctx.drawImage(baseImg, 0, 0, c.width, c.height);
+    if (smoothedSubjectCanvas) {
+      ctx.drawImage(smoothedSubjectCanvas, 0, 0, c.width, c.height);
+    }
     return c;
-  }, [sourceImg, smoothedSubjectCanvas]);
+  }, [sourceImg, ultraHdSourceCanvas, smoothedSubjectCanvas]);
 
   // Preview viewport zoom & pan (1x..4x, independent of passport crop export transform)
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -446,6 +453,10 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
       matteCanvas,
       decontaminatedCanvas,
       brushMaskCanvas,
+      ultraHdSourceCanvas: compareOriginal ? null : ultraHdSourceCanvas,
+      ultraHdDecontaminatedCanvas: compareOriginal
+        ? null
+        : ultraHdDecontaminatedCanvas,
       smoothedSubjectCanvas: compareOriginal ? null : smoothedSubjectCanvas,
       retouchCanvas: compareOriginal ? null : retouchCanvas,
       suitMaskCanvas: compareOriginal ? null : suitMaskCanvas,
@@ -456,7 +467,15 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
       transform,
       bgRemove: effectiveBgRemove,
       bgColor: compareOriginal
-        ? { color: "#FFFFFF", brightness: 0, contrast: 0, warmth: 0, faceSmooth: 0, faceGlow: 0 }
+        ? {
+            color: "#FFFFFF",
+            brightness: 0,
+            contrast: 0,
+            warmth: 0,
+            faceSmooth: 0,
+            faceGlow: 0,
+            ultraHd: 0,
+          }
         : bgColor,
       clothes: effectiveClothes,
       outputWidth: previewW,
@@ -485,6 +504,8 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
     matteCanvas,
     decontaminatedCanvas,
     brushMaskCanvas,
+    ultraHdSourceCanvas,
+    ultraHdDecontaminatedCanvas,
     smoothedSubjectCanvas,
     retouchCanvas,
     suitMaskCanvas,
@@ -1388,6 +1409,42 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
         </div>
 
         <div className="flex items-center gap-1 flex-wrap justify-end">
+          {!isManualCropMode && (
+            <button
+              type="button"
+              data-suit-frame-keep="true"
+              title={bgColor.ultraHd > 0 ? "Disable Ultra HD" : "Enhance Photo to Ultra HD"}
+              aria-label="Ultra HD Photo Enhance"
+              aria-pressed={bgColor.ultraHd > 0}
+              onClick={() => {
+                if (bgColor.ultraHd <= 0) {
+                  onUpdateBgColor({ ultraHd: 75 });
+                } else {
+                  onUpdateBgColor({ ultraHd: 0 });
+                }
+              }}
+              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md font-medium transition-colors ${
+                bgColor.ultraHd > 0
+                  ? "bg-slate-900 text-white"
+                  : "bg-slate-100 hover:bg-slate-200 text-slate-700"
+              }`}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                className="w-3.5 h-3.5 shrink-0"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <rect x="2" y="5" width="20" height="14" rx="3" />
+                <path d="M6.5 9v6M10.5 9v6M6.5 12h4M13.5 9h1.8a2.2 2.2 0 0 1 2.2 2.2v1.6a2.2 2.2 0 0 1-2.2 2.2h-1.8V9Z" />
+              </svg>
+              <span>Ultra HD</span>
+            </button>
+          )}
           {activeStep === "crop" && !showPrintSheet && (
             <button
               type="button"
@@ -1423,7 +1480,7 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
               }}
               className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md font-medium transition-colors ${
                 touchUpOpen || bgRemove.brushMode !== "none"
-                  ? "bg-pix-500 text-white"
+                  ? "bg-slate-900 text-white"
                   : "bg-slate-100 hover:bg-slate-200 text-slate-700"
               }`}
             >
@@ -1575,11 +1632,11 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
               )}
               <button
                 type="button"
-                title="Reset Touch-Up & Face Beauty"
-                aria-label="Reset Touch-Up & Face Beauty"
+                title="Reset Touch-Up, Ultra HD & Face Beauty"
+                aria-label="Reset Touch-Up, Ultra HD and Face Beauty"
                 onClick={() => {
                   onResetBrush();
-                  onUpdateBgColor({ faceSmooth: 0, faceGlow: 0 });
+                  onUpdateBgColor({ faceSmooth: 0, faceGlow: 0, ultraHd: 0 });
                 }}
                 className="inline-flex items-center justify-center w-7 h-7 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700"
               >
@@ -1605,7 +1662,8 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
           {(touchUpOpen ||
             bgRemove.brushMode !== "none" ||
             bgColor.faceSmooth > 0 ||
-            bgColor.faceGlow > 0) && (
+            bgColor.faceGlow > 0 ||
+            bgColor.ultraHd > 0) && (
             <div className="space-y-1.5 pt-1 border-t border-slate-200/70">
               {bgRemove.brushMode !== "none" && (
                 <div className="flex items-center gap-1.5 text-[10px]">
@@ -1628,7 +1686,26 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                <div className="flex items-center gap-2 text-[10px]">
+                  <span className="font-medium text-slate-700 shrink-0">Ultra HD</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={5}
+                    value={bgColor.ultraHd}
+                    onChange={(e) =>
+                      onUpdateBgColor({ ultraHd: Number(e.target.value) })
+                    }
+                    aria-label="Ultra HD sharpness and clarity level"
+                    className="w-full studio-slider"
+                  />
+                  <span className="font-mono tabular-nums text-slate-700 shrink-0 w-7 text-right">
+                    {bgColor.ultraHd}%
+                  </span>
+                </div>
+
                 <div className="flex items-center gap-2 text-[10px]">
                   <span className="font-medium text-slate-700 shrink-0">Fair Skin</span>
                   <input
