@@ -205,6 +205,32 @@ const EXP_LUT = (() => {
   return lut;
 })();
 
+const sourceRgbaCache = new WeakMap<
+  HTMLImageElement,
+  { width: number; height: number; data: Uint8ClampedArray }
+>();
+
+function getCachedSourceRgba(
+  sourceImg: HTMLImageElement,
+  w: number,
+  h: number
+): Uint8ClampedArray {
+  const existing = sourceRgbaCache.get(sourceImg);
+  if (existing && existing.width === w && existing.height === h) {
+    return existing.data;
+  }
+  const srcCanvas = document.createElement("canvas");
+  srcCanvas.width = w;
+  srcCanvas.height = h;
+  const srcCtx = srcCanvas.getContext("2d", { willReadFrequently: true })!;
+  srcCtx.imageSmoothingEnabled = true;
+  srcCtx.imageSmoothingQuality = "high";
+  srcCtx.drawImage(sourceImg, 0, 0, w, h);
+  const data = srcCtx.getImageData(0, 0, w, h).data;
+  sourceRgbaCache.set(sourceImg, { width: w, height: h, data });
+  return data;
+}
+
 /**
  * Combines MediaPipe Selfie Segmentation + MODNet + RMBG-1.4 alpha mattes,
  * then applies connected-island pruning, close-background color separation,
@@ -219,15 +245,7 @@ export function fuseTriModelMattes(
 ): MatteResult {
   const { width: w, height: h, mpAlpha, modnetAlpha, rmbgAlpha } = buffers;
   const total = w * h;
-
-  const srcCanvas = document.createElement("canvas");
-  srcCanvas.width = w;
-  srcCanvas.height = h;
-  const srcCtx = srcCanvas.getContext("2d", { willReadFrequently: true })!;
-  srcCtx.imageSmoothingEnabled = true;
-  srcCtx.imageSmoothingQuality = "high";
-  srcCtx.drawImage(sourceImg, 0, 0, w, h);
-  const srcData = srcCtx.getImageData(0, 0, w, h).data;
+  const srcData = getCachedSourceRgba(sourceImg, w, h);
 
   // Sensitivity (12..85, default 50): controls tightness along transition band
   const tighten = (sensitivity - 44) * 0.0042;

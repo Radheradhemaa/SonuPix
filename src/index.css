@@ -123,15 +123,15 @@ input[type="range"].studio-slider::-moz-range-thumb {
 }
 
 .animate-bg-scan-beam {
-  animation: bg-scan-beam 1.35s ease-in-out infinite;
+  animation: bg-scan-beam 0.9s ease-in-out infinite;
 }
 
 .animate-bg-wipe-reveal {
-  animation: bg-wipe-reveal 480ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: bg-wipe-reveal 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .animate-bg-wipe-line {
-  animation: bg-wipe-line 480ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: bg-wipe-line 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 #direct-print-portal {

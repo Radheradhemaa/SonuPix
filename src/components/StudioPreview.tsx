@@ -324,7 +324,7 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
     activeStep === "bg-remove" &&
     bgRemove.enabled &&
     !compareOriginal &&
-    (segStage === "running-fast" || segStage === "modnet-ready");
+    (segStage === "running-fast" || (segStage !== "error" && !matteCanvas));
 
   const isCutoutReadyOnBgStep =
     activeStep === "bg-remove" &&
@@ -345,7 +345,7 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
     if (!wasReady) {
       setRevealAnimKey((k) => k + 1);
       setRevealActive(true);
-      const timer = window.setTimeout(() => setRevealActive(false), 520);
+      const timer = window.setTimeout(() => setRevealActive(false), 400);
       return () => window.clearTimeout(timer);
     }
   }, [isCutoutReadyOnBgStep]);

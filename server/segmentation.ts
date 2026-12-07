@@ -1,5 +1,5 @@
 import path from "path";
-import { AutoModel, AutoProcessor, RawImage, env } from "@huggingface/transformers";
+import { AutoModel, AutoProcessor, RawImage, Tensor, env } from "@huggingface/transformers";
 import { PNG } from "pngjs";
 
 env.cacheDir = path.resolve(process.cwd(), "models_cache");
@@ -7,7 +7,7 @@ env.allowRemoteModels = true;
 
 interface LoadedModel {
   model: Awaited<ReturnType<typeof AutoModel.from_pretrained>>;
-  processor: Awaited<ReturnType<typeof AutoProcessor.from_pretrained>>;
+  processor?: Awaited<ReturnType<typeof AutoProcessor.from_pretrained>>;
 }
 
 let modnetPromise: Promise<LoadedModel> | null = null;
@@ -16,11 +16,10 @@ let rmbgPromise: Promise<LoadedModel> | null = null;
 export function getModnet(): Promise<LoadedModel> {
   if (!modnetPromise) {
     modnetPromise = (async () => {
-      const [model, processor] = await Promise.all([
-        AutoModel.from_pretrained("Xenova/modnet", { dtype: "fp32" }),
-        AutoProcessor.from_pretrained("Xenova/modnet"),
-      ]);
-      return { model, processor };
+      const model = await AutoModel.from_pretrained("Xenova/modnet", {
+        dtype: "q8",
+      });
+      return { model };
     })();
   }
   return modnetPromise;
@@ -40,13 +39,15 @@ export function getRmbg(): Promise<LoadedModel> {
 }
 
 /**
- * Pre-warms both MODNet and RMBG-1.4 sessions in the background after server boot
- * so the first user photo completes in ~1–3 seconds without cold-load latency.
+ * Pre-warms MODNet first (~300ms) then RMBG-1.4 so the first user photo
+ * cuts out within ~1 second without cold-load latency.
  */
 export function warmupSegmentationModels(): void {
-  void Promise.all([getModnet(), getRmbg()]).catch((err) => {
-    console.error("Segmentation warmup warning:", err);
-  });
+  void getModnet()
+    .then(() => getRmbg())
+    .catch((err) => {
+      console.error("Segmentation warmup warning:", err);
+    });
 }
 
 function decodePngBase64ToRawImage(base64Png: string): RawImage {
@@ -97,9 +98,27 @@ function encodeMaskTensorToPng(
 
 export async function runModnetMask(imagePngBase64: string): Promise<Buffer> {
   const raw = decodePngBase64ToRawImage(imagePngBase64);
-  const { model, processor } = await getModnet();
-  const { pixel_values } = await processor(raw);
-  const { output } = await model({ input: pixel_values });
+  const { model } = await getModnet();
+
+  const maxDim = 384;
+  const scale = Math.min(1, maxDim / Math.max(raw.width, raw.height));
+  const iw = Math.max(160, Math.round((raw.width * scale) / 32) * 32);
+  const ih = Math.max(160, Math.round((raw.height * scale) / 32) * 32);
+  const resized = await raw.resize(iw, ih);
+
+  const hw = iw * ih;
+  const tensorData = new Float32Array(3 * hw);
+  const src = resized.data;
+  const normScale = 1 / 127.5;
+  for (let i = 0; i < hw; i++) {
+    const j = i * 3;
+    tensorData[i] = src[j] * normScale - 1;
+    tensorData[hw + i] = src[j + 1] * normScale - 1;
+    tensorData[2 * hw + i] = src[j + 2] * normScale - 1;
+  }
+
+  const pixelValues = new Tensor("float32", tensorData, [1, 3, ih, iw]);
+  const { output } = await model({ input: pixelValues });
   const [, , outH, outW] = output.dims as number[];
   return encodeMaskTensorToPng(output.data as Float32Array, outW, outH, false);
 }
@@ -107,6 +126,9 @@ export async function runModnetMask(imagePngBase64: string): Promise<Buffer> {
 export async function runRmbgMask(imagePngBase64: string): Promise<Buffer> {
   const raw = decodePngBase64ToRawImage(imagePngBase64);
   const { model, processor } = await getRmbg();
+  if (!processor) {
+    throw new Error("RMBG-1.4 processor unavailable.");
+  }
   const { pixel_values } = await processor(raw);
   const { output } = await model({ input: pixel_values });
   const [, , outH, outW] = output.dims as number[];

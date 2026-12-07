@@ -52,6 +52,7 @@ export interface CropTransform {
 export type SegmentationStage =
   | "idle"
   | "running-fast"
+  | "fast-ready"
   | "modnet-ready"
   | "combined-ready"
   | "error";
