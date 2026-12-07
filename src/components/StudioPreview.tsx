@@ -583,6 +583,10 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
     setPreviewPan({ x: 0, y: 0 });
   }, [sourceImg, activeStep === "print" && printSettings.previewMode === "sheet", manualCropActive]);
 
+  useEffect(() => {
+    setTouchUpOpen(false);
+  }, [sourceImg]);
+
   // Initialize visual manual crop box from current crop transform whenever opened
   useEffect(() => {
     if (!manualCropActive || activeStep !== "crop") return;
@@ -1541,8 +1545,10 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
         </div>
       </div>
 
-      {/* Icon-Only Touch-Up Strip on Top of Photo Preview */}
-      {activeStep !== "print" && !isManualCropMode && (
+      {/* Icon-Only Touch-Up Strip — shown only when Touch-Up is activated */}
+      {activeStep !== "print" &&
+        !isManualCropMode &&
+        (touchUpOpen || bgRemove.brushMode !== "none") && (
         <div
           data-suit-frame-keep="true"
           className="w-full mb-1.5 p-1 bg-slate-50 border border-slate-200 rounded-lg space-y-1.5 print:hidden"
@@ -1662,8 +1668,7 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
           {(touchUpOpen ||
             bgRemove.brushMode !== "none" ||
             bgColor.faceSmooth > 0 ||
-            bgColor.faceGlow > 0 ||
-            bgColor.ultraHd > 0) && (
+            bgColor.faceGlow > 0) && (
             <div className="space-y-1.5 pt-1 border-t border-slate-200/70">
               {bgRemove.brushMode !== "none" && (
                 <div className="flex items-center gap-1.5 text-[10px]">
@@ -1686,26 +1691,7 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
-                <div className="flex items-center gap-2 text-[10px]">
-                  <span className="font-medium text-slate-700 shrink-0">Ultra HD</span>
-                  <input
-                    type="range"
-                    min={0}
-                    max={100}
-                    step={5}
-                    value={bgColor.ultraHd}
-                    onChange={(e) =>
-                      onUpdateBgColor({ ultraHd: Number(e.target.value) })
-                    }
-                    aria-label="Ultra HD sharpness and clarity level"
-                    className="w-full studio-slider"
-                  />
-                  <span className="font-mono tabular-nums text-slate-700 shrink-0 w-7 text-right">
-                    {bgColor.ultraHd}%
-                  </span>
-                </div>
-
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                 <div className="flex items-center gap-2 text-[10px]">
                   <span className="font-medium text-slate-700 shrink-0">Fair Skin</span>
                   <input
@@ -1746,6 +1732,31 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Independent Ultra HD Intensity Bar when Ultra HD is active */}
+      {!isManualCropMode && bgColor.ultraHd > 0 && (
+        <div
+          data-suit-frame-keep="true"
+          className="w-full mb-1.5 px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg flex items-center gap-2 text-[10px] print:hidden"
+        >
+          <span className="font-medium text-slate-700 shrink-0">Ultra HD</span>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            step={5}
+            value={bgColor.ultraHd}
+            onChange={(e) =>
+              onUpdateBgColor({ ultraHd: Number(e.target.value) })
+            }
+            aria-label="Ultra HD sharpness and clarity level"
+            className="w-full studio-slider"
+          />
+          <span className="font-mono tabular-nums text-slate-700 shrink-0 w-7 text-right">
+            {bgColor.ultraHd}%
+          </span>
         </div>
       )}
 
