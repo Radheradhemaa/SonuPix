@@ -295,17 +295,22 @@ export function applySkinRetouchStamp(opts: {
 }
 
 /**
- * Generates a full-face + neck edge-preserving studio skin-smoothed portrait canvas
+ * Generates a full-face + neck edge-preserving studio skin-smoothed & brightened portrait canvas
  * strictly masked inside facial skin areas so eyes, eyebrows, lips, hair, and clothes stay razor-sharp.
  */
 export function generateFaceSmoothCanvas(
   sourceImg: HTMLImageElement,
   landmarks: PhotoLandmarks | null,
-  strengthPct: number
+  strengthPct: number,
+  glowPct = 0
 ): HTMLCanvasElement | null {
-  if (strengthPct <= 0) return null;
+  if (strengthPct <= 0 && glowPct <= 0) return null;
 
-  const strength = clamp(strengthPct / 100, 0, 1);
+  const smoothStrength = clamp(strengthPct / 100, 0, 1);
+  const glowStrength = clamp(glowPct / 100, 0, 1);
+  // Glow gently evens minor skin texture even when Face Smooth slider is 0
+  const filterStrength = Math.max(smoothStrength, glowStrength * 0.48);
+
   const nw = sourceImg.naturalWidth;
   const nh = sourceImg.naturalHeight;
   const maxDim = 800;
@@ -322,7 +327,7 @@ export function generateFaceSmoothCanvas(
   sCtx.imageSmoothingQuality = "high";
   sCtx.drawImage(sourceImg, 0, 0, w, h);
 
-  // Transparent output overlay that only holds smoothed facial skin pixels
+  // Transparent output overlay that only holds beautified facial skin pixels
   const outCanvas = document.createElement("canvas");
   outCanvas.width = w;
   outCanvas.height = h;
@@ -345,8 +350,8 @@ export function generateFaceSmoothCanvas(
     );
     const skinTopY = topY + (chinY - topY) * 0.16;
     faceCy = (skinTopY + neckY) * 0.5;
-    faceHalfW = clamp(eyeSpan * 1.48, w * 0.14, w * 0.36);
-    faceHalfH = clamp((neckY - skinTopY) * 0.56, h * 0.16, h * 0.42);
+    faceHalfW = clamp(eyeSpan * 1.52, w * 0.15, w * 0.37);
+    faceHalfH = clamp((neckY - skinTopY) * 0.58, h * 0.17, h * 0.43);
   }
 
   const x0 = Math.max(2, Math.floor(faceCx - faceHalfW));
@@ -361,8 +366,11 @@ export function generateFaceSmoothCanvas(
   const outImg = oCtx.createImageData(roiW, roiH);
   const dst = outImg.data;
 
-  const kR = Math.max(2, Math.min(5, Math.round(Math.min(roiW, roiH) * 0.02 * (0.7 + strength * 0.7))));
-  const colorSigmaSq = 2 * (18 + strength * 18) * (18 + strength * 18);
+  const kR = Math.max(
+    2,
+    Math.min(5, Math.round(Math.min(roiW, roiH) * 0.02 * (0.7 + filterStrength * 0.7)))
+  );
+  const colorSigmaSq = 2 * (18 + filterStrength * 18) * (18 + filterStrength * 18);
   const spatialSigmaSq = 2 * kR * kR;
   const localCx = faceCx - x0;
   const localCy = faceCy - y0;
@@ -383,8 +391,9 @@ export function generateFaceSmoothCanvas(
       const maxC = Math.max(cr, cg, cb);
       const minC = Math.min(cr, cg, cb);
       const lum = 0.299 * cr + 0.587 * cg + 0.114 * cb;
-      if (lum < 48 || cr < cb - 10) continue;
-      const isSkinTone = cr >= cg - 10 && cg >= cb - 14 && (maxC - minC >= 10 || lum > 140);
+      if (lum < 34 || cr < cb - 10) continue;
+      const isSkinTone =
+        cr >= cg - 10 && cg >= cb - 14 && (maxC - minC >= 7 || lum > 135);
       if (!isSkinTone) continue;
 
       let wSum = 0;
@@ -420,11 +429,53 @@ export function generateFaceSmoothCanvas(
       }
 
       if (wSum > 0) {
-        const ovalFalloff = ovalDist <= 0.72 ? 1 : (1 - ovalDist) / 0.28;
-        dst[idx] = clampByte(rSum / wSum);
-        dst[idx + 1] = clampByte(gSum / wSum);
-        dst[idx + 2] = clampByte(bSum / wSum);
-        dst[idx + 3] = clampByte(strength * 0.85 * ovalFalloff * 255);
+        const ovalFalloff = ovalDist <= 0.70 ? 1 : (1 - ovalDist) / 0.30;
+        const lumRamp = lum >= 68 ? 1 : clamp((lum - 34) / 34, 0, 1);
+
+        const sR = rSum / wSum;
+        const sG = gSum / wSum;
+        const sB = bSum / wSum;
+
+        // Blend smoothed skin with original texture
+        const smoothMix = clamp(
+          Math.max(smoothStrength * 0.85, glowStrength * 0.38),
+          0,
+          0.88
+        );
+        let outR = cr * (1 - smoothMix) + sR * smoothMix;
+        let outG = cg * (1 - smoothMix) + sG * smoothMix;
+        let outB = cb * (1 - smoothMix) + sB * smoothMix;
+
+        // Fair & Radiant Studio Beauty Glow (midtone-preserving photographic lift + clean tone clarity)
+        if (glowStrength > 0) {
+          // Guard rich red/pink lip tones from washing out
+          const lipRedExcess = Math.max(0, cr - cg - 34);
+          const lipGuard = clamp(1 - lipRedExcess / 28, 0.15, 1);
+          const gAmt = glowStrength * 0.44 * lipGuard;
+
+          const nr = outR / 255;
+          const ng = outG / 255;
+          const nb = outB / 255;
+
+          const liftR = nr + gAmt * (1 - nr) * Math.pow(Math.max(0.01, nr), 0.65) * 1.12;
+          const liftG = ng + gAmt * (1 - ng) * Math.pow(Math.max(0.01, ng), 0.62) * 1.18;
+          const liftB = nb + gAmt * (1 - nb) * Math.pow(Math.max(0.01, nb), 0.60) * 1.24;
+
+          // Subtle fresh warm-ivory radiance without yellow/orange cast
+          outR = clampByte(liftR * 255 + glowStrength * 3 * lipGuard);
+          outG = clampByte(liftG * 255 + glowStrength * 3 * lipGuard);
+          outB = clampByte(liftB * 255 + glowStrength * 5 * lipGuard);
+        }
+
+        const outAlpha = Math.max(
+          smoothStrength * 0.85,
+          glowStrength * 0.94
+        );
+
+        dst[idx] = clampByte(outR);
+        dst[idx + 1] = clampByte(outG);
+        dst[idx + 2] = clampByte(outB);
+        dst[idx + 3] = clampByte(outAlpha * ovalFalloff * lumRamp * 255);
       }
     }
   }

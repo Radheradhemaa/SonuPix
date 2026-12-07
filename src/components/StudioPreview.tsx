@@ -3,22 +3,27 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Crop,
   Download,
   Droplets,
   Eraser,
   Eye,
   EyeOff,
   Hand,
+  Lock,
   Maximize2,
   Paintbrush,
   RotateCcw,
   RotateCw,
   Scissors,
   Shirt,
+  SmilePlus,
   Sparkles,
   SunMedium,
   Undo2,
+  Unlock,
   Wand2,
+  X,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
@@ -28,6 +33,7 @@ import {
   BgRemoveState,
   ClothesState,
   CropTransform,
+  ManualCropRect,
   PaperPreset,
   PassportStandard,
   PhotoLandmarks,
@@ -39,6 +45,7 @@ import {
   computeAttireLayout,
   renderPassportComposite,
   renderPrintSheet,
+  transformToCropRect,
 } from "../utils/passportRenderer";
 import { applySkinRetouchStamp } from "../utils/skinRetouch";
 
@@ -76,6 +83,9 @@ interface StudioPreviewProps {
   onResetBrush: () => void;
   isExporting?: boolean;
   onDownloadSingle: () => void;
+  manualCropActive: boolean;
+  onToggleManualCrop: () => void;
+  onApplyManualCrop: (rect: ManualCropRect, freeAspectRatio?: number) => void;
 }
 
 export const StudioPreview: React.FC<StudioPreviewProps> = ({
@@ -112,6 +122,9 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
   onResetBrush,
   isExporting = false,
   onDownloadSingle,
+  manualCropActive,
+  onToggleManualCrop,
+  onApplyManualCrop,
 }) => {
   const previewContainerRef = useRef<HTMLDivElement>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -157,6 +170,37 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
   const prevCutoutReadyRef = useRef(false);
   const [revealActive, setRevealActive] = useState(false);
   const [revealAnimKey, setRevealAnimKey] = useState(0);
+
+  // Interactive visual Manual Crop Box state (Step 1)
+  const cropStageRef = useRef<HTMLDivElement>(null);
+  const cropSourceCanvasRef = useRef<HTMLCanvasElement>(null);
+  const [cropRect, setCropRect] = useState<ManualCropRect>({
+    x: 0.1,
+    y: 0.08,
+    w: 0.8,
+    h: 0.84,
+  });
+  const [ratioLocked, setRatioLocked] = useState(true);
+  const cropDragRef = useRef<{
+    mode: "move" | "nw" | "ne" | "sw" | "se" | "n" | "s" | "w" | "e";
+    startX: number;
+    startY: number;
+    orig: ManualCropRect;
+    stageW: number;
+    stageH: number;
+  } | null>(null);
+
+  const beautifiedBaseCanvas = useMemo(() => {
+    if (!smoothedSubjectCanvas) return null;
+    const c = document.createElement("canvas");
+    c.width = smoothedSubjectCanvas.width;
+    c.height = smoothedSubjectCanvas.height;
+    const ctx = c.getContext("2d");
+    if (!ctx) return null;
+    ctx.drawImage(sourceImg, 0, 0, c.width, c.height);
+    ctx.drawImage(smoothedSubjectCanvas, 0, 0, c.width, c.height);
+    return c;
+  }, [sourceImg, smoothedSubjectCanvas]);
 
   // Preview viewport zoom & pan (1x..4x, independent of passport crop export transform)
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -412,7 +456,7 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
       transform,
       bgRemove: effectiveBgRemove,
       bgColor: compareOriginal
-        ? { color: "#FFFFFF", brightness: 0, contrast: 0, warmth: 0, faceSmooth: 0 }
+        ? { color: "#FFFFFF", brightness: 0, contrast: 0, warmth: 0, faceSmooth: 0, faceGlow: 0 }
         : bgColor,
       clothes: effectiveClothes,
       outputWidth: previewW,
@@ -511,12 +555,50 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
     setPreviewPan(clamped);
   };
 
-  // Reset preview viewport zoom when a new photo loads or switching between single and print sheet
+  // Reset preview viewport zoom when a new photo loads, switching to print sheet, or entering manual crop
   useEffect(() => {
     viewStateRef.current = { zoom: 1, panX: 0, panY: 0 };
     setPreviewZoom(1);
     setPreviewPan({ x: 0, y: 0 });
-  }, [sourceImg, activeStep === "print" && printSettings.previewMode === "sheet"]);
+  }, [sourceImg, activeStep === "print" && printSettings.previewMode === "sheet", manualCropActive]);
+
+  // Initialize visual manual crop box from current crop transform whenever opened
+  useEffect(() => {
+    if (!manualCropActive || activeStep !== "crop") return;
+    setRatioLocked(true);
+    setCropRect(
+      transformToCropRect(
+        sourceImg.naturalWidth,
+        sourceImg.naturalHeight,
+        standard,
+        transform
+      )
+    );
+    // Initialize cleanly once when opening manual crop or changing standard while open
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [manualCropActive, activeStep, standard.widthMm, standard.heightMm, sourceImg]);
+
+  // Paint decoded in-memory sourceImg directly onto manual crop canvas so it never relies on blob URL reloads
+  useEffect(() => {
+    if (!manualCropActive || activeStep !== "crop") return;
+    const canvas = cropSourceCanvasRef.current;
+    if (!canvas) return;
+    const maxEdge = 960;
+    const scale = Math.min(
+      1,
+      maxEdge / Math.max(sourceImg.naturalWidth, sourceImg.naturalHeight)
+    );
+    const w = Math.max(1, Math.round(sourceImg.naturalWidth * scale));
+    const h = Math.max(1, Math.round(sourceImg.naturalHeight * scale));
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.clearRect(0, 0, w, h);
+    ctx.drawImage(sourceImg, 0, 0, w, h);
+  }, [manualCropActive, activeStep, sourceImg]);
 
   // Non-passive mouse-wheel & desktop trackpad pinch zoom directly over the preview viewport
   useEffect(() => {
@@ -570,7 +652,7 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
         (((bgRemove.brushSize * 0.5) / rect.width) * previewW) /
         scale *
         (retouchCanvas.width / imgW);
-      const baseSrc = smoothedSubjectCanvas ?? sourceImg;
+      const baseSrc = beautifiedBaseCanvas ?? sourceImg;
 
       if (isStart || !lastBrushPtRef.current) {
         applySkinRetouchStamp({
@@ -977,9 +1059,10 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
     const dyNorm = (e.clientY - dragRef.current.startY) / rect.height;
 
     if (activeStep === "crop") {
+      const maxOff = Math.max(0.65, transform.zoom * 0.65);
       onUpdateTransform({
-        offsetX: Math.max(-0.45, Math.min(0.45, dragRef.current.origOffsetX + dxNorm)),
-        offsetY: Math.max(-0.45, Math.min(0.45, dragRef.current.origOffsetY + dyNorm)),
+        offsetX: Math.max(-maxOff, Math.min(maxOff, dragRef.current.origOffsetX + dxNorm)),
+        offsetY: Math.max(-maxOff, Math.min(maxOff, dragRef.current.origOffsetY + dyNorm)),
       });
     } else if (activeStep === "clothes" && clothes.attireId !== "none") {
       const nextOffX = Number(Math.max(-0.25, Math.min(0.25, dragRef.current.origOffsetX + dxNorm)).toFixed(3));
@@ -1104,11 +1187,185 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
   };
 
   const showPrintSheet = activeStep === "print" && printSettings.previewMode === "sheet";
+  const isManualCropMode = activeStep === "crop" && manualCropActive && !showPrintSheet;
   const showChecker =
     activeStep === "bg-remove" &&
     bgRemove.enabled &&
     !compareOriginal &&
     !isScanningCutout;
+
+  const imgRatio = sourceImg.naturalWidth / Math.max(1, sourceImg.naturalHeight);
+  const stdAspect = standard.widthMm / Math.max(1, standard.heightMm);
+  const normAspectRatio = stdAspect / imgRatio;
+
+  const clampNum = (v: number, min: number, max: number) =>
+    Math.max(min, Math.min(max, v));
+
+  const startCropDrag = (
+    mode: "move" | "nw" | "ne" | "sw" | "se" | "n" | "s" | "w" | "e",
+    e: React.PointerEvent<HTMLElement>
+  ) => {
+    e.stopPropagation();
+    e.preventDefault();
+    if (!cropStageRef.current) return;
+    const stageRect = cropStageRef.current.getBoundingClientRect();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    cropDragRef.current = {
+      mode,
+      startX: e.clientX,
+      startY: e.clientY,
+      orig: { ...cropRect },
+      stageW: Math.max(40, stageRect.width),
+      stageH: Math.max(40, stageRect.height),
+    };
+  };
+
+  const moveCropDrag = (e: React.PointerEvent<HTMLElement>) => {
+    const drag = cropDragRef.current;
+    if (!drag) return;
+    e.stopPropagation();
+
+    const { mode, startX, startY, orig, stageW, stageH } = drag;
+    const dx = (e.clientX - startX) / stageW;
+    const dy = (e.clientY - startY) / stageH;
+    const minW = 0.12;
+    const minH = 0.12;
+
+    if (mode === "move") {
+      setCropRect({
+        ...orig,
+        x: clampNum(orig.x + dx, 0, 1 - orig.w),
+        y: clampNum(orig.y + dy, 0, 1 - orig.h),
+      });
+      return;
+    }
+
+    if (mode === "nw" || mode === "ne" || mode === "sw" || mode === "se") {
+      const sx = mode === "ne" || mode === "se" ? 1 : -1;
+      const sy = mode === "sw" || mode === "se" ? 1 : -1;
+      const ax = sx > 0 ? orig.x : orig.x + orig.w;
+      const ay = sy > 0 ? orig.y : orig.y + orig.h;
+
+      if (!ratioLocked) {
+        let nx = orig.x;
+        let nw = orig.w;
+        let ny = orig.y;
+        let nh = orig.h;
+        if (sx > 0) {
+          nw = clampNum(orig.w + dx, minW, 1 - ax);
+          nx = ax;
+        } else {
+          nx = clampNum(orig.x + dx, 0, ax - minW);
+          nw = ax - nx;
+        }
+        if (sy > 0) {
+          nh = clampNum(orig.h + dy, minH, 1 - ay);
+          ny = ay;
+        } else {
+          ny = clampNum(orig.y + dy, 0, ay - minH);
+          nh = ay - ny;
+        }
+        setCropRect({ x: nx, y: ny, w: nw, h: nh });
+        return;
+      }
+
+      const maxW = sx > 0 ? 1 - ax : ax;
+      const maxH = sy > 0 ? 1 - ay : ay;
+      const boundMaxW = Math.min(maxW, maxH * normAspectRatio);
+      const boundMinW = Math.min(boundMaxW, Math.max(minW, minH * normAspectRatio));
+      const wFromX = orig.w + sx * dx;
+      const wFromY = (orig.h + sy * dy) * normAspectRatio;
+      const desiredW = Math.abs(dx) >= Math.abs(dy) ? wFromX : wFromY;
+      const nw = clampNum(desiredW, boundMinW, boundMaxW);
+      const nh = nw / normAspectRatio;
+      const nx = sx > 0 ? ax : ax - nw;
+      const ny = sy > 0 ? ay : ay - nh;
+      setCropRect({ x: nx, y: ny, w: nw, h: nh });
+      return;
+    }
+
+    if (!ratioLocked) {
+      if (mode === "w") {
+        const ax = orig.x + orig.w;
+        const nx = clampNum(orig.x + dx, 0, ax - minW);
+        setCropRect({ ...orig, x: nx, w: ax - nx });
+      } else if (mode === "e") {
+        const nw = clampNum(orig.w + dx, minW, 1 - orig.x);
+        setCropRect({ ...orig, w: nw });
+      } else if (mode === "n") {
+        const ay = orig.y + orig.h;
+        const ny = clampNum(orig.y + dy, 0, ay - minH);
+        setCropRect({ ...orig, y: ny, h: ay - ny });
+      } else if (mode === "s") {
+        const nh = clampNum(orig.h + dy, minH, 1 - orig.y);
+        setCropRect({ ...orig, h: nh });
+      }
+      return;
+    }
+
+    // Locked-aspect edge drag scales around opposite edge while centering perpendicular axis
+    if (mode === "w" || mode === "e") {
+      const sx = mode === "e" ? 1 : -1;
+      const ax = sx > 0 ? orig.x : orig.x + orig.w;
+      const maxW = Math.min(sx > 0 ? 1 - ax : ax, normAspectRatio);
+      const boundMinW = Math.min(maxW, Math.max(minW, minH * normAspectRatio));
+      const nw = clampNum(orig.w + sx * dx, boundMinW, maxW);
+      const nh = nw / normAspectRatio;
+      const nx = sx > 0 ? ax : ax - nw;
+      const midY = orig.y + orig.h * 0.5;
+      const ny = clampNum(midY - nh * 0.5, 0, 1 - nh);
+      setCropRect({ x: nx, y: ny, w: nw, h: nh });
+    } else {
+      const sy = mode === "s" ? 1 : -1;
+      const ay = sy > 0 ? orig.y : orig.y + orig.h;
+      const maxH = Math.min(sy > 0 ? 1 - ay : ay, 1 / normAspectRatio);
+      const boundMinH = Math.min(maxH, Math.max(minH, minW / normAspectRatio));
+      const nh = clampNum(orig.h + sy * dy, boundMinH, maxH);
+      const nw = nh * normAspectRatio;
+      const ny = sy > 0 ? ay : ay - nh;
+      const midX = orig.x + orig.w * 0.5;
+      const nx = clampNum(midX - nw * 0.5, 0, 1 - nw);
+      setCropRect({ x: nx, y: ny, w: nw, h: nh });
+    }
+  };
+
+  const endCropDrag = (e: React.PointerEvent<HTMLElement>) => {
+    e.stopPropagation();
+    cropDragRef.current = null;
+  };
+
+  const handleToggleRatioLock = () => {
+    const nextLocked = !ratioLocked;
+    setRatioLocked(nextLocked);
+    if (nextLocked) {
+      const cx = cropRect.x + cropRect.w * 0.5;
+      const cy = cropRect.y + cropRect.h * 0.5;
+      let nw = cropRect.w;
+      let nh = nw / normAspectRatio;
+      if (nh > 1) {
+        nh = 1;
+        nw = nh * normAspectRatio;
+      }
+      if (nw > 1) {
+        nw = 1;
+        nh = nw / normAspectRatio;
+      }
+      setCropRect({
+        x: clampNum(cx - nw * 0.5, 0, 1 - nw),
+        y: clampNum(cy - nh * 0.5, 0, 1 - nh),
+        w: nw,
+        h: nh,
+      });
+    }
+  };
+
+  const handleCommitManualCrop = () => {
+    const freeAspect = ratioLocked
+      ? undefined
+      : (cropRect.w * sourceImg.naturalWidth) /
+        Math.max(1, cropRect.h * sourceImg.naturalHeight);
+    onApplyManualCrop(cropRect, freeAspect);
+  };
 
   return (
     <div className="bg-white border border-slate-200 rounded-xl p-2 sm:p-3 flex flex-col items-center">
@@ -1131,7 +1388,22 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
         </div>
 
         <div className="flex items-center gap-1 flex-wrap justify-end">
-          {activeStep !== "print" && (
+          {activeStep === "crop" && !showPrintSheet && (
+            <button
+              type="button"
+              data-suit-frame-keep="true"
+              onClick={onToggleManualCrop}
+              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md font-medium transition-colors ${
+                manualCropActive
+                  ? "bg-slate-900 text-white"
+                  : "bg-pix-50 hover:bg-pix-100 text-pix-700"
+              }`}
+            >
+              <Crop className="w-3 h-3" aria-hidden="true" />
+              <span>{manualCropActive ? "Exit Crop" : "Manual Crop"}</span>
+            </button>
+          )}
+          {activeStep !== "print" && !isManualCropMode && (
             <button
               type="button"
               data-suit-frame-keep="true"
@@ -1213,13 +1485,39 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
       </div>
 
       {/* Icon-Only Touch-Up Strip on Top of Photo Preview */}
-      {activeStep !== "print" && (
+      {activeStep !== "print" && !isManualCropMode && (
         <div
           data-suit-frame-keep="true"
           className="w-full mb-1.5 p-1 bg-slate-50 border border-slate-200 rounded-lg space-y-1.5 print:hidden"
         >
           <div className="flex items-center justify-between gap-1 overflow-x-auto no-scrollbar">
             <div className="flex items-center gap-1">
+              <button
+                type="button"
+                title="Fair & Beautiful Skin"
+                aria-label="Fair & Beautiful Skin"
+                aria-pressed={bgColor.faceGlow > 0}
+                onClick={() => {
+                  if (bgColor.faceGlow <= 0) {
+                    onUpdateBgColor({
+                      faceGlow: 50,
+                      faceSmooth: Math.max(bgColor.faceSmooth, 25),
+                    });
+                    setTouchUpOpen(true);
+                  } else if (!touchUpOpen) {
+                    setTouchUpOpen(true);
+                  } else {
+                    onUpdateBgColor({ faceGlow: 0 });
+                  }
+                }}
+                className={`inline-flex items-center justify-center w-7 h-7 rounded-md border transition-colors shrink-0 ${
+                  bgColor.faceGlow > 0
+                    ? "bg-pix-500 text-white border-pix-500"
+                    : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
+                }`}
+              >
+                <SmilePlus className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
               {(
                 [
                   { id: "none", label: "Off / Move", icon: Hand },
@@ -1277,11 +1575,11 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
               )}
               <button
                 type="button"
-                title="Reset Touch-Up & Face Smooth"
-                aria-label="Reset Touch-Up & Face Smooth"
+                title="Reset Touch-Up & Face Beauty"
+                aria-label="Reset Touch-Up & Face Beauty"
                 onClick={() => {
                   onResetBrush();
-                  onUpdateBgColor({ faceSmooth: 0 });
+                  onUpdateBgColor({ faceSmooth: 0, faceGlow: 0 });
                 }}
                 className="inline-flex items-center justify-center w-7 h-7 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700"
               >
@@ -1304,7 +1602,10 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
             </div>
           </div>
 
-          {(touchUpOpen || bgRemove.brushMode !== "none" || bgColor.faceSmooth > 0) && (
+          {(touchUpOpen ||
+            bgRemove.brushMode !== "none" ||
+            bgColor.faceSmooth > 0 ||
+            bgColor.faceGlow > 0) && (
             <div className="space-y-1.5 pt-1 border-t border-slate-200/70">
               {bgRemove.brushMode !== "none" && (
                 <div className="flex items-center gap-1.5 text-[10px]">
@@ -1327,30 +1628,215 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
                 </div>
               )}
 
-              <div className="flex items-center gap-2 text-[10px]">
-                <span className="font-medium text-slate-700 shrink-0">Face Smooth</span>
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  step={5}
-                  value={bgColor.faceSmooth}
-                  onChange={(e) =>
-                    onUpdateBgColor({ faceSmooth: Number(e.target.value) })
-                  }
-                  aria-label="Face skin smoothness level"
-                  className="w-full studio-slider"
-                />
-                <span className="font-mono tabular-nums text-slate-700 shrink-0 w-7 text-right">
-                  {bgColor.faceSmooth}%
-                </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                <div className="flex items-center gap-2 text-[10px]">
+                  <span className="font-medium text-slate-700 shrink-0">Fair Skin</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={5}
+                    value={bgColor.faceGlow}
+                    onChange={(e) =>
+                      onUpdateBgColor({ faceGlow: Number(e.target.value) })
+                    }
+                    aria-label="Fair and bright skin level"
+                    className="w-full studio-slider"
+                  />
+                  <span className="font-mono tabular-nums text-slate-700 shrink-0 w-7 text-right">
+                    {bgColor.faceGlow}%
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 text-[10px]">
+                  <span className="font-medium text-slate-700 shrink-0">Face Smooth</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={5}
+                    value={bgColor.faceSmooth}
+                    onChange={(e) =>
+                      onUpdateBgColor({ faceSmooth: Number(e.target.value) })
+                    }
+                    aria-label="Face skin smoothness level"
+                    className="w-full studio-slider"
+                  />
+                  <span className="font-mono tabular-nums text-slate-700 shrink-0 w-7 text-right">
+                    {bgColor.faceSmooth}%
+                  </span>
+                </div>
               </div>
             </div>
           )}
         </div>
       )}
 
-      {/* Compact Interactive Canvas Frame with Smartphone Pinch & Desktop Wheel/Button Zoom */}
+      {/* Interactive Visual Manual Crop Stage (Step 1) */}
+      {isManualCropMode ? (
+        <div className="w-full bg-slate-900 rounded-lg p-2 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleToggleRatioLock}
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md font-medium transition-colors ${
+                  ratioLocked
+                    ? "bg-pix-500 text-white"
+                    : "bg-slate-800 text-slate-200 hover:bg-slate-700 border border-slate-700"
+                }`}
+              >
+                {ratioLocked ? (
+                  <Lock className="w-3 h-3" aria-hidden="true" />
+                ) : (
+                  <Unlock className="w-3 h-3" aria-hidden="true" />
+                )}
+                <span>{ratioLocked ? `Locked ${standard.widthMm}×${standard.heightMm}` : "Free Ratio"}</span>
+              </button>
+              <span className="font-mono tabular-nums text-slate-400 text-[10px]">
+                {Math.round(cropRect.w * sourceImg.naturalWidth)}×
+                {Math.round(cropRect.h * sourceImg.naturalHeight)} px
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={onToggleManualCrop}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium transition-colors"
+              >
+                <X className="w-3 h-3" aria-hidden="true" />
+                <span>Cancel</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleCommitManualCrop}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-pix-500 hover:bg-pix-600 text-white font-semibold transition-colors"
+              >
+                <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Apply Crop</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="w-full flex items-center justify-center py-1 overflow-hidden">
+            <div
+              ref={cropStageRef}
+              className="relative select-none touch-none overflow-hidden rounded border border-slate-700 bg-slate-950"
+              style={{
+                width: `min(100%, ${Math.round(280 * imgRatio)}px)`,
+                aspectRatio: `${sourceImg.naturalWidth} / ${sourceImg.naturalHeight}`,
+              }}
+            >
+              <canvas
+                ref={cropSourceCanvasRef}
+                aria-label="Uncropped source portrait for manual cropping"
+                className="w-full h-full block pointer-events-none select-none"
+              />
+
+              {/* Draggable & Resizable Crop Selection Box */}
+              <div
+                onPointerDown={(e) => startCropDrag("move", e)}
+                onPointerMove={moveCropDrag}
+                onPointerUp={endCropDrag}
+                onPointerCancel={endCropDrag}
+                className="absolute border-2 border-white ring-1 ring-pix-500 cursor-move touch-none"
+                style={{
+                  left: `${cropRect.x * 100}%`,
+                  top: `${cropRect.y * 100}%`,
+                  width: `${cropRect.w * 100}%`,
+                  height: `${cropRect.h * 100}%`,
+                  boxShadow: "0 0 0 9999px rgba(15, 23, 42, 0.58)",
+                }}
+              >
+                {/* Subtle 3x3 Rule-of-Thirds & Passport Eye-Line Overlay */}
+                <div className="pointer-events-none absolute inset-0">
+                  <div className="absolute left-1/3 top-0 bottom-0 w-px bg-white/30" />
+                  <div className="absolute left-2/3 top-0 bottom-0 w-px bg-white/30" />
+                  <div className="absolute top-1/3 left-0 right-0 h-px bg-white/30" />
+                  <div className="absolute top-2/3 left-0 right-0 h-px bg-white/30" />
+                  <div
+                    className="absolute left-0 right-0 border-t border-dashed border-pix-400/90"
+                    style={{
+                      top: `${(1 - standard.eyeLineFromBottomPct) * 100}%`,
+                    }}
+                  />
+                </div>
+
+                {/* 4 Corner Handles */}
+                {(
+                  [
+                    { mode: "nw", pos: "left-0 top-0", cursor: "cursor-nwse-resize", label: "Resize top-left crop corner" },
+                    { mode: "ne", pos: "left-full top-0", cursor: "cursor-nesw-resize", label: "Resize top-right crop corner" },
+                    { mode: "sw", pos: "left-0 top-full", cursor: "cursor-nesw-resize", label: "Resize bottom-left crop corner" },
+                    { mode: "se", pos: "left-full top-full", cursor: "cursor-nwse-resize", label: "Resize bottom-right crop corner" },
+                  ] as const
+                ).map((h) => (
+                  <button
+                    key={h.mode}
+                    type="button"
+                    aria-label={h.label}
+                    onPointerDown={(e) => startCropDrag(h.mode, e)}
+                    onPointerMove={moveCropDrag}
+                    onPointerUp={endCropDrag}
+                    onPointerCancel={endCropDrag}
+                    className={`touch-none absolute ${h.pos} -translate-x-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center ${h.cursor}`}
+                  >
+                    <span className="w-3.5 h-3.5 rounded-sm bg-white border-2 border-pix-500 shadow" />
+                  </button>
+                ))}
+
+                {/* 4 Edge Handles */}
+                <button
+                  type="button"
+                  aria-label="Resize top crop edge"
+                  onPointerDown={(e) => startCropDrag("n", e)}
+                  onPointerMove={moveCropDrag}
+                  onPointerUp={endCropDrag}
+                  onPointerCancel={endCropDrag}
+                  className="touch-none absolute left-1/2 top-0 -translate-x-1/2 -translate-y-1/2 w-9 h-7 flex items-center justify-center cursor-ns-resize"
+                >
+                  <span className="w-5 h-1.5 rounded-full bg-white border border-pix-500 shadow" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Resize bottom crop edge"
+                  onPointerDown={(e) => startCropDrag("s", e)}
+                  onPointerMove={moveCropDrag}
+                  onPointerUp={endCropDrag}
+                  onPointerCancel={endCropDrag}
+                  className="touch-none absolute left-1/2 top-full -translate-x-1/2 -translate-y-1/2 w-9 h-7 flex items-center justify-center cursor-ns-resize"
+                >
+                  <span className="w-5 h-1.5 rounded-full bg-white border border-pix-500 shadow" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Resize left crop edge"
+                  onPointerDown={(e) => startCropDrag("w", e)}
+                  onPointerMove={moveCropDrag}
+                  onPointerUp={endCropDrag}
+                  onPointerCancel={endCropDrag}
+                  className="touch-none absolute left-0 top-1/2 -translate-x-1/2 -translate-y-1/2 w-7 h-9 flex items-center justify-center cursor-ew-resize"
+                >
+                  <span className="w-1.5 h-5 rounded-full bg-white border border-pix-500 shadow" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Resize right crop edge"
+                  onPointerDown={(e) => startCropDrag("e", e)}
+                  onPointerMove={moveCropDrag}
+                  onPointerUp={endCropDrag}
+                  onPointerCancel={endCropDrag}
+                  className="touch-none absolute left-full top-1/2 -translate-x-1/2 -translate-y-1/2 w-7 h-9 flex items-center justify-center cursor-ew-resize"
+                >
+                  <span className="w-1.5 h-5 rounded-full bg-white border border-pix-500 shadow" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : (
+      /* Compact Interactive Canvas Frame with Smartphone Pinch & Desktop Wheel/Button Zoom */
       <div className="w-full bg-slate-100/80 rounded-lg p-1.5 sm:p-2.5 space-y-1.5">
         <div
           ref={viewportRef}
@@ -1404,6 +1890,50 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
                         : "cursor-default"
                 }`}
               />
+
+          {/* Official Biometric & Thirds Guides Overlay (when Guides enabled on Step 1) */}
+          {activeStep === "crop" && transform.showBiometricGuides && !compareOriginal && (
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+              className="pointer-events-none absolute inset-0 w-full h-full"
+            >
+              {/* Rule of thirds & vertical center */}
+              <line x1="33.33" y1="0" x2="33.33" y2="100" stroke="rgba(255,255,255,0.45)" strokeWidth="0.35" />
+              <line x1="66.66" y1="0" x2="66.66" y2="100" stroke="rgba(255,255,255,0.45)" strokeWidth="0.35" />
+              <line x1="50" y1="0" x2="50" y2="100" stroke="rgba(253,120,0,0.65)" strokeWidth="0.4" strokeDasharray="2 1.5" />
+              {/* Crown & Chin target bounds */}
+              <line
+                x1="16"
+                y1={Math.max(4, (1 - standard.eyeLineFromBottomPct - standard.headHeightPct * 0.45) * 100)}
+                x2="84"
+                y2={Math.max(4, (1 - standard.eyeLineFromBottomPct - standard.headHeightPct * 0.45) * 100)}
+                stroke="rgba(255,255,255,0.8)"
+                strokeWidth="0.45"
+                strokeDasharray="2.5 1.5"
+              />
+              <line
+                x1="16"
+                y1={Math.min(96, (1 - standard.eyeLineFromBottomPct + standard.headHeightPct * 0.55) * 100)}
+                x2="84"
+                y2={Math.min(96, (1 - standard.eyeLineFromBottomPct + standard.headHeightPct * 0.55) * 100)}
+                stroke="rgba(255,255,255,0.8)"
+                strokeWidth="0.45"
+                strokeDasharray="2.5 1.5"
+              />
+              {/* Eye Line */}
+              <line
+                x1="0"
+                y1={(1 - standard.eyeLineFromBottomPct) * 100}
+                x2="100"
+                y2={(1 - standard.eyeLineFromBottomPct) * 100}
+                stroke="#fd7800"
+                strokeWidth="0.6"
+                strokeDasharray="2 1.2"
+              />
+            </svg>
+          )}
 
           {/* Studio Scanning Beam Overlay during Auto Background Removal */}
           {isScanningCutout && (
@@ -1603,6 +2133,7 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
           </button>
         </div>
       </div>
+      )}
 
       {/* Compact Studio Lighting Balance directly below photo preview */}
       <div className="w-full mt-1 pt-1 border-t border-slate-100 print:hidden">

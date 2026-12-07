@@ -4,6 +4,7 @@ import {
   BgRemoveState,
   ClothesState,
   CropTransform,
+  ManualCropRect,
   PaperPreset,
   PassportStandard,
   PhotoLandmarks,
@@ -156,6 +157,89 @@ export function computeAutoAlignTransform(
     offsetY: Number(offsetY.toFixed(4)),
     rotationDeg: Number(rotationDeg.toFixed(1)),
     showBiometricGuides: false,
+  };
+}
+
+/**
+ * Converts a normalized manual crop rectangle (0..1 in source image coordinates)
+ * into a CropTransform for the given output passport standard.
+ */
+export function cropRectToTransform(
+  imgW: number,
+  imgH: number,
+  standard: PassportStandard,
+  rect: ManualCropRect,
+  rotationDeg = 0,
+  showBiometricGuides = true
+): CropTransform {
+  const outAspect = standard.widthMm / standard.heightMm;
+  const outH = 1000;
+  const outW = 1000 * outAspect;
+  const coverScale = Math.max(outW / imgW, outH / imgH);
+
+  const boxWpx = Math.max(12, rect.w * imgW);
+  const boxHpx = Math.max(12, rect.h * imgH);
+  const desiredScale = Math.max(outW / boxWpx, outH / boxHpx);
+  const zoom = clamp(desiredScale / coverScale, 0.35, 6.0);
+  const actualScale = coverScale * zoom;
+
+  const dxSrc = (rect.x + rect.w * 0.5) * imgW - imgW * 0.5;
+  const dySrc = (rect.y + rect.h * 0.5) * imgH - imgH * 0.5;
+  const rad = (rotationDeg * Math.PI) / 180;
+  const rotDx = dxSrc * Math.cos(rad) - dySrc * Math.sin(rad);
+  const rotDy = dxSrc * Math.sin(rad) + dySrc * Math.cos(rad);
+
+  const offsetX = clamp((-rotDx * actualScale) / outW, -6.0, 6.0);
+  const offsetY = clamp((-rotDy * actualScale) / outH, -6.0, 6.0);
+
+  return {
+    zoom: Number(zoom.toFixed(3)),
+    offsetX: Number(offsetX.toFixed(4)),
+    offsetY: Number(offsetY.toFixed(4)),
+    rotationDeg: Number(rotationDeg.toFixed(1)),
+    showBiometricGuides,
+  };
+}
+
+/**
+ * Projects the current CropTransform back into a normalized crop rectangle (0..1)
+ * over the uncropped source image to initialize the manual crop box.
+ */
+export function transformToCropRect(
+  imgW: number,
+  imgH: number,
+  standard: PassportStandard,
+  transform: CropTransform
+): ManualCropRect {
+  const outAspect = standard.widthMm / standard.heightMm;
+  const outH = 1000;
+  const outW = 1000 * outAspect;
+  const coverScale = Math.max(outW / imgW, outH / imgH);
+  const actualScale = coverScale * clamp(transform.zoom, 0.35, 6.0);
+
+  let boxWpx = outW / actualScale;
+  let boxHpx = outH / actualScale;
+  const fitShrink = Math.min(1, imgW / boxWpx, imgH / boxHpx);
+  boxWpx *= fitShrink;
+  boxHpx *= fitShrink;
+
+  const w = clamp(boxWpx / imgW, 0.15, 1);
+  const h = clamp(boxHpx / imgH, 0.15, 1);
+
+  const rotDx = (-transform.offsetX * outW) / actualScale;
+  const rotDy = (-transform.offsetY * outH) / actualScale;
+  const negRad = (-transform.rotationDeg * Math.PI) / 180;
+  const dxSrc = rotDx * Math.cos(negRad) - rotDy * Math.sin(negRad);
+  const dySrc = rotDx * Math.sin(negRad) + rotDy * Math.cos(negRad);
+
+  const cxNorm = 0.5 + dxSrc / imgW;
+  const cyNorm = 0.5 + dySrc / imgH;
+
+  return {
+    x: clamp(cxNorm - w * 0.5, 0, 1 - w),
+    y: clamp(cyNorm - h * 0.5, 0, 1 - h),
+    w,
+    h,
   };
 }
 

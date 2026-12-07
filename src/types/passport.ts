@@ -40,13 +40,24 @@ export interface PhotoLandmarks {
 export interface CropTransform {
   /** Multiplier relative to cover-fit scale (1.0 = fits standard frame) */
   zoom: number;
-  /** Normalized pan offset in output-width fractions (-0.5..0.5) */
+  /** Normalized pan offset in output-width fractions */
   offsetX: number;
-  /** Normalized pan offset in output-height fractions (-0.5..0.5) */
+  /** Normalized pan offset in output-height fractions */
   offsetY: number;
   /** Fine rotation in degrees (-25..25) */
   rotationDeg: number;
   showBiometricGuides: boolean;
+}
+
+export interface ManualCropRect {
+  /** Normalized left edge (0..1 of source image width) */
+  x: number;
+  /** Normalized top edge (0..1 of source image height) */
+  y: number;
+  /** Normalized width (0..1 of source image width) */
+  w: number;
+  /** Normalized height (0..1 of source image height) */
+  h: number;
 }
 
 export type SegmentationStage =
@@ -86,6 +97,7 @@ export interface BgColorState {
   contrast: number; // -20..25
   warmth: number; // -20..20
   faceSmooth: number; // 0..100
+  faceGlow: number; // 0..100
 }
 
 export interface AttireOption {

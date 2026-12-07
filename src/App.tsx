@@ -20,6 +20,7 @@ import {
   BgRemoveState,
   ClothesState,
   CropTransform,
+  ManualCropRect,
   PassportStandard,
   PhotoLandmarks,
   PrintSettings,
@@ -50,6 +51,7 @@ import {
 } from "./utils/localLandmarkDetector";
 import {
   computeAutoAlignTransform,
+  cropRectToTransform,
   mmToPixels,
   renderPassportComposite,
   renderPrintSheet,
@@ -90,17 +92,8 @@ async function normalizePortraitImage(
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(img, 0, 0, w, h);
 
-  const blob = await new Promise<Blob | null>((resolve) =>
-    canvas.toBlob(resolve, "image/jpeg", 0.94)
-  );
-  if (!blob) return img;
-
-  const url = URL.createObjectURL(blob);
-  try {
-    return await loadImageElement(url);
-  } finally {
-    URL.revokeObjectURL(url);
-  }
+  const dataUrl = canvas.toDataURL("image/jpeg", 0.94);
+  return await loadImageElement(dataUrl);
 }
 
 export default function App() {
@@ -122,6 +115,7 @@ export default function App() {
   const segAbortRef = useRef<AbortController | null>(null);
   const segSourceImgRef = useRef<HTMLImageElement | null>(null);
   const segRunningRef = useRef(false);
+  const activeObjectUrlRef = useRef<string | null>(null);
 
   const [sourceImg, setSourceImg] = useState<HTMLImageElement | null>(null);
   const [activeStep, setActiveStep] = useState<StudioStep>("crop");
@@ -167,6 +161,7 @@ export default function App() {
     rotationDeg: 0,
     showBiometricGuides: false,
   });
+  const [manualCropActive, setManualCropActive] = useState(false);
 
   // Step 2: Background Removal
   const [bgRemove, setBgRemove] = useState<BgRemoveState>({
@@ -189,6 +184,7 @@ export default function App() {
     contrast: 2,
     warmth: 0,
     faceSmooth: 0,
+    faceGlow: 0,
   });
 
   // Step 4: Formal Clothes
@@ -243,9 +239,16 @@ export default function App() {
   );
 
   const smoothedSubjectCanvas = useMemo(() => {
-    if (!sourceImg || bgColor.faceSmooth <= 0) return null;
-    return generateFaceSmoothCanvas(sourceImg, landmarks, bgColor.faceSmooth);
-  }, [sourceImg, landmarks, bgColor.faceSmooth]);
+    if (!sourceImg || (bgColor.faceSmooth <= 0 && bgColor.faceGlow <= 0)) {
+      return null;
+    }
+    return generateFaceSmoothCanvas(
+      sourceImg,
+      landmarks,
+      bgColor.faceSmooth,
+      bgColor.faceGlow
+    );
+  }, [sourceImg, landmarks, bgColor.faceSmooth, bgColor.faceGlow]);
 
   // Analyze facial landmarks, hair crown, neck, and shoulders locally without any API key
   const analyzeAndAlignPhoto = useCallback(
@@ -465,10 +468,20 @@ export default function App() {
     async (src: string, isObjectUrl = false) => {
       try {
         const rawImg = await loadImageElement(src);
-        if (isObjectUrl) {
-          URL.revokeObjectURL(src);
-        }
         const img = await normalizePortraitImage(rawImg);
+
+        if (activeObjectUrlRef.current && activeObjectUrlRef.current !== img.src) {
+          URL.revokeObjectURL(activeObjectUrlRef.current);
+          activeObjectUrlRef.current = null;
+        }
+        if (isObjectUrl) {
+          if (img === rawImg) {
+            // Keep the active object URL alive while sourceImg points to it
+            activeObjectUrlRef.current = src;
+          } else {
+            URL.revokeObjectURL(src);
+          }
+        }
 
         // Prepare fresh brush & skin-retouch canvases matching 768px matte resolution
         const maxDim = 768;
@@ -490,6 +503,7 @@ export default function App() {
         setCanUndoTouchUp(false);
 
         userToggledBgRef.current = false;
+        setManualCropActive(false);
         setSourceImg(img);
         setActiveStep("crop");
         setCompletedSteps(new Set());
@@ -519,6 +533,7 @@ export default function App() {
           contrast: 2,
           warmth: 0,
           faceSmooth: 0,
+          faceGlow: 0,
         });
         setClothes({
           attireId: "none",
@@ -626,6 +641,9 @@ export default function App() {
       next.add(activeStep);
       return next;
     });
+    if (nextStep !== "crop") {
+      setManualCropActive(false);
+    }
     if (nextStep !== "crop" && !userToggledBgRef.current) {
       setBgRemove((prev) => (prev.enabled ? prev : { ...prev, enabled: true }));
     }
@@ -638,6 +656,76 @@ export default function App() {
       );
     }
     setActiveStep(nextStep);
+  };
+
+  const handleReorientSource = useCallback(
+    async (op: "cw" | "ccw" | "flip") => {
+      if (!sourceImg) return;
+      const w = sourceImg.naturalWidth;
+      const h = sourceImg.naturalHeight;
+      const canvas = document.createElement("canvas");
+      canvas.width = op === "flip" ? w : h;
+      canvas.height = op === "flip" ? h : w;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.save();
+      if (op === "flip") {
+        ctx.translate(w, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(sourceImg, 0, 0);
+      } else {
+        ctx.translate(canvas.width * 0.5, canvas.height * 0.5);
+        ctx.rotate(op === "cw" ? Math.PI * 0.5 : -Math.PI * 0.5);
+        ctx.drawImage(sourceImg, -w * 0.5, -h * 0.5);
+      }
+      ctx.restore();
+
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, "image/jpeg", 0.95)
+      );
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      await loadNewPortrait(url, true);
+    },
+    [sourceImg, loadNewPortrait]
+  );
+
+  const handleApplyManualCrop = (
+    rect: ManualCropRect,
+    freeAspectRatio?: number
+  ) => {
+    if (!sourceImg) return;
+    let targetStd = activeStandard;
+
+    if (typeof freeAspectRatio === "number" && Number.isFinite(freeAspectRatio) && freeAspectRatio > 0) {
+      const targetH = Math.max(25, Math.min(100, activeStandard.heightMm));
+      const targetW = Math.max(15, Math.min(120, Math.round(targetH * freeAspectRatio)));
+      setSelectedStandardId("custom");
+      setCustomMm({ width: targetW, height: targetH });
+      targetStd = {
+        ...activeStandard,
+        id: "custom",
+        country: "Custom",
+        documentName: `Custom (${targetW}×${targetH} mm)`,
+        widthMm: targetW,
+        heightMm: targetH,
+      };
+    }
+
+    setTransform(
+      cropRectToTransform(
+        sourceImg.naturalWidth,
+        sourceImg.naturalHeight,
+        targetStd,
+        rect,
+        transform.rotationDeg,
+        transform.showBiometricGuides
+      )
+    );
+    setManualCropActive(false);
   };
 
   const handleSelectStandard = (id: string) => {
@@ -1069,6 +1157,9 @@ export default function App() {
                   onResetBrush={handleResetBrush}
                   isExporting={isExporting}
                   onDownloadSingle={handleExportSingle}
+                  manualCropActive={manualCropActive}
+                  onToggleManualCrop={() => setManualCropActive((v) => !v)}
+                  onApplyManualCrop={handleApplyManualCrop}
                 />
 
                 {/* Back & Next Step Navigation right below photo preview */}
@@ -1117,12 +1208,19 @@ export default function App() {
                     landmarks={landmarks}
                     isAnalyzing={isAnalyzing}
                     analysisError={analysisError}
+                    manualCropActive={manualCropActive}
                     onSelectStandard={handleSelectStandard}
                     onChangeCustomMm={setCustomMm}
                     onUpdateTransform={(patch) =>
                       setTransform((prev) => ({ ...prev, ...patch }))
                     }
+                    onToggleManualCrop={() => setManualCropActive((v) => !v)}
+                    onRotateQuarter={(dir) =>
+                      void handleReorientSource(dir === 1 ? "cw" : "ccw")
+                    }
+                    onFlipHorizontal={() => void handleReorientSource("flip")}
                     onAutoAlign={() => {
+                      setManualCropActive(false);
                       if (landmarks) {
                         setTransform(
                           computeAutoAlignTransform(
@@ -1136,15 +1234,16 @@ export default function App() {
                         analyzeAndAlignPhoto(sourceImg, activeStandard);
                       }
                     }}
-                    onResetCrop={() =>
+                    onResetCrop={() => {
+                      setManualCropActive(false);
                       setTransform({
                         zoom: 1.0,
                         offsetX: 0,
                         offsetY: 0,
                         rotationDeg: 0,
                         showBiometricGuides: false,
-                      })
-                    }
+                      });
+                    }}
                   />
                 )}
 
