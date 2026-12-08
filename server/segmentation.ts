@@ -152,7 +152,7 @@ function encodeMaskTensorToPng(
     dst[idx + 3] = 255;
   }
 
-  return PNG.sync.write(outPng, { deflateLevel: 1 });
+  return PNG.sync.write(outPng, { deflateLevel: 0 });
 }
 
 export async function runModnetMask(imagePngBase64: string): Promise<Buffer> {

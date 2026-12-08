@@ -318,7 +318,8 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, []);
 
-  // Runs MediaPipe Selfie Segmentation + MODNet + RMBG-1.4 combined with a 1-2s reveal budget
+  // Runs MediaPipe Selfie Segmentation + MODNet + RMBG-1.4 combined;
+  // scanner animation stays active until the full job finishes so no models run in the background afterward.
   const runTriModelSegmentation = useCallback(async (img: HTMLImageElement) => {
     if (!img.naturalWidth || !img.naturalHeight) return;
 
@@ -355,7 +356,7 @@ export default function App() {
         if (!rmbgPngBase64) {
           rmbgPngBase64 = encodePortraitForSegmentation(
             img,
-            640,
+            512,
             1024
           ).pngBase64;
         }
@@ -375,8 +376,6 @@ export default function App() {
       setMatteResult(null);
       setMaskBuffers({ ...localBuffers });
 
-      const startedAt = performance.now();
-      // Never wait on /api/health before running local MediaPipe segmentation
       const serverProbePromise = probeNodeSegmentationServer();
 
       const mpPromise = runMediaPipeSelfieSegmentation(img, width, height)
@@ -390,7 +389,7 @@ export default function App() {
           console.warn("MediaPipe segmentation warning:", err);
         });
 
-      const modnetRawPromise = serverProbePromise
+      const modnetPromise = serverProbePromise
         .then((hasServerApi) => {
           if (signal.aborted) throw new DOMException("Aborted", "AbortError");
           if (hasServerApi) {
@@ -400,7 +399,7 @@ export default function App() {
               width,
               height,
               signal,
-              5500
+              6000
             ).catch((err) => {
               if (signal.aborted) throw err;
               return runBrowserTransformersMask("modnet", img, width, height);
@@ -420,13 +419,12 @@ export default function App() {
           }
         });
 
-      // Let MediaPipe + MODNet claim CPU first (~200-450ms) before starting heavy RMBG-1.4 (1024px ONNX)
-      const modnetSettleOrBeatPromise = Promise.race([
-        modnetRawPromise,
-        new Promise<void>((resolve) => window.setTimeout(resolve, 650)),
-      ]);
-
-      const rmbgRawPromise = Promise.all([serverProbePromise, modnetSettleOrBeatPromise])
+      // Give MODNet a brief 80ms head start so it enters the server high-priority queue first,
+      // then run RMBG-1.4 cleanly within the same job before ending the scanner animation.
+      const rmbgPromise = Promise.all([
+        serverProbePromise,
+        new Promise<void>((resolve) => window.setTimeout(resolve, 80)),
+      ])
         .then(([hasServerApi]) => {
           if (signal.aborted) throw new DOMException("Aborted", "AbortError");
           if (hasServerApi) {
@@ -436,7 +434,7 @@ export default function App() {
               width,
               height,
               signal,
-              12000
+              11000
             );
           }
           if (isBrowserRmbgReady()) {
@@ -448,9 +446,6 @@ export default function App() {
           if (signal.aborted || !alpha) return;
           if (isMaskPlausible(alpha, expectedLen)) {
             localBuffers.rmbgAlpha = alpha;
-            if (segSourceImgRef.current === img) {
-              setMaskBuffers({ ...localBuffers });
-            }
           }
         })
         .catch((err) => {
@@ -459,57 +454,8 @@ export default function App() {
           }
         });
 
-      // Ensure a stalled CDN download never blocks MediaPipe past 5s
-      let modnetTimer: number | null = null;
-      const modnetTimeoutPromise = mpPromise.then(
-        () =>
-          new Promise<void>((resolve) => {
-            if (signal.aborted) {
-              resolve();
-              return;
-            }
-            const onAbort = () => resolve();
-            signal.addEventListener("abort", onAbort, { once: true });
-            modnetTimer = window.setTimeout(() => {
-              signal.removeEventListener("abort", onAbort);
-              resolve();
-            }, localBuffers.mpAlpha ? 2200 : 7000);
-          })
-      );
-
-      await Promise.all([
-        mpPromise,
-        Promise.race([modnetRawPromise, modnetTimeoutPromise]).finally(() => {
-          if (modnetTimer !== null) {
-            window.clearTimeout(modnetTimer);
-          }
-        }),
-      ]);
-      if (signal.aborted) return;
-
-      // Give RMBG-1.4 up to 1.8s total elapsed time to join the initial combined cutout;
-      // otherwise reveal MediaPipe+MODNet at <=1.8s and seamlessly apply RMBG-1.4 right after.
-      const remainingBudgetMs = Math.max(0, 1800 - (performance.now() - startedAt));
-      if (remainingBudgetMs > 40 && !localBuffers.rmbgAlpha) {
-        let rmbgTimer: number | null = null;
-        const rmbgBudgetPromise = new Promise<void>((resolve) => {
-          if (signal.aborted) {
-            resolve();
-            return;
-          }
-          const onAbort = () => resolve();
-          signal.addEventListener("abort", onAbort, { once: true });
-          rmbgTimer = window.setTimeout(() => {
-            signal.removeEventListener("abort", onAbort);
-            resolve();
-          }, remainingBudgetMs);
-        });
-        await Promise.race([rmbgRawPromise, rmbgBudgetPromise]).finally(() => {
-          if (rmbgTimer !== null) {
-            window.clearTimeout(rmbgTimer);
-          }
-        });
-      }
+      // Wait until the entire combined segmentation job completes (no model stays running after animation ends)
+      await Promise.all([mpPromise, modnetPromise, rmbgPromise]);
       if (signal.aborted) return;
 
       if (localBuffers.mpAlpha || localBuffers.modnetAlpha || localBuffers.rmbgAlpha) {
