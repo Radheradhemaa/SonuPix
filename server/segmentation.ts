@@ -13,51 +13,6 @@ interface LoadedModel {
 let modnetPromise: Promise<LoadedModel> | null = null;
 let rmbgPromise: Promise<LoadedModel> | null = null;
 
-type QueueTask = {
-  run: () => Promise<void>;
-};
-const highPriorityQueue: QueueTask[] = [];
-const normalPriorityQueue: QueueTask[] = [];
-let queueDraining = false;
-
-async function drainOnnxQueue(): Promise<void> {
-  if (queueDraining) return;
-  queueDraining = true;
-  try {
-    while (highPriorityQueue.length > 0 || normalPriorityQueue.length > 0) {
-      const next = highPriorityQueue.shift() ?? normalPriorityQueue.shift();
-      if (next) {
-        await next.run();
-      }
-    }
-  } finally {
-    queueDraining = false;
-  }
-}
-
-function enqueueServerOnnx<T>(
-  task: () => Promise<T>,
-  priority: "high" | "normal" = "normal"
-): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const entry: QueueTask = {
-      run: async () => {
-        try {
-          resolve(await task());
-        } catch (err) {
-          reject(err);
-        }
-      },
-    };
-    if (priority === "high") {
-      highPriorityQueue.push(entry);
-    } else {
-      normalPriorityQueue.push(entry);
-    }
-    void drainOnnxQueue();
-  });
-}
-
 export function getModnet(): Promise<LoadedModel> {
   if (!modnetPromise) {
     modnetPromise = (async () => {
@@ -65,10 +20,7 @@ export function getModnet(): Promise<LoadedModel> {
         dtype: "q8",
       });
       return { model };
-    })().catch((err) => {
-      modnetPromise = null;
-      throw err;
-    });
+    })();
   }
   return modnetPromise;
 }
@@ -76,31 +28,23 @@ export function getModnet(): Promise<LoadedModel> {
 export function getRmbg(): Promise<LoadedModel> {
   if (!rmbgPromise) {
     rmbgPromise = (async () => {
-      const model = await AutoModel.from_pretrained("briaai/RMBG-1.4", {
-        dtype: "q8",
-      });
-      return { model };
-    })().catch((err) => {
-      rmbgPromise = null;
-      throw err;
-    });
+      const [model, processor] = await Promise.all([
+        AutoModel.from_pretrained("briaai/RMBG-1.4", { dtype: "fp32" }),
+        AutoProcessor.from_pretrained("briaai/RMBG-1.4"),
+      ]);
+      return { model, processor };
+    })();
   }
   return rmbgPromise;
 }
 
 /**
- * Pre-warms quantized MODNet (~250ms from cache) immediately on server boot,
- * then warms quantized RMBG-1.4 cleanly without blocking initial /api/health checks.
+ * Pre-warms MODNet first (~300ms) then RMBG-1.4 so the first user photo
+ * cuts out within ~1 second without cold-load latency.
  */
 export function warmupSegmentationModels(): void {
   void getModnet()
-    .then(() => {
-      setTimeout(() => {
-        void getRmbg().catch((err) => {
-          console.error("RMBG warmup warning:", err);
-        });
-      }, 1500);
-    })
+    .then(() => getRmbg())
     .catch((err) => {
       console.error("Segmentation warmup warning:", err);
     });
@@ -110,9 +54,6 @@ function decodePngBase64ToRawImage(base64Png: string): RawImage {
   const clean = base64Png.replace(/^data:image\/\w+;base64,/, "");
   const buf = Buffer.from(clean, "base64");
   const png = PNG.sync.read(buf);
-  if (!png.width || !png.height) {
-    throw new Error("Invalid PNG dimensions for segmentation.");
-  }
   return new RawImage(
     new Uint8ClampedArray(png.data),
     png.width,
@@ -152,19 +93,18 @@ function encodeMaskTensorToPng(
     dst[idx + 3] = 255;
   }
 
-  return PNG.sync.write(outPng, { deflateLevel: 0 });
+  return PNG.sync.write(outPng);
 }
 
 export async function runModnetMask(imagePngBase64: string): Promise<Buffer> {
   const raw = decodePngBase64ToRawImage(imagePngBase64);
   const { model } = await getModnet();
 
-  const maxDim = 416;
+  const maxDim = 384;
   const scale = Math.min(1, maxDim / Math.max(raw.width, raw.height));
   const iw = Math.max(160, Math.round((raw.width * scale) / 32) * 32);
   const ih = Math.max(160, Math.round((raw.height * scale) / 32) * 32);
-  const resized =
-    raw.width === iw && raw.height === ih ? raw : await raw.resize(iw, ih);
+  const resized = await raw.resize(iw, ih);
 
   const hw = iw * ih;
   const tensorData = new Float32Array(3 * hw);
@@ -178,40 +118,19 @@ export async function runModnetMask(imagePngBase64: string): Promise<Buffer> {
   }
 
   const pixelValues = new Tensor("float32", tensorData, [1, 3, ih, iw]);
-  const output = await enqueueServerOnnx(async () => {
-    const res = await model({ input: pixelValues });
-    return (res.output ?? Object.values(res)[0]) as Tensor;
-  }, "high");
+  const { output } = await model({ input: pixelValues });
   const [, , outH, outW] = output.dims as number[];
   return encodeMaskTensorToPng(output.data as Float32Array, outW, outH, false);
 }
 
 export async function runRmbgMask(imagePngBase64: string): Promise<Buffer> {
   const raw = decodePngBase64ToRawImage(imagePngBase64);
-
-  const targetSize = 1024;
-  const resized =
-    raw.width === targetSize && raw.height === targetSize
-      ? raw
-      : await raw.resize(targetSize, targetSize);
-
-  const hw = targetSize * targetSize;
-  const tensorData = new Float32Array(3 * hw);
-  const src = resized.data;
-  const normScale = 1 / 255;
-  for (let i = 0; i < hw; i++) {
-    const j = i * 3;
-    tensorData[i] = src[j] * normScale - 0.5;
-    tensorData[hw + i] = src[j + 1] * normScale - 0.5;
-    tensorData[2 * hw + i] = src[j + 2] * normScale - 0.5;
+  const { model, processor } = await getRmbg();
+  if (!processor) {
+    throw new Error("RMBG-1.4 processor unavailable.");
   }
-
-  const pixelValues = new Tensor("float32", tensorData, [1, 3, targetSize, targetSize]);
-  const output = await enqueueServerOnnx(async () => {
-    const { model } = await getRmbg();
-    const res = await model({ input: pixelValues });
-    return (res.output ?? Object.values(res)[0]) as Tensor;
-  }, "normal");
+  const { pixel_values } = await processor(raw);
+  const { output } = await model({ input: pixel_values });
   const [, , outH, outW] = output.dims as number[];
   return encodeMaskTensorToPng(output.data as Float32Array, outW, outH, true);
 }

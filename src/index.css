@@ -85,16 +85,16 @@ input[type="range"].studio-slider::-moz-range-thumb {
 
 @keyframes bg-scan-beam {
   0% {
-    transform: translateY(4%);
-    opacity: 0.92;
+    top: 4%;
+    opacity: 0.9;
   }
   50% {
-    transform: translateY(96%);
+    top: 90%;
     opacity: 1;
   }
   100% {
-    transform: translateY(4%);
-    opacity: 0.92;
+    top: 4%;
+    opacity: 0.9;
   }
 }
 
@@ -123,7 +123,7 @@ input[type="range"].studio-slider::-moz-range-thumb {
 }
 
 .animate-bg-scan-beam {
-  animation: bg-scan-beam 0.85s ease-in-out infinite;
+  animation: bg-scan-beam 0.9s ease-in-out infinite;
 }
 
 .animate-bg-wipe-reveal {

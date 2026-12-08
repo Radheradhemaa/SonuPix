@@ -16,7 +16,7 @@ let serverSegProbePromise: Promise<boolean> | null = null;
 let onnxInferChain: Promise<unknown> = Promise.resolve();
 
 let modnetReady = false;
-let rmbgReady = false;
+let rmbgWarmRequested = false;
 
 const modelWorkers: Record<"modnet" | "rmbg", Worker | null> = {
   modnet: null,
@@ -46,10 +46,6 @@ export function isBrowserModnetReady(): boolean {
   return modnetReady;
 }
 
-export function isBrowserRmbgReady(): boolean {
-  return rmbgReady;
-}
-
 function getSegWorker(which: "modnet" | "rmbg"): Worker | null {
   if (workerUnavailableFlags[which] || typeof Worker === "undefined") return null;
   const existing = modelWorkers[which];
@@ -65,8 +61,14 @@ function getSegWorker(which: "modnet" | "rmbg"): Worker | null {
       if (msg.type === "warmed") {
         if (msg.model === "modnet" && msg.ok) {
           modnetReady = true;
-        } else if (msg.model === "rmbg" && msg.ok) {
-          rmbgReady = true;
+          if (!rmbgWarmRequested) {
+            rmbgWarmRequested = true;
+            const rw = getSegWorker("rmbg");
+            if (rw) {
+              const warmMsg: SegWorkerRequest = { type: "warmup", model: "rmbg" };
+              rw.postMessage(warmMsg);
+            }
+          }
         }
         return;
       }
@@ -77,8 +79,6 @@ function getSegWorker(which: "modnet" | "rmbg"): Worker | null {
       if (msg.type === "result") {
         if (pending.model === "modnet") {
           modnetReady = true;
-        } else if (pending.model === "rmbg") {
-          rmbgReady = true;
         }
         pending.resolve({
           maskW: msg.maskW,
@@ -127,47 +127,32 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
   });
 }
 
-let lastFailedProbeAt = 0;
-
 /**
- * Checks whether a Node ONNX backend (/api/health) is mounted.
- * Caches positive results permanently and retries negative probes after a brief cooldown.
+ * Checks once per session whether a Node ONNX backend (/api/health) is mounted.
+ * On static hosts (Vercel), immediately avoids wasted POST roundtrips.
  */
 export function probeNodeSegmentationServer(): Promise<boolean> {
-  if (serverSegProbePromise) return serverSegProbePromise;
-
-  const now = Date.now();
-  if (lastFailedProbeAt > 0 && now - lastFailedProbeAt < 2000) {
-    return Promise.resolve(false);
+  if (!serverSegProbePromise) {
+    serverSegProbePromise = (async () => {
+      try {
+        const ctrl = new AbortController();
+        const timer = window.setTimeout(() => ctrl.abort(), 600);
+        const res = await fetch("/api/health", {
+          method: "GET",
+          signal: ctrl.signal,
+          cache: "no-store",
+        });
+        window.clearTimeout(timer);
+        if (!res.ok) return false;
+        const ct = res.headers.get("content-type") ?? "";
+        if (!ct.toLowerCase().includes("application/json")) return false;
+        const data = (await res.json()) as { ok?: boolean };
+        return data?.ok === true;
+      } catch {
+        return false;
+      }
+    })();
   }
-
-  serverSegProbePromise = (async () => {
-    const ctrl = new AbortController();
-    const timer = window.setTimeout(() => ctrl.abort(), 2500);
-    try {
-      const res = await fetch("/api/health", {
-        method: "GET",
-        signal: ctrl.signal,
-        cache: "no-store",
-      });
-      if (!res.ok) return false;
-      const ct = res.headers.get("content-type") ?? "";
-      if (!ct.toLowerCase().includes("application/json")) return false;
-      const data = (await res.json()) as { ok?: boolean };
-      return data?.ok === true;
-    } catch {
-      return false;
-    } finally {
-      window.clearTimeout(timer);
-    }
-  })().then((ok) => {
-    if (!ok) {
-      lastFailedProbeAt = Date.now();
-      serverSegProbePromise = null;
-    }
-    return ok;
-  });
-
   return serverSegProbePromise;
 }
 
@@ -189,6 +174,14 @@ async function loadQuantizedModelFallback(
     if (typeof globalThis !== "undefined" && !globalThis.crossOriginIsolated) {
       env.backends.onnx.wasm.numThreads = 1;
     }
+    const ver = env.backends.onnx.versions?.web;
+    if (ver) {
+      const prefix = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ver}/dist/`;
+      env.backends.onnx.wasm.wasmPaths = {
+        mjs: `${prefix}ort-wasm-simd-threaded.mjs`,
+        wasm: `${prefix}ort-wasm-simd-threaded.wasm`,
+      };
+    }
   }
 
   const model = await withTimeout(
@@ -196,7 +189,7 @@ async function loadQuantizedModelFallback(
       dtype: "q8",
       device: "wasm",
     }),
-    12000,
+    25000,
     `Load ${modelId}`
   );
 
@@ -231,8 +224,8 @@ function getBrowserRmbgFallback(): Promise<LoadedBrowserModel> {
 }
 
 /**
- * Pre-warms quantized MODNet (~6.4MB) in its dedicated worker on startup
- * so static browser cutouts finish cleanly under 1 second.
+ * Pre-warms quantized MODNet (~6.4MB) in its own dedicated worker first, then
+ * chains RMBG-1.4 (~44MB) into a second dedicated worker so neither stalls the other.
  */
 export function warmupBrowserSegmentation(): void {
   const mw = getSegWorker("modnet");
@@ -241,7 +234,9 @@ export function warmupBrowserSegmentation(): void {
     mw.postMessage(msg);
     return;
   }
-  void getBrowserModnetFallback().catch(() => undefined);
+  void getBrowserModnetFallback()
+    .then(() => getBrowserRmbgFallback())
+    .catch(() => undefined);
 }
 
 function extractResizedRgba(
@@ -356,15 +351,11 @@ export async function runBrowserTransformersMask(
   targetW: number,
   targetH: number
 ): Promise<Uint8ClampedArray> {
-  if (!sourceImg.naturalWidth || !sourceImg.naturalHeight) {
-    throw new Error("Portrait image is not ready for segmentation.");
-  }
-
   let iw = 1024;
   let ih = 1024;
 
   if (which === "modnet") {
-    const maxDim = 384;
+    const maxDim = 320;
     const scale = Math.min(
       1,
       maxDim / Math.max(sourceImg.naturalWidth, sourceImg.naturalHeight)
@@ -400,12 +391,9 @@ export async function runBrowserTransformersMask(
           };
           worker.postMessage(req, [rgbaBuffer]);
         }),
-        which === "modnet" ? 10000 : 25000,
+        which === "modnet" ? 32000 : 45000,
         `Worker ${which}`
-      ).catch((err) => {
-        pendingWorkerReqs.delete(id);
-        throw err;
-      });
+      );
 
       return tensorMaskToAlpha(
         workerResult.data,
@@ -415,10 +403,10 @@ export async function runBrowserTransformersMask(
         targetH,
         workerResult.minMaxNormalize
       );
-    } catch {
-      // Mark failing worker unavailable and fall back to main-thread ONNX WASM
-      workerUnavailableFlags[which] = true;
-      modelWorkers[which] = null;
+    } catch (err) {
+      if (!workerUnavailableFlags[which]) {
+        throw err;
+      }
     }
   }
 
@@ -432,9 +420,9 @@ export async function runBrowserTransformersMask(
   const output = await withTimeout(
     enqueueOnnxInference(async () => {
       const res = await model({ input: pixelValues });
-      return res.output ?? Object.values(res)[0];
+      return res.output;
     }),
-    which === "modnet" ? 8000 : 22000,
+    which === "modnet" ? 12000 : 30000,
     `Infer ${which}`
   );
 

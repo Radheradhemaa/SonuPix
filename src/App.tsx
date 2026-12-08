@@ -32,7 +32,6 @@ import {
   extractAttireSprite,
   fetchServerMaskAlpha,
   fuseTriModelMattes,
-  isMaskPlausible,
   MatteResult,
   TriModelMaskBuffers,
 } from "./utils/backgroundRemoval";
@@ -41,7 +40,7 @@ import {
   warmupMediaPipeSegmenter,
 } from "./utils/mediapipeSegmenter";
 import {
-  isBrowserRmbgReady,
+  isBrowserModnetReady,
   probeNodeSegmentationServer,
   runBrowserTransformersMask,
   warmupBrowserSegmentation,
@@ -66,13 +65,7 @@ function loadImageElement(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.crossOrigin = "anonymous";
-    img.onload = () => {
-      if (typeof img.decode === "function") {
-        img.decode().then(() => resolve(img)).catch(() => resolve(img));
-      } else {
-        resolve(img);
-      }
-    };
+    img.onload = () => resolve(img);
     img.onerror = () => reject(new Error("Could not load selected image."));
     img.src = src;
   });
@@ -102,18 +95,6 @@ async function normalizePortraitImage(
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(img, 0, 0, w, h);
 
-  const blob = await new Promise<Blob | null>((resolve) =>
-    canvas.toBlob(resolve, "image/png")
-  );
-  if (blob) {
-    const blobUrl = URL.createObjectURL(blob);
-    try {
-      return await loadImageElement(blobUrl);
-    } catch (err) {
-      URL.revokeObjectURL(blobUrl);
-      throw err;
-    }
-  }
   const dataUrl = canvas.toDataURL("image/png");
   return await loadImageElement(dataUrl);
 }
@@ -137,7 +118,6 @@ export default function App() {
   const segAbortRef = useRef<AbortController | null>(null);
   const segSourceImgRef = useRef<HTMLImageElement | null>(null);
   const segRunningRef = useRef(false);
-  const portraitLoadSeqRef = useRef(0);
   const activeObjectUrlRef = useRef<string | null>(null);
 
   const [sourceImg, setSourceImg] = useState<HTMLImageElement | null>(null);
@@ -305,10 +285,11 @@ export default function App() {
     []
   );
 
-  // Pre-warm MediaPipe segmenter & face landmarker sequentially (shared ModuleFactory), plus MODNet/RMBG
+  // Pre-warm MediaPipe, landmarks, MODNet (q8), and RMBG-1.4 (q8) in parallel on mount
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      void warmupMediaPipeSegmenter().then(() => warmupFaceLandmarker());
+      void warmupFaceLandmarker();
+      void warmupMediaPipeSegmenter();
       void probeNodeSegmentationServer().then((hasNodeApi) => {
         if (!hasNodeApi) {
           warmupBrowserSegmentation();
@@ -318,11 +299,8 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, []);
 
-  // Runs MediaPipe Selfie Segmentation + MODNet + RMBG-1.4 combined;
-  // scanner animation stays active until the full job finishes so no models run in the background afterward.
+  // Runs MediaPipe Selfie Segmentation + MODNet + RMBG-1.4 in parallel for instant <1s cutout
   const runTriModelSegmentation = useCallback(async (img: HTMLImageElement) => {
-    if (!img.naturalWidth || !img.naturalHeight) return;
-
     segAbortRef.current?.abort();
     const controller = new AbortController();
     segAbortRef.current = controller;
@@ -330,181 +308,188 @@ export default function App() {
     segSourceImgRef.current = img;
     segRunningRef.current = true;
 
-    try {
-      const matteScale = Math.min(
-        1,
-        1024 / Math.max(img.naturalWidth, img.naturalHeight)
-      );
-      const width = Math.max(64, Math.round(img.naturalWidth * matteScale));
-      const height = Math.max(64, Math.round(img.naturalHeight * matteScale));
-      const expectedLen = width * height;
+    const matteScale = Math.min(
+      1,
+      1024 / Math.max(img.naturalWidth, img.naturalHeight)
+    );
+    const width = Math.max(64, Math.round(img.naturalWidth * matteScale));
+    const height = Math.max(64, Math.round(img.naturalHeight * matteScale));
 
-      let fastModnetPngBase64: string | null = null;
-      const getFastModnetPngBase64 = () => {
-        if (!fastModnetPngBase64) {
-          fastModnetPngBase64 = encodePortraitForSegmentation(
-            img,
-            416,
-            1024
-          ).pngBase64;
-        }
-        return fastModnetPngBase64;
-      };
+    let fastModnetPngBase64: string | null = null;
+    const getFastModnetPngBase64 = () => {
+      if (!fastModnetPngBase64) {
+        fastModnetPngBase64 = encodePortraitForSegmentation(
+          img,
+          384,
+          1024
+        ).pngBase64;
+      }
+      return fastModnetPngBase64;
+    };
 
-      let rmbgPngBase64: string | null = null;
-      const getRmbgPngBase64 = () => {
-        if (!rmbgPngBase64) {
-          rmbgPngBase64 = encodePortraitForSegmentation(
-            img,
-            512,
-            1024
-          ).pngBase64;
-        }
-        return rmbgPngBase64;
-      };
+    let rmbgPngBase64: string | null = null;
+    const getRmbgPngBase64 = () => {
+      if (!rmbgPngBase64) {
+        rmbgPngBase64 = encodePortraitForSegmentation(
+          img,
+          512,
+          1024
+        ).pngBase64;
+      }
+      return rmbgPngBase64;
+    };
 
-      const localBuffers: TriModelMaskBuffers = {
-        width,
-        height,
-        mpAlpha: null,
-        modnetAlpha: null,
-        rmbgAlpha: null,
-      };
+    const localBuffers: TriModelMaskBuffers = {
+      width,
+      height,
+      mpAlpha: null,
+      modnetAlpha: null,
+      rmbgAlpha: null,
+    };
 
-      setSegStage("running-fast");
-      setSegError(null);
-      setMatteResult(null);
-      setMaskBuffers({ ...localBuffers });
+    setSegStage("running-fast");
+    setSegError(null);
+    setMatteResult(null);
+    setMaskBuffers({ ...localBuffers });
 
-      const serverProbePromise = probeNodeSegmentationServer();
+    let fastFallbackTimer: number | null = null;
+    const clearFastTimer = () => {
+      if (fastFallbackTimer !== null) {
+        window.clearTimeout(fastFallbackTimer);
+        fastFallbackTimer = null;
+      }
+    };
+    signal.addEventListener("abort", clearFastTimer, { once: true });
 
-      const mpPromise = runMediaPipeSelfieSegmentation(img, width, height)
-        .then((res) => {
+    // Never wait on /api/health before running local MediaPipe segmentation
+    const serverProbePromise = probeNodeSegmentationServer();
+
+    const mpPromise = runMediaPipeSelfieSegmentation(img, width, height)
+      .then((res) => {
+        if (signal.aborted) return;
+        localBuffers.mpAlpha = res.alpha;
+        setMaskBuffers({ ...localBuffers });
+        // Guarantee <= 1s cutout even if MODNet is cold-downloading on static client
+        fastFallbackTimer = window.setTimeout(() => {
           if (signal.aborted) return;
-          if (isMaskPlausible(res.alpha, expectedLen)) {
-            localBuffers.mpAlpha = res.alpha;
-          }
-        })
-        .catch((err) => {
-          console.warn("MediaPipe segmentation warning:", err);
-        });
+          setSegStage((prev) =>
+            prev === "running-fast" ? "fast-ready" : prev
+          );
+        }, 550);
+      })
+      .catch((err) => {
+        console.warn("MediaPipe segmentation warning:", err);
+      });
 
-      const modnetPromise = serverProbePromise
-        .then((hasServerApi) => {
-          if (signal.aborted) throw new DOMException("Aborted", "AbortError");
-          if (hasServerApi) {
-            return fetchServerMaskAlpha(
+    const modnetPromise = serverProbePromise
+      .then((hasServerApi) => {
+        if (signal.aborted) throw new DOMException("Aborted", "AbortError");
+        return hasServerApi
+          ? fetchServerMaskAlpha(
               "/api/remove-bg/modnet",
               getFastModnetPngBase64(),
               width,
               height,
-              signal,
-              6000
+              signal
             ).catch((err) => {
               if (signal.aborted) throw err;
               return runBrowserTransformersMask("modnet", img, width, height);
-            });
+            })
+          : runBrowserTransformersMask("modnet", img, width, height);
+      })
+      .then((alpha) => {
+        clearFastTimer();
+        if (signal.aborted) return;
+        localBuffers.modnetAlpha = alpha;
+        setMaskBuffers({ ...localBuffers });
+        setSegStage((prev) =>
+          prev === "combined-ready" ? prev : "modnet-ready"
+        );
+      })
+      .catch((err) => {
+        clearFastTimer();
+        if (!signal.aborted) {
+          console.warn("MODNet segmentation warning:", err);
+          if (localBuffers.mpAlpha) {
+            setSegStage((prev) =>
+              prev === "combined-ready" || prev === "modnet-ready"
+                ? prev
+                : "fast-ready"
+            );
           }
-          return runBrowserTransformersMask("modnet", img, width, height);
-        })
-        .then((alpha) => {
-          if (signal.aborted) return;
-          if (isMaskPlausible(alpha, expectedLen)) {
-            localBuffers.modnetAlpha = alpha;
-          }
-        })
-        .catch((err) => {
-          if (!signal.aborted) {
-            console.warn("MODNet segmentation warning:", err);
-          }
-        });
+        }
+      });
 
-      // Give MODNet a brief 80ms head start so it enters the server high-priority queue first,
-      // then run RMBG-1.4 cleanly within the same job before ending the scanner animation.
-      const rmbgPromise = Promise.all([
-        serverProbePromise,
-        new Promise<void>((resolve) => window.setTimeout(resolve, 80)),
-      ])
-        .then(([hasServerApi]) => {
-          if (signal.aborted) throw new DOMException("Aborted", "AbortError");
-          if (hasServerApi) {
-            return fetchServerMaskAlpha(
+    // Give MODNet 100% uncontended CPU first (~290ms), then immediately refine with RMBG-1.4
+    const rmbgWait = isBrowserModnetReady() ? Promise.resolve() : modnetPromise;
+    const rmbgPromise = rmbgWait
+      .then(() => serverProbePromise)
+      .then((hasServerApi) => {
+        if (signal.aborted) throw new DOMException("Aborted", "AbortError");
+        return hasServerApi
+          ? fetchServerMaskAlpha(
               "/api/remove-bg/rmbg",
               getRmbgPngBase64(),
               width,
               height,
-              signal,
-              11000
-            );
-          }
-          if (isBrowserRmbgReady()) {
-            return runBrowserTransformersMask("rmbg", img, width, height);
-          }
-          return null;
-        })
-        .then((alpha) => {
-          if (signal.aborted || !alpha) return;
-          if (isMaskPlausible(alpha, expectedLen)) {
-            localBuffers.rmbgAlpha = alpha;
-          }
-        })
-        .catch((err) => {
-          if (!signal.aborted) {
-            console.warn("RMBG-1.4 segmentation warning:", err);
-          }
-        });
-
-      // Wait until the entire combined segmentation job completes (no model stays running after animation ends)
-      await Promise.all([mpPromise, modnetPromise, rmbgPromise]);
-      if (signal.aborted) return;
-
-      if (localBuffers.mpAlpha || localBuffers.modnetAlpha || localBuffers.rmbgAlpha) {
+              signal
+            ).catch((err) => {
+              if (signal.aborted) throw err;
+              return runBrowserTransformersMask("rmbg", img, width, height);
+            })
+          : runBrowserTransformersMask("rmbg", img, width, height);
+      })
+      .then((rmbgAlpha) => {
+        clearFastTimer();
+        if (signal.aborted) return;
+        localBuffers.rmbgAlpha = rmbgAlpha;
         setMaskBuffers({ ...localBuffers });
         setSegStage("combined-ready");
-      } else {
-        setSegStage("error");
-        setSegError("Could not segment background automatically. Tap Retry or Re-run.");
-      }
-    } catch (err) {
-      if (signal.aborted) return;
-      console.error("Segmentation error:", err);
+      })
+      .catch((err) => {
+        clearFastTimer();
+        if (signal.aborted) return;
+        if (localBuffers.mpAlpha || localBuffers.modnetAlpha) {
+          setSegStage("combined-ready");
+        } else {
+          setSegStage("error");
+          setSegError(
+            err instanceof Error ? err.message : "Background removal failed."
+          );
+        }
+      });
+
+    await Promise.all([mpPromise, modnetPromise, rmbgPromise]);
+    clearFastTimer();
+    if (signal.aborted) return;
+    segRunningRef.current = false;
+
+    if (localBuffers.mpAlpha || localBuffers.modnetAlpha || localBuffers.rmbgAlpha) {
+      setSegStage("combined-ready");
+    } else {
       setSegStage("error");
-      setSegError("Background removal hit an unexpected error. Tap Retry.");
-    } finally {
-      if (segAbortRef.current === controller) {
-        segRunningRef.current = false;
-      }
+      setSegError((prev) => prev ?? "Could not segment background automatically.");
     }
   }, []);
 
   // Load a new portrait (from file, camera, or sample)
   const loadNewPortrait = useCallback(
     async (src: string, isObjectUrl = false) => {
-      const loadSeq = ++portraitLoadSeqRef.current;
       try {
         const rawImg = await loadImageElement(src);
-        if (portraitLoadSeqRef.current !== loadSeq) {
-          if (isObjectUrl) URL.revokeObjectURL(src);
-          return;
-        }
         const img = await normalizePortraitImage(rawImg);
-        if (portraitLoadSeqRef.current !== loadSeq) {
-          if (isObjectUrl) URL.revokeObjectURL(src);
-          if (img !== rawImg && img.src.startsWith("blob:")) {
-            URL.revokeObjectURL(img.src);
-          }
-          return;
-        }
 
         if (activeObjectUrlRef.current && activeObjectUrlRef.current !== img.src) {
           URL.revokeObjectURL(activeObjectUrlRef.current);
           activeObjectUrlRef.current = null;
         }
-        if (img.src.startsWith("blob:")) {
-          activeObjectUrlRef.current = img.src;
-        }
-        if (isObjectUrl && img !== rawImg) {
-          URL.revokeObjectURL(src);
+        if (isObjectUrl) {
+          if (img === rawImg) {
+            // Keep the active object URL alive while sourceImg points to it
+            activeObjectUrlRef.current = src;
+          } else {
+            URL.revokeObjectURL(src);
+          }
         }
 
         // Prepare high-resolution brush & skin-retouch canvases
@@ -576,7 +561,6 @@ export default function App() {
         await new Promise<void>((resolve) =>
           requestAnimationFrame(() => window.setTimeout(resolve, 0))
         );
-        if (portraitLoadSeqRef.current !== loadSeq) return;
         void runTriModelSegmentation(img);
         await analyzeAndAlignPhoto(img, activeStandard);
       } catch (err) {
@@ -586,42 +570,27 @@ export default function App() {
     [activeStandard, analyzeAndAlignPhoto, runTriModelSegmentation]
   );
 
-  // Safety net: ensure segmentation runs if user enables BG removal or enters Step 2+ without a ready matte
-  useEffect(() => {
-    if (
-      activeStep !== "crop" &&
-      bgRemove.enabled &&
-      sourceImg &&
-      !matteResult &&
-      !segRunningRef.current &&
-      segStage === "idle"
-    ) {
-      void runTriModelSegmentation(sourceImg);
-    }
-  }, [activeStep, bgRemove.enabled, sourceImg, matteResult, segStage, runTriModelSegmentation]);
-
-  // Fuse final matte once segmentation finishes so scanner runs cleanly until the final cutout is ready
+  // Fuse matte immediately once fast/MODNet is ready (<1s), then silently refine when RMBG-1.4 arrives
   useEffect(() => {
     if (!sourceImg || !maskBuffers) return;
-    if (segStage !== "combined-ready" && segStage !== "error") {
+    if (
+      segStage !== "fast-ready" &&
+      segStage !== "modnet-ready" &&
+      segStage !== "combined-ready" &&
+      segStage !== "error"
+    ) {
       return;
     }
     if (!maskBuffers.mpAlpha && !maskBuffers.modnetAlpha && !maskBuffers.rmbgAlpha) {
       return;
     }
-    try {
-      const res = fuseTriModelMattes(
-        sourceImg,
-        maskBuffers,
-        bgRemove.sensitivity,
-        bgRemove.feather
-      );
-      setMatteResult(res);
-    } catch (err) {
-      console.error("Matte fusion failed:", err);
-      setSegError("Background cutout could not be finalized. Tap Retry.");
-      setSegStage("error");
-    }
+    const res = fuseTriModelMattes(
+      sourceImg,
+      maskBuffers,
+      bgRemove.sensitivity,
+      bgRemove.feather
+    );
+    setMatteResult(res);
   }, [sourceImg, maskBuffers, segStage, bgRemove.sensitivity, bgRemove.feather]);
 
   const getOrCreateSuitMask = useCallback(
@@ -675,7 +644,7 @@ export default function App() {
     };
   }, [clothes.attireId, getOrCreateSuitMask]);
 
-  // Step transition helper: automatically enables & ensures BG removal when entering step 2+
+  // Step transition helper: automatically enables BG removal when entering step 2+
   const goToStep = (nextStep: StudioStep) => {
     setCompletedSteps((prev) => {
       const next = new Set(prev);
@@ -685,20 +654,8 @@ export default function App() {
     if (nextStep !== "crop") {
       setManualCropActive(false);
     }
-    if (nextStep !== "crop") {
-      if (!userToggledBgRef.current) {
-        setBgRemove((prev) => (prev.enabled ? prev : { ...prev, enabled: true }));
-      }
-      if (
-        sourceImg &&
-        !segRunningRef.current &&
-        (segStage === "idle" ||
-          segStage === "error" ||
-          (segStage === "running-fast" && segSourceImgRef.current !== sourceImg) ||
-          (segStage === "combined-ready" && (!matteResult || segSourceImgRef.current !== sourceImg)))
-      ) {
-        void runTriModelSegmentation(sourceImg);
-      }
+    if (nextStep !== "crop" && !userToggledBgRef.current) {
+      setBgRemove((prev) => (prev.enabled ? prev : { ...prev, enabled: true }));
     }
     if (nextStep === "clothes") {
       setSuitHandlesVisible(true);
@@ -1307,29 +1264,10 @@ export default function App() {
                 {activeStep === "bg-remove" && (
                   <StepBgRemove
                     bgRemove={bgRemove}
-                    segStage={segStage}
                     segError={segError}
                     onUpdateBgRemove={(patch) =>
                       setBgRemove((prev) => ({ ...prev, ...patch }))
                     }
-                    onToggleBgRemove={(enabled) => {
-                      userToggledBgRef.current = true;
-                      setBgRemove((prev) => ({ ...prev, enabled }));
-                      if (
-                        enabled &&
-                        sourceImg &&
-                        !segRunningRef.current &&
-                        (segStage === "idle" || segStage === "error" || !matteResult)
-                      ) {
-                        void runTriModelSegmentation(sourceImg);
-                      }
-                    }}
-                    onRetryBgRemove={() => {
-                      if (!sourceImg) return;
-                      userToggledBgRef.current = false;
-                      setBgRemove((prev) => (prev.enabled ? prev : { ...prev, enabled: true }));
-                      void runTriModelSegmentation(sourceImg);
-                    }}
                   />
                 )}
 
@@ -1340,13 +1278,6 @@ export default function App() {
                     onEnableBgRemove={() => {
                       userToggledBgRef.current = true;
                       setBgRemove((prev) => ({ ...prev, enabled: true }));
-                      if (
-                        sourceImg &&
-                        !segRunningRef.current &&
-                        (segStage === "idle" || segStage === "error" || !matteResult)
-                      ) {
-                        void runTriModelSegmentation(sourceImg);
-                      }
                     }}
                     onUpdateBgColor={(patch) =>
                       setBgColor((prev) => ({ ...prev, ...patch }))

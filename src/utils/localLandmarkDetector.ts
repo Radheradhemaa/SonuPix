@@ -1,6 +1,5 @@
 import { FilesetResolver, FaceLandmarker } from "@mediapipe/tasks-vision";
 import { PhotoLandmarks } from "../types/passport";
-import { enqueueMediaPipeInit } from "./mediapipeQueue";
 import { runMediaPipeSelfieSegmentation } from "./mediapipeSegmenter";
 
 let faceLandmarkerPromise: Promise<FaceLandmarker> | null = null;
@@ -8,7 +7,7 @@ let faceLandmarkerPromise: Promise<FaceLandmarker> | null = null;
 async function getFaceLandmarker(): Promise<FaceLandmarker> {
   if (faceLandmarkerPromise) return faceLandmarkerPromise;
 
-  faceLandmarkerPromise = enqueueMediaPipeInit(async () => {
+  faceLandmarkerPromise = (async () => {
     const vision = await FilesetResolver.forVisionTasks("/mediapipe/wasm");
     try {
       return await FaceLandmarker.createFromOptions(vision, {
@@ -33,7 +32,7 @@ async function getFaceLandmarker(): Promise<FaceLandmarker> {
         outputFacialTransformationMatrixes: false,
       });
     }
-  }).catch((err) => {
+  })().catch((err) => {
     faceLandmarkerPromise = null;
     throw err;
   });
@@ -74,13 +73,7 @@ export async function detectPortraitLandmarksLocally(
     runMediaPipeSelfieSegmentation(sourceImg, w, h).catch(() => null),
   ]);
 
-  let result;
-  try {
-    result = landmarker.detect(canvas);
-  } catch (err) {
-    faceLandmarkerPromise = null;
-    throw err;
-  }
+  const result = landmarker.detect(canvas);
   const face = result.faceLandmarks?.[0];
 
   if (!face || face.length < 400) {

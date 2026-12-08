@@ -25,103 +25,57 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 }
 
 /**
- * Checks that an alpha mask has valid foreground pixels (not all 0s or corrupted).
- */
-export function isMaskPlausible(
-  alpha: Uint8ClampedArray | null | undefined,
-  expectedLength?: number
-): alpha is Uint8ClampedArray {
-  if (!alpha || alpha.length === 0) return false;
-  if (expectedLength !== undefined && alpha.length !== expectedLength) return false;
-
-  const step = Math.max(1, Math.floor(alpha.length / 4096));
-  let fgSamples = 0;
-  let bgSamples = 0;
-  let totalSamples = 0;
-  let minVal = 255;
-  let maxVal = 0;
-  for (let i = 0; i < alpha.length; i += step) {
-    const a = alpha[i];
-    if (a < minVal) minVal = a;
-    if (a > maxVal) maxVal = a;
-    if (a >= 80) fgSamples++;
-    if (a < 210) bgSamples++;
-    totalSamples++;
-  }
-  return (
-    totalSamples > 0 &&
-    maxVal - minVal >= 32 &&
-    fgSamples / totalSamples >= 0.01 &&
-    bgSamples / totalSamples >= 0.002
-  );
-}
-
-/**
  * Fetches a grayscale PNG alpha mask from the backend (/api/remove-bg/modnet or /rmbg)
- * and resamples it smoothly to (targetW, targetH) with a hard request timeout.
+ * and resamples it smoothly to (targetW, targetH).
  */
 export async function fetchServerMaskAlpha(
   endpoint: "/api/remove-bg/modnet" | "/api/remove-bg/rmbg",
   imagePngBase64: string,
   targetW: number,
   targetH: number,
-  signal?: AbortSignal,
-  timeoutMs = 5000
+  signal?: AbortSignal
 ): Promise<Uint8ClampedArray> {
-  const timeoutCtrl = new AbortController();
-  const onParentAbort = () => timeoutCtrl.abort();
-  if (signal?.aborted) {
-    throw new DOMException("Aborted", "AbortError");
+  const res = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ imagePngBase64 }),
+    signal,
+  });
+
+  if (!res.ok) {
+    let msg = `Segmentation failed (${res.status})`;
+    try {
+      const errJson = await res.json();
+      if (errJson?.error) msg = errJson.error;
+    } catch {
+      // ignore non-json
+    }
+    throw new Error(msg);
   }
-  signal?.addEventListener("abort", onParentAbort, { once: true });
-  const timer = window.setTimeout(() => timeoutCtrl.abort(), timeoutMs);
 
-  try {
-    const res = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ imagePngBase64 }),
-      signal: timeoutCtrl.signal,
-    });
-
-    if (!res.ok) {
-      let msg = `Segmentation failed (${res.status})`;
-      try {
-        const errJson = await res.json();
-        if (errJson?.error) msg = errJson.error;
-      } catch {
-        // ignore non-json
-      }
-      throw new Error(msg);
-    }
-
-    const contentType = res.headers.get("content-type") ?? "";
-    if (!contentType.toLowerCase().startsWith("image/")) {
-      throw new Error("Serverless host without image mask endpoint.");
-    }
-
-    const blob = await res.blob();
-    const bmp = await createImageBitmap(blob);
-
-    const canvas = document.createElement("canvas");
-    canvas.width = targetW;
-    canvas.height = targetH;
-    const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(bmp, 0, 0, targetW, targetH);
-    bmp.close();
-
-    const imgData = ctx.getImageData(0, 0, targetW, targetH).data;
-    const alpha = new Uint8ClampedArray(targetW * targetH);
-    for (let i = 0; i < alpha.length; i++) {
-      alpha[i] = imgData[i * 4];
-    }
-    return alpha;
-  } finally {
-    window.clearTimeout(timer);
-    signal?.removeEventListener("abort", onParentAbort);
+  const contentType = res.headers.get("content-type") ?? "";
+  if (!contentType.toLowerCase().startsWith("image/")) {
+    throw new Error("Serverless host without image mask endpoint.");
   }
+
+  const blob = await res.blob();
+  const bmp = await createImageBitmap(blob);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = targetW;
+  canvas.height = targetH;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(bmp, 0, 0, targetW, targetH);
+  bmp.close();
+
+  const imgData = ctx.getImageData(0, 0, targetW, targetH).data;
+  const alpha = new Uint8ClampedArray(targetW * targetH);
+  for (let i = 0; i < alpha.length; i++) {
+    alpha[i] = imgData[i * 4];
+  }
+  return alpha;
 }
 
 /**
@@ -145,8 +99,8 @@ export function encodePortraitForSegmentation(
   const height = Math.max(64, Math.round(nh * matteScale));
 
   const inferScale = Math.min(1, inferMaxDim / Math.max(nw, nh));
-  const iw = Math.max(160, Math.round((nw * inferScale) / 32) * 32);
-  const ih = Math.max(160, Math.round((nh * inferScale) / 32) * 32);
+  const iw = Math.max(64, Math.round(nw * inferScale));
+  const ih = Math.max(64, Math.round(nh * inferScale));
 
   const c = document.createElement("canvas");
   c.width = iw;
@@ -289,18 +243,9 @@ export function fuseTriModelMattes(
   sensitivity: number,
   feather: number
 ): MatteResult {
-  const { width: w, height: h } = buffers;
+  const { width: w, height: h, mpAlpha, modnetAlpha, rmbgAlpha } = buffers;
   const total = w * h;
   const srcData = getCachedSourceRgba(sourceImg, w, h);
-
-  // Drop empty/mismatched masks so a single failed model never erases a valid portrait cutout
-  const mpAlpha = isMaskPlausible(buffers.mpAlpha, total) ? buffers.mpAlpha : null;
-  const modnetAlpha = isMaskPlausible(buffers.modnetAlpha, total) ? buffers.modnetAlpha : null;
-  const rmbgAlpha = isMaskPlausible(buffers.rmbgAlpha, total) ? buffers.rmbgAlpha : null;
-
-  if (!mpAlpha && !modnetAlpha && !rmbgAlpha) {
-    throw new Error("No valid segmentation mask available for cutout.");
-  }
 
   // Sensitivity (12..85, default 50): controls tightness along transition band
   const tighten = (sensitivity - 44) * 0.0042;
@@ -356,21 +301,16 @@ export function fuseTriModelMattes(
         a = 0.58 * rm + 0.42 * mn;
       }
     } else if (mn !== null && mp !== null) {
-      if (mn > 0.80 && mp > 0.68) {
+      if (mn > 0.80 && mp > 0.70) {
         a = Math.max(mn, mp);
-      } else if (isShoulderBand && mp > 0.76 && mn >= 0.16) {
-        a = Math.max(mn, mp * 0.84);
-      } else if (!isShoulderBand && mp < 0.14 && mn < 0.74) {
-        // Suppress nearby background objects outside MediaPipe person mask while preserving dense foreground hair
-        a = mn < 0.45 ? 0 : mn * 0.25;
-      } else if (isShoulderBand && mp < 0.18 && mn < 0.76) {
-        a = mn < 0.45 ? 0 : mn * 0.24;
+      } else if (isShoulderBand && mp > 0.74 && mn >= 0.10) {
+        a = Math.max(mn, mp * 0.82);
       } else if (mn < 0.22 && mp < 0.72) {
         a = 0;
       } else if (mn < 0.24) {
         a = mn * 0.28;
       } else {
-        a = 0.88 * mn + 0.12 * mp;
+        a = 0.86 * mn + 0.14 * mp;
       }
     } else if (rm !== null && mp !== null) {
       if (isShoulderBand && mp > 0.76 && rm >= 0.12) {

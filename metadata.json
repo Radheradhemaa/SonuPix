@@ -1,6 +1,6 @@
 {
   "name": "SonuPix Passport Photo Maker",
-  "description": "Create official passport and visa photos in seconds with SonuPix. Auto-crop, remove backgrounds, fit formal attire, and export 300–600 DPI print sheets.",
+  "description": "Step-by-step official passport and visa photo studio with biometric auto-cropping, pure white background removal, custom background colors, formal attire fitting, and high-resolution print sheets.",
   "requestFramePermissions": ["camera"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -73,6 +73,14 @@ async function loadModel(
     if (!globalThis.crossOriginIsolated) {
       env.backends.onnx.wasm.numThreads = 1;
     }
+    const ver = env.backends.onnx.versions?.web;
+    if (ver) {
+      const prefix = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ver}/dist/`;
+      env.backends.onnx.wasm.wasmPaths = {
+        mjs: `${prefix}ort-wasm-simd-threaded.mjs`,
+        wasm: `${prefix}ort-wasm-simd-threaded.wasm`,
+      };
+    }
   }
 
   const model = await withTimeout(
@@ -80,7 +88,7 @@ async function loadModel(
       dtype: "q8",
       device: "wasm",
     }),
-    12000,
+    25000,
     `Load ${modelId}`
   );
 
@@ -183,9 +191,9 @@ self.onmessage = async (event: MessageEvent<SegWorkerRequest>) => {
       const output = await withTimeout(
         enqueue(async () => {
           const res = await model({ input: pixelValues });
-          return res.output ?? Object.values(res)[0];
+          return res.output;
         }),
-        msg.model === "modnet" ? 8000 : 22000,
+        msg.model === "modnet" ? 12000 : 30000,
         `Infer ${msg.model}`
       );
 
