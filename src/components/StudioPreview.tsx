@@ -370,16 +370,19 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
   ]);
 
   const isScanningCutout =
-    activeStep === "bg-remove" &&
+    activeStep !== "crop" &&
+    activeStep !== "print" &&
     bgRemove.enabled &&
     !compareOriginal &&
-    (segStage === "running-fast" || (segStage !== "error" && !matteCanvas));
+    ((segStage !== "combined-ready" && segStage !== "error") ||
+      (segStage !== "error" && !matteCanvas));
 
   const isCutoutReadyOnBgStep =
     activeStep === "bg-remove" &&
     bgRemove.enabled &&
     !compareOriginal &&
     !isScanningCutout &&
+    segStage === "combined-ready" &&
     Boolean(matteCanvas);
 
   useEffect(() => {
@@ -2018,14 +2021,20 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
             </svg>
           )}
 
-          {/* Studio Scanning Beam Overlay during Auto Background Removal */}
+          {/* Continuous Studio Scanning Beam Overlay until final BG cutout is shown */}
           {isScanningCutout && (
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 overflow-hidden bg-slate-950/10"
+              className="pointer-events-none absolute inset-0 overflow-hidden bg-slate-950/15"
             >
-              <div className="absolute inset-0 bg-gradient-to-b from-[#fd7800]/10 via-transparent to-amber-400/10 animate-pulse" />
-              <div className="absolute left-0 right-0 h-1 bg-gradient-to-r from-amber-300 via-[#fd7800] to-amber-300 shadow-[0_0_18px_5px_rgba(253,120,0,0.75)] animate-bg-scan-beam" />
+              <div className="absolute inset-0 bg-gradient-to-b from-[#fd7800]/12 via-transparent to-amber-400/12 animate-pulse" />
+              <div className="absolute inset-0 animate-bg-scan-beam will-change-transform">
+                <div className="-translate-y-1/2">
+                  <div className="h-9 w-full bg-gradient-to-b from-transparent via-[#fd7800]/25 to-[#fd7800]/80" />
+                  <div className="h-1 w-full bg-gradient-to-r from-amber-200 via-[#fd7800] to-amber-200 shadow-[0_0_20px_6px_rgba(253,120,0,0.85)]" />
+                  <div className="h-9 w-full bg-gradient-to-b from-[#fd7800]/80 via-[#fd7800]/25 to-transparent" />
+                </div>
+              </div>
             </div>
           )}
 

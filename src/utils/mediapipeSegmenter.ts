@@ -1,4 +1,5 @@
 import { FilesetResolver, ImageSegmenter } from "@mediapipe/tasks-vision";
+import { enqueueMediaPipeInit } from "./mediapipeQueue";
 
 let segmenterPromise: Promise<ImageSegmenter> | null = null;
 
@@ -25,7 +26,7 @@ async function getSegmenter(): Promise<ImageSegmenter> {
   if (segmenterPromise) return segmenterPromise;
 
   segmenterPromise = withTimeout(
-    (async () => {
+    enqueueMediaPipeInit(async () => {
       const vision = await FilesetResolver.forVisionTasks("/mediapipe/wasm");
       // CPU XNNPACK SIMD avoids 300-800ms WebGL shader warmup & mobile WebGL hangs on single still photos
       try {
@@ -49,8 +50,8 @@ async function getSegmenter(): Promise<ImageSegmenter> {
           outputCategoryMask: false,
         });
       }
-    })(),
-    12000,
+    }),
+    15000,
     "MediaPipe segmenter init"
   ).catch((err) => {
     segmenterPromise = null;
@@ -123,6 +124,10 @@ export async function runMediaPipeSelfieSegmentation(
   targetW: number,
   targetH: number
 ): Promise<MediaPipeMaskResult> {
+  if (!sourceImg.naturalWidth || !sourceImg.naturalHeight) {
+    throw new Error("Portrait image is not ready for segmentation.");
+  }
+
   if (cachedMpMask && cachedMpMask.img === sourceImg) {
     return {
       width: targetW,
@@ -142,8 +147,6 @@ export async function runMediaPipeSelfieSegmentation(
     basePromise = inflightMpTask.promise;
   } else {
     basePromise = (async () => {
-      const segmenter = await getSegmenter();
-
       // Selfie segmenter operates internally at 256x256; 384px max keeps rasterization ultra-fast
       const segScale = Math.min(
         1,
@@ -158,30 +161,49 @@ export async function runMediaPipeSelfieSegmentation(
       const ctx = tmpCanvas.getContext("2d")!;
       ctx.drawImage(sourceImg, 0, 0, sw, sh);
 
-      const result = segmenter.segment(tmpCanvas);
-      const masks = result.confidenceMasks;
-      if (!masks || masks.length === 0) {
-        result.close();
-        throw new Error("MediaPipe returned no confidence masks.");
-      }
+      const executeSegment = async () => {
+        const segmenter = await getSegmenter();
+        const result = segmenter.segment(tmpCanvas);
+        const masks = result.confidenceMasks;
+        if (!masks || masks.length === 0) {
+          result.close();
+          throw new Error("MediaPipe returned no confidence masks.");
+        }
 
-      // Selfie segmenter outputs either 1 mask (foreground) or 2 masks [bg, fg]
-      const fgMask = masks.length > 1 ? masks[1] : masks[0];
-      const mw = fgMask.width || sw;
-      const mh = fgMask.height || sh;
-      const floatData = fgMask.getAsFloat32Array();
-      const rawAlpha = new Uint8ClampedArray(mw * mh);
-      for (let i = 0; i < rawAlpha.length; i++) {
-        const v = floatData[i] ?? 0;
-        rawAlpha[i] = Math.max(0, Math.min(255, Math.round(v * 255)));
+        // Selfie segmenter outputs either 1 mask (foreground) or 2 masks [bg, fg]
+        const fgMask = masks.length > 1 ? masks[1] : masks[0];
+        const mw = fgMask.width || sw;
+        const mh = fgMask.height || sh;
+        const floatData = fgMask.getAsFloat32Array();
+        const rawAlpha = new Uint8ClampedArray(mw * mh);
+        let maxVal = 0;
+        for (let i = 0; i < rawAlpha.length; i++) {
+          const v = floatData[i] ?? 0;
+          const b = Math.max(0, Math.min(255, Math.round(v * 255)));
+          rawAlpha[i] = b;
+          if (b > maxVal) maxVal = b;
+        }
+        result.close();
+        if (maxVal === 0) {
+          throw new Error("MediaPipe returned an empty foreground mask.");
+        }
+        return { width: mw, height: mh, alpha: rawAlpha };
+      };
+
+      let segOutput: { width: number; height: number; alpha: Uint8ClampedArray };
+      try {
+        segOutput = await executeSegment();
+      } catch {
+        // Recover cleanly from transient WASM session failures
+        segmenterPromise = null;
+        segOutput = await executeSegment();
       }
-      result.close();
 
       const entry = {
         img: sourceImg,
-        width: mw,
-        height: mh,
-        alpha: rawAlpha,
+        width: segOutput.width,
+        height: segOutput.height,
+        alpha: segOutput.alpha,
       };
       cachedMpMask = entry;
       return entry;
