@@ -56,21 +56,15 @@ async function startServer() {
 
   app.get("/sitemap.xml", (req, res) => {
     const origin = resolvePublicOrigin(req);
-    const today = new Date().toISOString().slice(0, 10);
     res.setHeader("Content-Type", "application/xml; charset=utf-8");
     res.setHeader("Cache-Control", "public, max-age=3600");
     res.send(
       `<?xml version="1.0" encoding="UTF-8"?>\n` +
-        `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n` +
+        `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
         `  <url>\n` +
         `    <loc>${origin}/</loc>\n` +
-        `    <lastmod>${today}</lastmod>\n` +
         `    <changefreq>weekly</changefreq>\n` +
         `    <priority>1.0</priority>\n` +
-        `    <image:image>\n` +
-        `      <image:loc>${origin}/assets/aistudio/SonuPix_Camera_Wordmark_Logo_cec453f3.png</image:loc>\n` +
-        `      <image:title>SonuPix Passport Photo Maker</image:title>\n` +
-        `    </image:image>\n` +
         `  </url>\n` +
         `</urlset>\n`
     );
@@ -137,17 +131,16 @@ async function startServer() {
       const origin = resolvePublicOrigin(req);
       const rendered = rawHtml
         .replace(
-          "</head>",
-          `  <link rel="canonical" href="${origin}/" />\n  </head>`
-        )
-        .replace('<meta property="og:url" content="/" />', `<meta property="og:url" content="${origin}/" />`)
-        .replace(
-          '<meta property="og:image" content="/assets/aistudio/SonuPix_Camera_Wordmark_Logo_cec453f3.png" />',
-          `<meta property="og:image" content="${origin}/assets/aistudio/SonuPix_Camera_Wordmark_Logo_cec453f3.png" />`
+          /<link\s+rel="canonical"[^>]*>/i,
+          `<link rel="canonical" id="canonical-link" href="${origin}/" />`
         )
         .replace(
-          '<meta name="twitter:image" content="/assets/aistudio/SonuPix_Camera_Wordmark_Logo_cec453f3.png" />',
-          `<meta name="twitter:image" content="${origin}/assets/aistudio/SonuPix_Camera_Wordmark_Logo_cec453f3.png" />`
+          /<meta\s+property="og:url"[^>]*>/i,
+          `<meta property="og:url" id="og-url-meta" content="${origin}/" />`
+        )
+        .replace(
+          /content="https:\/\/www\.sonupix\.com\/assets\/aistudio\/SonuPix_Camera_Wordmark_Logo_cec453f3\.png"/g,
+          `content="${origin}/assets/aistudio/SonuPix_Camera_Wordmark_Logo_cec453f3.png"`
         );
       res.setHeader("Content-Type", "text/html; charset=utf-8");
       res.send(rendered);
