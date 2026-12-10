@@ -1,4 +1,5 @@
 import { FilesetResolver, ImageSegmenter } from "@mediapipe/tasks-vision";
+import { enqueueMediaPipeInit } from "./mediapipeQueue";
 
 let segmenterPromise: Promise<ImageSegmenter> | null = null;
 
@@ -25,13 +26,17 @@ async function getSegmenter(): Promise<ImageSegmenter> {
   if (segmenterPromise) return segmenterPromise;
 
   segmenterPromise = withTimeout(
-    (async () => {
-      const vision = await FilesetResolver.forVisionTasks("/mediapipe/wasm");
-      // CPU XNNPACK SIMD avoids 300-800ms WebGL shader warmup & mobile WebGL hangs on single still photos
+    enqueueMediaPipeInit(async () => {
+      const origin =
+        typeof window !== "undefined" ? window.location.origin : "";
+      const wasmBase = `${origin}/mediapipe/wasm`;
+      const modelUrl = `${origin}/models/selfie_segmenter.tflite`;
+      const vision = await FilesetResolver.forVisionTasks(wasmBase);
+      // CPU XNNPACK SIMD avoids mobile WebGL hangs on single still photos
       try {
         return await ImageSegmenter.createFromOptions(vision, {
           baseOptions: {
-            modelAssetPath: "/models/selfie_segmenter.tflite",
+            modelAssetPath: modelUrl,
             delegate: "CPU",
           },
           runningMode: "IMAGE",
@@ -41,7 +46,7 @@ async function getSegmenter(): Promise<ImageSegmenter> {
       } catch {
         return await ImageSegmenter.createFromOptions(vision, {
           baseOptions: {
-            modelAssetPath: "/models/selfie_segmenter.tflite",
+            modelAssetPath: modelUrl,
             delegate: "GPU",
           },
           runningMode: "IMAGE",
@@ -49,8 +54,8 @@ async function getSegmenter(): Promise<ImageSegmenter> {
           outputCategoryMask: false,
         });
       }
-    })(),
-    12000,
+    }),
+    35000,
     "MediaPipe segmenter init"
   ).catch((err) => {
     segmenterPromise = null;
@@ -115,8 +120,8 @@ function resampleAlphaBilinear(
 }
 
 /**
- * Runs MediaPipe Selfie Segmentation locally in browser (<150ms) with per-image deduplication.
- * Outputs a smooth 0..255 foreground confidence mask.
+ * Runs MediaPipe Selfie Segmentation locally in browser with per-image deduplication.
+ * Outputs a validated 0..255 foreground confidence mask.
  */
 export async function runMediaPipeSelfieSegmentation(
   sourceImg: HTMLImageElement,
@@ -171,11 +176,19 @@ export async function runMediaPipeSelfieSegmentation(
       const mh = fgMask.height || sh;
       const floatData = fgMask.getAsFloat32Array();
       const rawAlpha = new Uint8ClampedArray(mw * mh);
+      let maxVal = 0;
       for (let i = 0; i < rawAlpha.length; i++) {
-        const v = floatData[i] ?? 0;
-        rawAlpha[i] = Math.max(0, Math.min(255, Math.round(v * 255)));
+        const v = Number.isFinite(floatData[i]) ? floatData[i] : 0;
+        const b = Math.max(0, Math.min(255, Math.round(v * 255)));
+        if (b > maxVal) maxVal = b;
+        rawAlpha[i] = b;
       }
       result.close();
+
+      if (maxVal === 0) {
+        cachedMpMask = null;
+        throw new Error("MediaPipe returned an empty segmentation mask.");
+      }
 
       const entry = {
         img: sourceImg,

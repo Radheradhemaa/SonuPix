@@ -1,3 +1,4 @@
+import ortWasmUrl from "@/node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.wasm?url";
 import type {
   SegWorkerRequest,
   SegWorkerResponse,
@@ -12,10 +13,9 @@ type LoadedBrowserModel = {
 
 let browserModnetPromise: Promise<LoadedBrowserModel> | null = null;
 let browserRmbgPromise: Promise<LoadedBrowserModel> | null = null;
-let serverSegProbePromise: Promise<boolean> | null = null;
 let onnxInferChain: Promise<unknown> = Promise.resolve();
+let mainEnvConfigured = false;
 
-let modnetReady = false;
 let rmbgWarmRequested = false;
 
 const modelWorkers: Record<"modnet" | "rmbg", Worker | null> = {
@@ -42,8 +42,36 @@ const pendingWorkerReqs = new Map<
   }
 >();
 
-export function isBrowserModnetReady(): boolean {
-  return modnetReady;
+function getPageOrigin(): string {
+  if (typeof window !== "undefined" && window.location?.origin && window.location.origin !== "null") {
+    return window.location.origin.replace(/\/+$/, "");
+  }
+  return "";
+}
+
+function resolveMainWasmUrl(origin: string): string {
+  if (/^(https?:|blob:|data:)/i.test(ortWasmUrl)) return ortWasmUrl;
+  if (origin && ortWasmUrl.startsWith("/")) return `${origin}${ortWasmUrl}`;
+  return ortWasmUrl;
+}
+
+function disableAndTerminateWorker(which: "modnet" | "rmbg", reason: string): void {
+  workerUnavailableFlags[which] = true;
+  const w = modelWorkers[which];
+  modelWorkers[which] = null;
+  if (w) {
+    try {
+      w.terminate();
+    } catch {
+      // ignore termination failures
+    }
+  }
+  pendingWorkerReqs.forEach((p, id) => {
+    if (p.model === which) {
+      pendingWorkerReqs.delete(id);
+      p.reject(new Error(reason));
+    }
+  });
 }
 
 function getSegWorker(which: "modnet" | "rmbg"): Worker | null {
@@ -59,15 +87,16 @@ function getSegWorker(which: "modnet" | "rmbg"): Worker | null {
     w.onmessage = (event: MessageEvent<SegWorkerResponse>) => {
       const msg = event.data;
       if (msg.type === "warmed") {
-        if (msg.model === "modnet" && msg.ok) {
-          modnetReady = true;
-          if (!rmbgWarmRequested) {
-            rmbgWarmRequested = true;
-            const rw = getSegWorker("rmbg");
-            if (rw) {
-              const warmMsg: SegWorkerRequest = { type: "warmup", model: "rmbg" };
-              rw.postMessage(warmMsg);
-            }
+        if (msg.model === "modnet" && msg.ok && !rmbgWarmRequested) {
+          rmbgWarmRequested = true;
+          const rw = getSegWorker("rmbg");
+          if (rw) {
+            const warmMsg: SegWorkerRequest = {
+              type: "warmup",
+              model: "rmbg",
+              origin: getPageOrigin(),
+            };
+            rw.postMessage(warmMsg);
           }
         }
         return;
@@ -77,9 +106,6 @@ function getSegWorker(which: "modnet" | "rmbg"): Worker | null {
       if (!pending) return;
       pendingWorkerReqs.delete(msg.id);
       if (msg.type === "result") {
-        if (pending.model === "modnet") {
-          modnetReady = true;
-        }
         pending.resolve({
           maskW: msg.maskW,
           maskH: msg.maskH,
@@ -91,14 +117,7 @@ function getSegWorker(which: "modnet" | "rmbg"): Worker | null {
       }
     };
     w.onerror = () => {
-      workerUnavailableFlags[which] = true;
-      modelWorkers[which] = null;
-      pendingWorkerReqs.forEach((p, id) => {
-        if (p.model === which) {
-          p.reject(new Error(`Segmentation worker (${which}) failed.`));
-          pendingWorkerReqs.delete(id);
-        }
-      });
+      disableAndTerminateWorker(which, `Segmentation worker (${which}) failed.`);
     };
     modelWorkers[which] = w;
     return w;
@@ -127,35 +146,6 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
   });
 }
 
-/**
- * Checks once per session whether a Node ONNX backend (/api/health) is mounted.
- * On static hosts (Vercel), immediately avoids wasted POST roundtrips.
- */
-export function probeNodeSegmentationServer(): Promise<boolean> {
-  if (!serverSegProbePromise) {
-    serverSegProbePromise = (async () => {
-      try {
-        const ctrl = new AbortController();
-        const timer = window.setTimeout(() => ctrl.abort(), 600);
-        const res = await fetch("/api/health", {
-          method: "GET",
-          signal: ctrl.signal,
-          cache: "no-store",
-        });
-        window.clearTimeout(timer);
-        if (!res.ok) return false;
-        const ct = res.headers.get("content-type") ?? "";
-        if (!ct.toLowerCase().includes("application/json")) return false;
-        const data = (await res.json()) as { ok?: boolean };
-        return data?.ok === true;
-      } catch {
-        return false;
-      }
-    })();
-  }
-  return serverSegProbePromise;
-}
-
 function enqueueOnnxInference<T>(task: () => Promise<T>): Promise<T> {
   const run = onnxInferChain.then(task, task);
   onnxInferChain = run.catch(() => undefined);
@@ -166,22 +156,41 @@ async function loadQuantizedModelFallback(
   modelId: "Xenova/modnet" | "briaai/RMBG-1.4"
 ): Promise<LoadedBrowserModel> {
   const { AutoModel, Tensor, env } = await import("@huggingface/transformers");
-  env.allowLocalModels = false;
-  env.allowRemoteModels = true;
-  env.useBrowserCache = true;
+  const origin = getPageOrigin();
 
-  if (env.backends?.onnx?.wasm) {
-    if (typeof globalThis !== "undefined" && !globalThis.crossOriginIsolated) {
+  if (!mainEnvConfigured) {
+    env.allowLocalModels = true;
+    env.allowRemoteModels = false;
+    env.localModelPath = origin ? `${origin}/models/` : "/models/";
+    env.useBrowserCache = true;
+    env.cacheKey = "sonupix-local-models-v4";
+
+    const nativeFetch = globalThis.fetch.bind(globalThis);
+    env.fetch = async (input: string | URL, init?: RequestInit) => {
+      const res = await nativeFetch(input, init);
+      const urlStr = typeof input === "string" ? input : input.toString();
+      const ct = (res.headers.get("content-type") ?? "").toLowerCase();
+      if (
+        res.ok &&
+        ct.includes("text/html") &&
+        (/\.(onnx|json|tflite|wasm|bin)(\?|$)/i.test(urlStr) || urlStr.includes("/models/"))
+      ) {
+        return new Response("Model asset returned HTML instead of binary/JSON", {
+          status: 404,
+          statusText: "Not Found",
+          headers: { "content-type": "text/plain" },
+        });
+      }
+      return res;
+    };
+
+    if (env.backends?.onnx?.wasm) {
       env.backends.onnx.wasm.numThreads = 1;
-    }
-    const ver = env.backends.onnx.versions?.web;
-    if (ver) {
-      const prefix = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ver}/dist/`;
       env.backends.onnx.wasm.wasmPaths = {
-        mjs: `${prefix}ort-wasm-simd-threaded.mjs`,
-        wasm: `${prefix}ort-wasm-simd-threaded.wasm`,
+        wasm: resolveMainWasmUrl(origin),
       };
     }
+    mainEnvConfigured = true;
   }
 
   const model = await withTimeout(
@@ -189,7 +198,7 @@ async function loadQuantizedModelFallback(
       dtype: "q8",
       device: "wasm",
     }),
-    25000,
+    90000,
     `Load ${modelId}`
   );
 
@@ -198,15 +207,12 @@ async function loadQuantizedModelFallback(
 
 function getBrowserModnetFallback(): Promise<LoadedBrowserModel> {
   if (!browserModnetPromise) {
-    browserModnetPromise = loadQuantizedModelFallback("Xenova/modnet")
-      .then((m) => {
-        modnetReady = true;
-        return m;
-      })
-      .catch((err) => {
+    browserModnetPromise = loadQuantizedModelFallback("Xenova/modnet").catch(
+      (err) => {
         browserModnetPromise = null;
         throw err;
-      });
+      }
+    );
   }
   return browserModnetPromise;
 }
@@ -225,12 +231,13 @@ function getBrowserRmbgFallback(): Promise<LoadedBrowserModel> {
 
 /**
  * Pre-warms quantized MODNet (~6.4MB) in its own dedicated worker first, then
- * chains RMBG-1.4 (~44MB) into a second dedicated worker so neither stalls the other.
+ * chains RMBG-1.4 (~43MB) into a second dedicated worker so neither stalls the other.
  */
 export function warmupBrowserSegmentation(): void {
+  const origin = getPageOrigin();
   const mw = getSegWorker("modnet");
   if (mw) {
-    const msg: SegWorkerRequest = { type: "warmup", model: "modnet" };
+    const msg: SegWorkerRequest = { type: "warmup", model: "modnet", origin };
     mw.postMessage(msg);
     return;
   }
@@ -286,6 +293,26 @@ function buildNormalizedChwTensor(
   return new TensorCtor("float32", data, [1, 3, ih, iw]);
 }
 
+function isMaskPlausible(alpha: Uint8ClampedArray): boolean {
+  if (alpha.length === 0) return false;
+  let minVal = 255;
+  let maxVal = 0;
+  let bgSamples = 0;
+  let totalSamples = 0;
+  const step = Math.max(1, Math.floor(alpha.length / 4096));
+
+  for (let i = 0; i < alpha.length; i += step) {
+    const v = alpha[i];
+    if (v < minVal) minVal = v;
+    if (v > maxVal) maxVal = v;
+    if (v < 220) bgSamples++;
+    totalSamples++;
+  }
+
+  if (maxVal < 32 || maxVal - minVal < 24) return false;
+  return bgSamples / Math.max(1, totalSamples) >= 0.0005 || minVal < 210;
+}
+
 function tensorMaskToAlpha(
   data: Float32Array,
   maskW: number,
@@ -294,15 +321,25 @@ function tensorMaskToAlpha(
   targetH: number,
   minMaxNormalize: boolean
 ): Uint8ClampedArray {
+  const count = maskW * maskH;
+  if (data.length < count) {
+    throw new Error("Unexpected segmentation tensor output size.");
+  }
+
   let minVal = 0;
   let maxVal = 1;
   if (minMaxNormalize) {
     minVal = Infinity;
     maxVal = -Infinity;
-    for (let i = 0; i < data.length; i++) {
+    for (let i = 0; i < count; i++) {
       const v = data[i];
+      if (!Number.isFinite(v)) continue;
       if (v < minVal) minVal = v;
       if (v > maxVal) maxVal = v;
+    }
+    if (!Number.isFinite(minVal) || !Number.isFinite(maxVal)) {
+      minVal = 0;
+      maxVal = 1;
     }
   }
   const span = Math.max(1e-6, maxVal - minVal);
@@ -314,8 +351,9 @@ function tensorMaskToAlpha(
   const imgData = mCtx.createImageData(maskW, maskH);
   const dst = imgData.data;
 
-  for (let i = 0; i < maskW * maskH; i++) {
-    const norm = Math.max(0, Math.min(1, (data[i] - minVal) / span));
+  for (let i = 0; i < count; i++) {
+    const raw = Number.isFinite(data[i]) ? data[i] : 0;
+    const norm = Math.max(0, Math.min(1, (raw - minVal) / span));
     const byte = Math.round(norm * 255);
     const idx = i * 4;
     dst[idx] = byte;
@@ -342,8 +380,8 @@ function tensorMaskToAlpha(
 }
 
 /**
- * Browser-side MODNet & RMBG-1.4 inference running inside a dedicated Web Worker
- * with zero main-thread blocking and compact 32-divisible MODNet tensors.
+ * Pure client-side browser MODNet & RMBG-1.4 inference running in dedicated Web Workers
+ * with automatic main-thread ONNX fallback and zero external APIs or CDNs.
  */
 export async function runBrowserTransformersMask(
   which: "modnet" | "rmbg",
@@ -351,25 +389,26 @@ export async function runBrowserTransformersMask(
   targetW: number,
   targetH: number
 ): Promise<Uint8ClampedArray> {
+  // RMBG-1.4 strictly expects [1, 3, 1024, 1024] input tensor
   let iw = 1024;
   let ih = 1024;
 
   if (which === "modnet") {
-    const maxDim = 320;
+    const maxDim = 512;
     const scale = Math.min(
       1,
       maxDim / Math.max(sourceImg.naturalWidth, sourceImg.naturalHeight)
     );
-    iw = Math.max(160, Math.round((sourceImg.naturalWidth * scale) / 32) * 32);
-    ih = Math.max(160, Math.round((sourceImg.naturalHeight * scale) / 32) * 32);
+    iw = Math.max(256, Math.round((sourceImg.naturalWidth * scale) / 32) * 32);
+    ih = Math.max(256, Math.round((sourceImg.naturalHeight * scale) / 32) * 32);
   }
 
   const rgba = extractResizedRgba(sourceImg, iw, ih);
   const worker = getSegWorker(which);
 
   if (worker) {
+    const id = nextWorkerReqId++;
     try {
-      const id = nextWorkerReqId++;
       const workerResult = await withTimeout(
         new Promise<{
           maskW: number;
@@ -385,17 +424,18 @@ export async function runBrowserTransformersMask(
             type: "infer",
             id,
             model: which,
+            origin: getPageOrigin(),
             rgbaBuffer,
             iw,
             ih,
           };
           worker.postMessage(req, [rgbaBuffer]);
         }),
-        which === "modnet" ? 32000 : 45000,
+        which === "modnet" ? 60000 : 120000,
         `Worker ${which}`
       );
 
-      return tensorMaskToAlpha(
+      const alpha = tensorMaskToAlpha(
         workerResult.data,
         workerResult.maskW,
         workerResult.maskH,
@@ -403,10 +443,15 @@ export async function runBrowserTransformersMask(
         targetH,
         workerResult.minMaxNormalize
       );
-    } catch (err) {
-      if (!workerUnavailableFlags[which]) {
-        throw err;
+      if (!isMaskPlausible(alpha)) {
+        throw new Error(`Model ${which} produced an implausible matte.`);
       }
+      return alpha;
+    } catch (err) {
+      pendingWorkerReqs.delete(id);
+      const msg = err instanceof Error ? err.message : String(err);
+      console.warn(`Worker (${which}) falling back to main thread:`, msg);
+      disableAndTerminateWorker(which, msg);
     }
   }
 
@@ -420,15 +465,22 @@ export async function runBrowserTransformersMask(
   const output = await withTimeout(
     enqueueOnnxInference(async () => {
       const res = await model({ input: pixelValues });
-      return res.output;
+      const firstKey = Object.keys(res)[0];
+      const out = res.output ?? (firstKey ? res[firstKey] : null);
+      if (!out) {
+        throw new Error(`Model ${which} returned empty output tensor.`);
+      }
+      return out;
     }),
-    which === "modnet" ? 12000 : 30000,
+    which === "modnet" ? 25000 : 60000,
     `Infer ${which}`
   );
 
-  const [, , outH, outW] = output.dims as number[];
+  const dims = output.dims as number[];
+  const outH = dims[dims.length - 2] ?? ih;
+  const outW = dims[dims.length - 1] ?? iw;
 
-  return tensorMaskToAlpha(
+  const alpha = tensorMaskToAlpha(
     output.data as Float32Array,
     outW,
     outH,
@@ -436,4 +488,8 @@ export async function runBrowserTransformersMask(
     targetH,
     which === "rmbg"
   );
+  if (!isMaskPlausible(alpha)) {
+    throw new Error(`Model ${which} produced an implausible matte.`);
+  }
+  return alpha;
 }

@@ -5,12 +5,14 @@ import { BgRemoveState } from "../../types/passport";
 interface StepBgRemoveProps {
   bgRemove: BgRemoveState;
   segError: string | null;
+  onRetrySegmentation?: () => void;
   onUpdateBgRemove: (patch: Partial<BgRemoveState>) => void;
 }
 
 export const StepBgRemove: React.FC<StepBgRemoveProps> = ({
   bgRemove,
   segError,
+  onRetrySegmentation,
   onUpdateBgRemove,
 }) => {
   return (
@@ -20,9 +22,20 @@ export const StepBgRemove: React.FC<StepBgRemoveProps> = ({
       </h2>
 
       {segError && (
-        <div className="p-2 bg-amber-50 border border-amber-200 rounded-lg text-[11px] text-amber-900 flex items-start gap-1.5">
-          <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-700" aria-hidden="true" />
-          <span>{segError}</span>
+        <div className="p-2 bg-amber-50 border border-amber-200 rounded-lg text-[11px] text-amber-900 flex items-center justify-between gap-2">
+          <div className="flex items-start gap-1.5 min-w-0">
+            <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-700" aria-hidden="true" />
+            <span className="break-words">{segError}</span>
+          </div>
+          {onRetrySegmentation && (
+            <button
+              type="button"
+              onClick={onRetrySegmentation}
+              className="px-2 py-1 rounded bg-amber-900 text-white font-medium shrink-0 hover:bg-amber-800 transition-colors"
+            >
+              Retry
+            </button>
+          )}
         </div>
       )}
 

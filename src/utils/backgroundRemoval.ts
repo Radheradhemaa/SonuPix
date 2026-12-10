@@ -25,101 +25,8 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 }
 
 /**
- * Fetches a grayscale PNG alpha mask from the backend (/api/remove-bg/modnet or /rmbg)
- * and resamples it smoothly to (targetW, targetH).
- */
-export async function fetchServerMaskAlpha(
-  endpoint: "/api/remove-bg/modnet" | "/api/remove-bg/rmbg",
-  imagePngBase64: string,
-  targetW: number,
-  targetH: number,
-  signal?: AbortSignal
-): Promise<Uint8ClampedArray> {
-  const res = await fetch(endpoint, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ imagePngBase64 }),
-    signal,
-  });
-
-  if (!res.ok) {
-    let msg = `Segmentation failed (${res.status})`;
-    try {
-      const errJson = await res.json();
-      if (errJson?.error) msg = errJson.error;
-    } catch {
-      // ignore non-json
-    }
-    throw new Error(msg);
-  }
-
-  const contentType = res.headers.get("content-type") ?? "";
-  if (!contentType.toLowerCase().startsWith("image/")) {
-    throw new Error("Serverless host without image mask endpoint.");
-  }
-
-  const blob = await res.blob();
-  const bmp = await createImageBitmap(blob);
-
-  const canvas = document.createElement("canvas");
-  canvas.width = targetW;
-  canvas.height = targetH;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(bmp, 0, 0, targetW, targetH);
-  bmp.close();
-
-  const imgData = ctx.getImageData(0, 0, targetW, targetH).data;
-  const alpha = new Uint8ClampedArray(targetW * targetH);
-  for (let i = 0; i < alpha.length; i++) {
-    alpha[i] = imgData[i * 4];
-  }
-  return alpha;
-}
-
-/**
- * Computes the working matte resolution (768px exceeds 300 DPI passport print needs)
- * and encodes a compact PNG payload for fast neural inference.
- */
-export function encodePortraitForSegmentation(
-  sourceImg: HTMLImageElement,
-  inferMaxDim = 512,
-  matteMaxDim = 1024
-): {
-  pngBase64: string;
-  width: number;
-  height: number;
-} {
-  const nw = sourceImg.naturalWidth;
-  const nh = sourceImg.naturalHeight;
-
-  const matteScale = Math.min(1, matteMaxDim / Math.max(nw, nh));
-  const width = Math.max(64, Math.round(nw * matteScale));
-  const height = Math.max(64, Math.round(nh * matteScale));
-
-  const inferScale = Math.min(1, inferMaxDim / Math.max(nw, nh));
-  const iw = Math.max(64, Math.round(nw * inferScale));
-  const ih = Math.max(64, Math.round(nh * inferScale));
-
-  const c = document.createElement("canvas");
-  c.width = iw;
-  c.height = ih;
-  const ctx = c.getContext("2d")!;
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(sourceImg, 0, 0, iw, ih);
-
-  return {
-    pngBase64: c.toDataURL("image/png"),
-    width,
-    height,
-  };
-}
-
-/**
  * Removes detached background islands near the subject by keeping only the
- * main foreground subject connected component and components >= 12% of its size.
+ * main foreground subject connected component and components >= 14% of its size.
  */
 function pruneDetachedBackgroundIslands(
   alpha: Float32Array,
@@ -187,7 +94,7 @@ function pruneDetachedBackgroundIslands(
   }
   if (maxSize <= 0) return;
 
-  const minKeepSize = Math.max(64, maxSize * 0.12);
+  const minKeepSize = Math.max(64, maxSize * 0.14);
   for (let i = 0; i < total; i++) {
     const l = labels[i];
     if (l > 0 && compSizes[l] < minKeepSize) {
@@ -196,11 +103,371 @@ function pruneDetachedBackgroundIslands(
   }
 }
 
+function estimateShoulderBandTopRow(
+  mpAlpha: Uint8ClampedArray | null,
+  modnetAlpha: Uint8ClampedArray | null,
+  rmbgAlpha: Uint8ClampedArray | null,
+  w: number,
+  h: number
+): number {
+  const defaultTop = Math.floor(h * 0.44);
+  const yMin = Math.floor(h * 0.24);
+  const yMax = Math.floor(h * 0.66);
+  const stepX = Math.max(1, Math.floor(w / 128));
+
+  const getRowSpan = (y: number): number => {
+    const row = y * w;
+    let firstX = -1;
+    let lastX = -1;
+    for (let x = 0; x < w; x += stepX) {
+      const i = row + x;
+      const mp = mpAlpha ? mpAlpha[i] / 255 : 0;
+      const mn = modnetAlpha ? modnetAlpha[i] / 255 : 0;
+      const rm = rmbgAlpha ? rmbgAlpha[i] / 255 : 0;
+      const prob = Math.max(rm, mn, mp * 0.85);
+      if (prob >= 0.52) {
+        if (firstX < 0) firstX = x;
+        lastX = x;
+      }
+    }
+    return firstX >= 0 ? lastX - firstX : 0;
+  };
+
+  // Locate narrowest neck row between 24% and 46% height
+  let neckRow = Math.floor(h * 0.36);
+  let minNeckSpan = Infinity;
+  const neckEnd = Math.floor(h * 0.48);
+  for (let y = yMin; y <= neckEnd; y += 2) {
+    const span = getRowSpan(y);
+    if (span > w * 0.08 && span < minNeckSpan) {
+      minNeckSpan = span;
+      neckRow = y;
+    }
+  }
+
+  if (!Number.isFinite(minNeckSpan)) {
+    return defaultTop;
+  }
+
+  // First row below neck where silhouette widens into left/right shoulders
+  for (let y = neckRow + 2; y <= yMax; y += 2) {
+    const span = getRowSpan(y);
+    if (span > minNeckSpan * 1.36 && span > w * 0.26) {
+      return clamp(y - 2, Math.floor(h * 0.34), Math.floor(h * 0.56));
+    }
+  }
+
+  return defaultTop;
+}
+
+interface SideWallBands {
+  leftValid: boolean;
+  rightValid: boolean;
+  leftR: Float32Array;
+  leftG: Float32Array;
+  leftB: Float32Array;
+  leftBandOk: Uint8Array;
+  rightR: Float32Array;
+  rightG: Float32Array;
+  rightB: Float32Array;
+  rightBandOk: Uint8Array;
+  fallbackLeft: [number, number, number];
+  fallbackRight: [number, number, number];
+}
+
+function estimateSideWallBands(
+  srcData: Uint8ClampedArray,
+  mpAlpha: Uint8ClampedArray | null,
+  modnetAlpha: Uint8ClampedArray | null,
+  rmbgAlpha: Uint8ClampedArray | null,
+  w: number,
+  h: number
+): SideWallBands {
+  const numBands = 16;
+  const leftR = new Float32Array(numBands);
+  const leftG = new Float32Array(numBands);
+  const leftB = new Float32Array(numBands);
+  const leftCnt = new Int32Array(numBands);
+  const leftBandOk = new Uint8Array(numBands);
+
+  const rightR = new Float32Array(numBands);
+  const rightG = new Float32Array(numBands);
+  const rightB = new Float32Array(numBands);
+  const rightCnt = new Int32Array(numBands);
+  const rightBandOk = new Uint8Array(numBands);
+
+  const leftEdgeEnd = Math.floor(w * 0.28);
+  const rightEdgeStart = Math.floor(w * 0.72);
+
+  const isLikelyBg = (i: number): boolean => {
+    const mp = mpAlpha ? mpAlpha[i] / 255 : 0;
+    const mn = modnetAlpha ? modnetAlpha[i] / 255 : 0;
+    const rm = rmbgAlpha ? rmbgAlpha[i] / 255 : 0;
+    return Math.max(mp, mn, rm) < 0.11;
+  };
+
+  for (let y = 0; y < h; y += 2) {
+    const band = Math.min(numBands - 1, Math.floor((y * numBands) / Math.max(1, h)));
+    const row = y * w;
+    for (let x = 0; x < leftEdgeEnd; x += 2) {
+      const i = row + x;
+      if (!isLikelyBg(i)) continue;
+      const idx = i * 4;
+      leftR[band] += srcData[idx];
+      leftG[band] += srcData[idx + 1];
+      leftB[band] += srcData[idx + 2];
+      leftCnt[band]++;
+    }
+    for (let x = rightEdgeStart; x < w; x += 2) {
+      const i = row + x;
+      if (!isLikelyBg(i)) continue;
+      const idx = i * 4;
+      rightR[band] += srcData[idx];
+      rightG[band] += srcData[idx + 1];
+      rightB[band] += srcData[idx + 2];
+      rightCnt[band]++;
+    }
+  }
+
+  let totalLR = 0;
+  let totalLG = 0;
+  let totalLB = 0;
+  let totalLCnt = 0;
+  let totalRR = 0;
+  let totalRG = 0;
+  let totalRB = 0;
+  let totalRCnt = 0;
+
+  for (let b = 0; b < numBands; b++) {
+    if (leftCnt[b] >= 6) {
+      totalLR += leftR[b];
+      totalLG += leftG[b];
+      totalLB += leftB[b];
+      totalLCnt += leftCnt[b];
+      leftR[b] /= leftCnt[b];
+      leftG[b] /= leftCnt[b];
+      leftB[b] /= leftCnt[b];
+      leftBandOk[b] = 1;
+    }
+    if (rightCnt[b] >= 6) {
+      totalRR += rightR[b];
+      totalRG += rightG[b];
+      totalRB += rightB[b];
+      totalRCnt += rightCnt[b];
+      rightR[b] /= rightCnt[b];
+      rightG[b] /= rightCnt[b];
+      rightB[b] /= rightCnt[b];
+      rightBandOk[b] = 1;
+    }
+  }
+
+  // Fallback to extreme top corners if margins were mostly blocked
+  if (totalLCnt < 10) {
+    for (let y = 0; y < Math.min(h, Math.max(12, Math.floor(h * 0.16))); y += 2) {
+      for (let x = 0; x < Math.min(w, Math.max(10, Math.floor(w * 0.08))); x += 2) {
+        const i = y * w + x;
+        const mp = mpAlpha ? mpAlpha[i] / 255 : 0;
+        if (mp > 0.30) continue;
+        const idx = i * 4;
+        totalLR += srcData[idx];
+        totalLG += srcData[idx + 1];
+        totalLB += srcData[idx + 2];
+        totalLCnt++;
+      }
+    }
+  }
+  if (totalRCnt < 10) {
+    for (let y = 0; y < Math.min(h, Math.max(12, Math.floor(h * 0.16))); y += 2) {
+      for (let x = Math.max(0, Math.floor(w * 0.92)); x < w; x += 2) {
+        const i = y * w + x;
+        const mp = mpAlpha ? mpAlpha[i] / 255 : 0;
+        if (mp > 0.30) continue;
+        const idx = i * 4;
+        totalRR += srcData[idx];
+        totalRG += srcData[idx + 1];
+        totalRB += srcData[idx + 2];
+        totalRCnt++;
+      }
+    }
+  }
+
+  const fbL: [number, number, number] =
+    totalLCnt > 0 ? [totalLR / totalLCnt, totalLG / totalLCnt, totalLB / totalLCnt] : [240, 240, 240];
+  const fbR: [number, number, number] =
+    totalRCnt > 0 ? [totalRR / totalRCnt, totalRG / totalRCnt, totalRB / totalRCnt] : [240, 240, 240];
+
+  // Fill empty bands from nearest valid band vertically so local wall gradient stays accurate
+  const fillBands = (
+    rArr: Float32Array,
+    gArr: Float32Array,
+    bArr: Float32Array,
+    okArr: Uint8Array,
+    fb: [number, number, number]
+  ) => {
+    for (let b = 0; b < numBands; b++) {
+      if (okArr[b]) continue;
+      let found = -1;
+      for (let d = 1; d < numBands; d++) {
+        if (b - d >= 0 && okArr[b - d]) {
+          found = b - d;
+          break;
+        }
+        if (b + d < numBands && okArr[b + d]) {
+          found = b + d;
+          break;
+        }
+      }
+      if (found >= 0) {
+        rArr[b] = rArr[found];
+        gArr[b] = gArr[found];
+        bArr[b] = bArr[found];
+      } else {
+        rArr[b] = fb[0];
+        gArr[b] = fb[1];
+        bArr[b] = fb[2];
+      }
+    }
+  };
+
+  fillBands(leftR, leftG, leftB, leftBandOk, fbL);
+  fillBands(rightR, rightG, rightB, rightBandOk, fbR);
+
+  return {
+    leftValid: totalLCnt >= 6,
+    rightValid: totalRCnt >= 6,
+    leftR,
+    leftG,
+    leftB,
+    leftBandOk,
+    rightR,
+    rightG,
+    rightB,
+    rightBandOk,
+    fallbackLeft: fbL,
+    fallbackRight: fbR,
+  };
+}
+
+/**
+ * Fills interior pinholes & shirt highlights across the torso and shoulders
+ * without inflating the true outer silhouette.
+ */
+function solidifyTorsoAndShoulders(
+  alpha: Float32Array,
+  w: number,
+  h: number,
+  shoulderTopRow: number
+): void {
+  const maxHoleWidth = Math.max(24, Math.round(w * 0.30));
+
+  for (let y = shoulderTopRow; y < h; y++) {
+    const row = y * w;
+
+    // Find solid foreground bounds on this torso row
+    let x = 0;
+    while (x < w) {
+      if (alpha[row + x] >= 0.72) {
+        const leftAnchor = x;
+        while (x < w && alpha[row + x] >= 0.68) {
+          x++;
+        }
+        const gapStart = x;
+        while (x < w && alpha[row + x] < 0.68) {
+          x++;
+        }
+        if (x < w && alpha[row + x] >= 0.72) {
+          const gapLen = x - gapStart;
+          const leftRun = gapStart - leftAnchor;
+          let rightRun = 0;
+          let rx = x;
+          while (rx < w && rightRun < 8 && alpha[row + rx] >= 0.68) {
+            rightRun++;
+            rx++;
+          }
+          if (gapLen > 0 && gapLen <= maxHoleWidth && leftRun >= 4 && rightRun >= 4) {
+            for (let gx = gapStart; gx < x; gx++) {
+              alpha[row + gx] = Math.max(alpha[row + gx], 0.96);
+            }
+          }
+        }
+      } else {
+        x++;
+      }
+    }
+  }
+
+  // Fill shallow vertical collar/shoulder dips cleanly
+  const copy = new Float32Array(alpha);
+  for (let y = Math.max(2, shoulderTopRow); y < h - 2; y++) {
+    const row = y * w;
+    for (let x = 1; x < w - 1; x++) {
+      const i = row + x;
+      if (copy[i] >= 0.80) continue;
+      const aboveSolid = copy[i - w] >= 0.76 || copy[i - w * 2] >= 0.80;
+      const belowSolid = copy[i + w] >= 0.76 || copy[i + w * 2] >= 0.80;
+      if (aboveSolid && belowSolid) {
+        alpha[i] = Math.max(alpha[i], 0.92);
+      }
+    }
+  }
+}
+
+/**
+ * Radius-2 morphological closing restricted to the shoulder zone so tiny edge
+ * bites/notches along both shoulders heal into a smooth natural contour without adding outer halos.
+ */
+function smoothShoulderContourClosing(
+  alpha: Float32Array,
+  w: number,
+  h: number,
+  shoulderTopRow: number
+): void {
+  const yStart = Math.max(2, shoulderTopRow);
+  if (yStart >= h - 2) return;
+
+  const dilated = new Float32Array(alpha);
+  for (let y = yStart; y < h - 2; y++) {
+    const row = y * w;
+    for (let x = 2; x < w - 2; x++) {
+      const i = row + x;
+      let maxV = alpha[i];
+      for (let ky = -2; ky <= 2; ky++) {
+        const nRow = (y + ky) * w;
+        for (let kx = -2; kx <= 2; kx++) {
+          if (kx * kx + ky * ky > 5) continue;
+          const v = alpha[nRow + x + kx];
+          if (v > maxV) maxV = v;
+        }
+      }
+      dilated[i] = maxV;
+    }
+  }
+
+  for (let y = yStart; y < h - 2; y++) {
+    const row = y * w;
+    for (let x = 2; x < w - 2; x++) {
+      const i = row + x;
+      let minV = dilated[i];
+      for (let ky = -2; ky <= 2; ky++) {
+        const nRow = (y + ky) * w;
+        for (let kx = -2; kx <= 2; kx++) {
+          if (kx * kx + ky * ky > 5) continue;
+          const v = dilated[nRow + x + kx];
+          if (v < minV) minV = v;
+        }
+      }
+      if (minV > alpha[i]) {
+        alpha[i] = 0.75 * minV + 0.25 * alpha[i];
+      }
+    }
+  }
+}
+
 const EXP_LUT = (() => {
   const lut = new Float32Array(512);
-  const denom = 2 * 20 * 20;
+  const denom = 2 * 14 * 14;
   for (let i = 0; i < 512; i++) {
-    lut[i] = Math.exp(-(i * 16) / denom);
+    lut[i] = Math.exp(-(i * 12) / denom);
   }
   return lut;
 })();
@@ -231,126 +498,191 @@ function getCachedSourceRgba(
   return data;
 }
 
-/**
- * Combines MediaPipe Selfie Segmentation + MODNet + RMBG-1.4 alpha mattes,
- * then applies connected-island pruning, close-background color separation,
- * despeckling, cross-bilateral edge-aware smoothing, Gaussian feathering,
- * and local-neighborhood edge decontamination.
- */
-export function fuseTriModelMattes(
-  sourceImg: HTMLImageElement,
+export function computeTriModelAlphaCore(
+  srcData: Uint8ClampedArray,
   buffers: TriModelMaskBuffers,
   sensitivity: number,
   feather: number
-): MatteResult {
+): Float32Array {
   const { width: w, height: h, mpAlpha, modnetAlpha, rmbgAlpha } = buffers;
   const total = w * h;
-  const srcData = getCachedSourceRgba(sourceImg, w, h);
 
-  // Sensitivity (12..85, default 50): controls tightness along transition band
-  const tighten = (sensitivity - 44) * 0.0042;
+  const shoulderTopRow = estimateShoulderBandTopRow(
+    mpAlpha,
+    modnetAlpha,
+    rmbgAlpha,
+    w,
+    h
+  );
+  const wallBands = estimateSideWallBands(
+    srcData,
+    mpAlpha,
+    modnetAlpha,
+    rmbgAlpha,
+    w,
+    h
+  );
+  const midX = w * 0.5;
+  const numBands = 16;
+
+  // Sensitivity (12..85, default 50): controls edge tightness cleanly without halo creep
+  const tighten = (sensitivity - 48) * 0.0046;
   const rawFused = new Float32Array(total);
 
-  // 1. Tri-model fusion (MediaPipe + MODNet + RMBG-1.4)
-  // Prioritizes RMBG-1.4 + MODNet contour precision while protecting both left & right shoulder contours
-  for (let i = 0; i < total; i++) {
-    const isShoulderBand = i >= total * 0.48;
-    const mp = mpAlpha ? mpAlpha[i] / 255 : null;
-    const mn = modnetAlpha ? modnetAlpha[i] / 255 : null;
-    const rm = rmbgAlpha ? rmbgAlpha[i] / 255 : null;
+  // 1. Tri-model fusion (RMBG-1.4 + MODNet + MediaPipe Selfie)
+  // Strict halo-free precision around hair, ears, and neck + wall-checked shoulder rescue below neck
+  for (let y = 0; y < h; y++) {
+    const row = y * w;
+    const isShoulderBand = y >= shoulderTopRow;
+    const band = Math.min(numBands - 1, Math.floor((y * numBands) / Math.max(1, h)));
 
-    let a = 1;
+    for (let x = 0; x < w; x++) {
+      const i = row + x;
+      const mp = mpAlpha ? mpAlpha[i] / 255 : null;
+      const mn = modnetAlpha ? modnetAlpha[i] / 255 : null;
+      const rm = rmbgAlpha ? rmbgAlpha[i] / 255 : null;
 
-    if (mn !== null && rm !== null && mp !== null) {
-      if (rm > 0.85 && mn > 0.78) {
-        a = Math.max(rm, mn);
-      } else if (isShoulderBand && mp > 0.74 && (mn > 0.56 || rm > 0.56)) {
-        // Protect left & right shoulders/clothing whenever MediaPipe + a high-res model agree
-        a = Math.max(rm, mn, mp * 0.90);
-      } else if (rm < 0.18 && mn < 0.24 && mp < 0.55) {
-        a = 0;
-      } else if (rm < 0.22 && mn < 0.50 && !(isShoulderBand && mp > 0.80)) {
-        // Strongly suppress close background objects & halos rejected by RMBG-1.4
-        a = Math.min(rm, mn * 0.32);
-      } else if (Math.abs(mn - rm) > 0.24) {
-        if (rm > 0.78 && mp > 0.70) {
-          a = 0.78 * rm + 0.22 * mp;
-        } else if (isShoulderBand && mp > 0.72 && mn > 0.58) {
-          a = 0.46 * mn + 0.40 * mp + 0.14 * rm;
-        } else if (rm < 0.24 && mp > 0.50) {
-          // Prevent coarse MediaPipe ear/shoulder bleed from pulling in nearby objects
-          a = 0.78 * rm + 0.18 * mn + 0.04 * mp;
-        } else if (mn > 0.76 && mp > 0.72 && rm > 0.36) {
-          a = 0.50 * mn + 0.36 * rm + 0.14 * mp;
+      const useLeft = x < midX;
+      const wallValid = useLeft ? wallBands.leftValid : wallBands.rightValid;
+      let bgDiff = 999;
+      if (wallValid) {
+        const idx = i * 4;
+        const bR = useLeft ? wallBands.leftR[band] : wallBands.rightR[band];
+        const bG = useLeft ? wallBands.leftG[band] : wallBands.rightG[band];
+        const bB = useLeft ? wallBands.leftB[band] : wallBands.rightB[band];
+        bgDiff = Math.hypot(
+          srcData[idx] - bR,
+          srcData[idx + 1] - bG,
+          srcData[idx + 2] - bB
+        );
+      }
+
+      let a = 1;
+
+      if (mn !== null && rm !== null && mp !== null) {
+        const hi = Math.max(rm, mn);
+        if (rm >= 0.84 && mn >= 0.72) {
+          a = hi;
+        } else if (!isShoulderBand) {
+          // Above shoulders (hair, ears, jawline, neck): prevent blurry MediaPipe/MODNet halos
+          if (rm < 0.18 && mn < 0.28) {
+            a = 0;
+          } else if (rm < 0.24 && mn < 0.56) {
+            a = Math.min(rm, mn * 0.24);
+          } else if (Math.abs(mn - rm) > 0.20) {
+            if (rm >= 0.76) {
+              a = 0.80 * rm + 0.16 * mn + 0.04 * mp;
+            } else if (mn >= 0.80 && mp >= 0.82 && rm >= 0.30) {
+              a = 0.48 * mn + 0.38 * rm + 0.14 * mp;
+            } else {
+              a = 0.72 * rm + 0.26 * mn + 0.02 * mp;
+            }
+          } else {
+            a = 0.58 * rm + 0.40 * mn + 0.02 * mp;
+          }
         } else {
-          a = 0.62 * rm + 0.34 * mn + 0.04 * mp;
+          // Shoulder zone: preserve full garment edges without rescuing outer wall pixels
+          if (rm < 0.14 && mn < 0.20 && mp < 0.70) {
+            a = 0;
+          } else if (
+            mp >= 0.72 &&
+            ((hi >= 0.14 && bgDiff >= 10) || (mp >= 0.82 && bgDiff >= 12))
+          ) {
+            a = Math.max(hi, smoothstep(0.68, 0.88, mp));
+          } else if (rm < 0.20 && mn < 0.45 && bgDiff < 15) {
+            a = Math.min(rm, mn * 0.28);
+          } else if (Math.abs(mn - rm) > 0.22) {
+            if (rm >= 0.76 && mp >= 0.68) {
+              a = 0.80 * rm + 0.20 * mp;
+            } else if (mp >= 0.70 && mn >= 0.58 && bgDiff >= 11) {
+              a = 0.46 * mn + 0.38 * mp + 0.16 * rm;
+            } else {
+              a = 0.64 * rm + 0.32 * mn + 0.04 * mp;
+            }
+          } else {
+            a = 0.54 * rm + 0.40 * mn + 0.06 * mp;
+          }
         }
-      } else {
-        a = 0.54 * rm + 0.41 * mn + 0.05 * mp;
+      } else if (mn !== null && rm !== null) {
+        if (rm >= 0.84 && mn >= 0.72) {
+          a = Math.max(rm, mn);
+        } else if (rm < 0.18 && mn < 0.26) {
+          a = 0;
+        } else if (rm < 0.24 && mn < 0.52) {
+          a = Math.min(rm, mn * 0.26);
+        } else if (
+          isShoulderBand &&
+          (mn >= 0.62 || rm >= 0.62) &&
+          Math.min(mn, rm) >= 0.22 &&
+          bgDiff >= 10
+        ) {
+          a = 0.62 * Math.max(mn, rm) + 0.38 * Math.min(mn, rm);
+        } else {
+          a = 0.62 * rm + 0.38 * mn;
+        }
+      } else if (mn !== null && mp !== null) {
+        if (mn >= 0.80 && mp >= 0.70) {
+          a = Math.max(mn, mp);
+        } else if (
+          isShoulderBand &&
+          mp >= 0.72 &&
+          ((mn >= 0.14 && bgDiff >= 10) || (mp >= 0.82 && bgDiff >= 12))
+        ) {
+          a = Math.max(mn, smoothstep(0.68, 0.88, mp));
+        } else if (mn < 0.24 && (!isShoulderBand || bgDiff < 12 || mp < 0.72)) {
+          a = mn < 0.18 ? 0 : mn * 0.24;
+        } else {
+          a = 0.86 * mn + 0.14 * mp;
+        }
+      } else if (rm !== null && mp !== null) {
+        if (
+          isShoulderBand &&
+          mp >= 0.72 &&
+          ((rm >= 0.14 && bgDiff >= 10) || (mp >= 0.82 && bgDiff >= 12))
+        ) {
+          a = Math.max(rm, smoothstep(0.68, 0.88, mp));
+        } else {
+          a = rm < 0.22 ? (rm < 0.16 ? 0 : rm * 0.35) : 0.88 * rm + 0.12 * mp;
+        }
+      } else if (mn !== null) {
+        a = mn;
+      } else if (rm !== null) {
+        a = rm;
+      } else if (mp !== null) {
+        a = isShoulderBand
+          ? smoothstep(0.42, 0.82, mp)
+          : smoothstep(0.44, 0.84, mp);
       }
-    } else if (mn !== null && rm !== null) {
-      if (rm > 0.84 && mn > 0.78) {
-        a = Math.max(rm, mn);
-      } else if (isShoulderBand && (mn > 0.64 || rm > 0.64) && Math.min(mn, rm) > 0.24) {
-        a = 0.58 * Math.max(mn, rm) + 0.42 * Math.min(mn, rm);
-      } else if (rm < 0.18 && mn < 0.24) {
-        a = 0;
-      } else if (rm < 0.22 && mn < 0.50) {
-        a = Math.min(rm, mn * 0.32);
-      } else {
-        a = 0.58 * rm + 0.42 * mn;
-      }
-    } else if (mn !== null && mp !== null) {
-      if (mn > 0.80 && mp > 0.70) {
-        a = Math.max(mn, mp);
-      } else if (isShoulderBand && mp > 0.74 && mn >= 0.10) {
-        a = Math.max(mn, mp * 0.82);
-      } else if (mn < 0.22 && mp < 0.72) {
-        a = 0;
-      } else if (mn < 0.24) {
-        a = mn * 0.28;
-      } else {
-        a = 0.86 * mn + 0.14 * mp;
-      }
-    } else if (rm !== null && mp !== null) {
-      if (isShoulderBand && mp > 0.76 && rm >= 0.12) {
-        a = Math.max(rm, mp * 0.84);
-      } else {
-        a = rm < 0.22 ? rm * 0.45 : 0.85 * rm + 0.15 * mp;
-      }
-    } else if (mn !== null) {
-      a = mn;
-    } else if (rm !== null) {
-      a = rm;
-    } else if (mp !== null) {
-      // Tight band for instant MediaPipe stage so wide outer blur doesn't grab nearby objects
-      a = smoothstep(0.38, 0.82, mp);
-    }
 
-    a = clamp(a - tighten, 0, 1);
-    if (a <= 0.15) {
-      a = 0;
-    } else if (a >= 0.92) {
-      a = 1;
-    } else {
-      a = smoothstep(0.15, 0.92, a);
-    }
+      a = clamp(a - tighten, 0, 1);
+      if (a <= 0.22) {
+        a = 0;
+      } else if (a >= 0.84) {
+        a = 1;
+      } else {
+        a = smoothstep(0.22, 0.84, a);
+      }
 
-    rawFused[i] = a;
+      rawFused[i] = a;
+    }
   }
 
-  // 1b. Remove detached close-background objects/blobs not connected to main subject
+  // 1b. Remove detached background blobs/islands near hair, ears, and shoulders
   pruneDetachedBackgroundIslands(rawFused, w, h);
 
-  // 2. Despeckle isolated specks and bridge 1-2px shoulder/torso edge line breaks
+  // 1c. Solidify torso interior holes & heal micro shoulder seam notches
+  solidifyTorsoAndShoulders(rawFused, w, h, shoulderTopRow);
+  smoothShoulderContourClosing(rawFused, w, h, shoulderTopRow);
+
+  // 2. Despeckle isolated boundary noise while bridging 1px garment breaks
   const despeckled = new Float32Array(rawFused);
-  const shoulderStartY = Math.floor(h * 0.46);
+  const shoulderStartY = shoulderTopRow;
   for (let y = 1; y < h - 1; y++) {
     const row = y * w;
     for (let x = 1; x < w - 1; x++) {
       const i = row + x;
       const c = rawFused[i];
-      if (c > 0.30 && c < 0.85) continue;
+      if (c > 0.32 && c < 0.85) continue;
 
       let bgNeighbors = 0;
       let fgNeighbors = 0;
@@ -363,13 +695,15 @@ export function fuseTriModelMattes(
         }
       }
 
-      if (c > 0.15 && bgNeighbors >= 5) {
+      if (c > 0.14 && bgNeighbors >= 5 && y < shoulderStartY) {
+        despeckled[i] = 0;
+      } else if (c > 0.14 && bgNeighbors >= 6) {
         despeckled[i] = 0;
       } else if (c < 0.35 && fgNeighbors >= 6) {
         despeckled[i] = 1;
       } else if (y >= shoulderStartY && c < 0.48) {
-        const horizBridge = rawFused[i - 1] >= 0.72 && rawFused[i + 1] >= 0.72;
-        const vertBridge = rawFused[i - w] >= 0.72 && rawFused[i + w] >= 0.72;
+        const horizBridge = rawFused[i - 1] >= 0.76 && rawFused[i + 1] >= 0.76;
+        const vertBridge = rawFused[i - w] >= 0.76 && rawFused[i + w] >= 0.76;
         if (horizBridge || vertBridge) {
           despeckled[i] = 0.88;
         }
@@ -377,21 +711,23 @@ export function fuseTriModelMattes(
     }
   }
 
-  // 2b. Close-background local color separation:
-  // Suppress weak outer fringe halos where RGB clearly matches nearby background without biting shoulder edges
-  for (let y = 4; y < h - 4; y++) {
+  // 2b. Local Color-Competition Halo & Trapped-Patch Cleaner across ear, hair, neck, and shoulder borders
+  const baseForColorCheck = new Float32Array(despeckled);
+  for (let y = 2; y < h - 2; y++) {
     const row = y * w;
     const inShoulderZone = y >= shoulderStartY;
-    for (let x = 4; x < w - 4; x++) {
-      const i = row + x;
-      const c = despeckled[i];
-      if (c <= 0.04 || c >= 0.52) continue;
+    const band = Math.min(numBands - 1, Math.floor((y * numBands) / Math.max(1, h)));
 
-      if (inShoulderZone) {
-        const mpVal = mpAlpha ? mpAlpha[i] / 255 : 0;
-        const rmVal = rmbgAlpha ? rmbgAlpha[i] / 255 : 0;
-        if (mpVal >= 0.68 || rmVal >= 0.68) continue;
-      }
+    for (let x = 2; x < w - 2; x++) {
+      const i = row + x;
+      const c = baseForColorCheck[i];
+      if (c <= 0.008 || c >= 0.88) continue;
+
+      const rmVal = rmbgAlpha ? rmbgAlpha[i] / 255 : 0;
+      const mnVal = modnetAlpha ? modnetAlpha[i] / 255 : 0;
+
+      // Never erode solid high-agreement shoulder garments
+      if (inShoulderZone && rmVal >= 0.76 && mnVal >= 0.68) continue;
 
       let bgR = 0;
       let bgG = 0;
@@ -402,22 +738,23 @@ export function fuseTriModelMattes(
       let fgB = 0;
       let fgCnt = 0;
 
-      for (let ky = -6; ky <= 6; ky += 2) {
+      // Dual-ring neighborhood: dense ±3 (step 1) for crisp ear/hair contours + ±7 (step 2) to jump trapped patches
+      for (let ky = -7; ky <= 7; ky += 2) {
         const ny = y + ky;
         if (ny < 0 || ny >= h) continue;
         const nRow = ny * w;
-        for (let kx = -6; kx <= 6; kx += 2) {
+        for (let kx = -7; kx <= 7; kx += 2) {
           const nx = x + kx;
           if (nx < 0 || nx >= w) continue;
           const ni = nRow + nx;
-          const na = rawFused[ni];
+          const na = baseForColorCheck[ni];
           const nIdx = ni * 4;
-          if (na < 0.05) {
+          if (na < 0.06) {
             bgR += srcData[nIdx];
             bgG += srcData[nIdx + 1];
             bgB += srcData[nIdx + 2];
             bgCnt++;
-          } else if (na > 0.92) {
+          } else if (na > 0.90) {
             fgR += srcData[nIdx];
             fgG += srcData[nIdx + 1];
             fgB += srcData[nIdx + 2];
@@ -426,30 +763,73 @@ export function fuseTriModelMattes(
         }
       }
 
-      if (bgCnt >= 4 && fgCnt >= 3) {
-        const cIdx = i * 4;
-        const pr = srcData[cIdx];
-        const pg = srcData[cIdx + 1];
-        const pb = srcData[cIdx + 2];
+      if (fgCnt < 2) continue;
 
-        const mbR = bgR / bgCnt;
-        const mbG = bgG / bgCnt;
-        const mbB = bgB / bgCnt;
-        const mfR = fgR / fgCnt;
-        const mfG = fgG / fgCnt;
-        const mfB = fgB / fgCnt;
+      const useLeft = x < midX;
+      const hasRowWall = useLeft ? wallBands.leftValid : wallBands.rightValid;
+      if (bgCnt < 3 && !hasRowWall) continue;
 
-        const dBgSq = (pr - mbR) ** 2 + (pg - mbG) ** 2 + (pb - mbB) ** 2;
-        const dFgSq = (pr - mfR) ** 2 + (pg - mfG) ** 2 + (pb - mfB) ** 2;
+      const mbR =
+        bgCnt >= 3
+          ? bgR / bgCnt
+          : useLeft
+            ? wallBands.leftR[band]
+            : wallBands.rightR[band];
+      const mbG =
+        bgCnt >= 3
+          ? bgG / bgCnt
+          : useLeft
+            ? wallBands.leftG[band]
+            : wallBands.rightG[band];
+      const mbB =
+        bgCnt >= 3
+          ? bgB / bgCnt
+          : useLeft
+            ? wallBands.leftB[band]
+            : wallBands.rightB[band];
 
-        if (dBgSq * 1.65 < dFgSq) {
-          despeckled[i] = c < 0.30 ? 0 : c * 0.42;
+      const mfR = fgR / fgCnt;
+      const mfG = fgG / fgCnt;
+      const mfB = fgB / fgCnt;
+
+      const cIdx = i * 4;
+      const pr = srcData[cIdx];
+      const pg = srcData[cIdx + 1];
+      const pb = srcData[cIdx + 2];
+
+      const dBgSq = (pr - mbR) ** 2 + (pg - mbG) ** 2 + (pb - mbB) ** 2;
+      const dFgSq = (pr - mfR) ** 2 + (pg - mfG) ** 2 + (pb - mfB) ** 2;
+
+      const vR = mfR - mbR;
+      const vG = mfG - mbG;
+      const vB = mfB - mbB;
+      const vLenSq = vR * vR + vG * vG + vB * vB;
+      const t =
+        vLenSq > 36
+          ? clamp(((pr - mbR) * vR + (pg - mbG) * vG + (pb - mbB) * vB) / vLenSq, 0, 1)
+          : 0.5;
+
+      if (inShoulderZone) {
+        // Protect light shirts on bright walls unless pixel clearly matches wall much closer than garment
+        if (dFgSq > dBgSq * 2.15 && dBgSq < 24 * 24 && c < 0.84) {
+          despeckled[i] = 0;
+        } else if (dFgSq > dBgSq * 1.45 && t < 0.42 && c < 0.72) {
+          despeckled[i] = t < 0.20 ? 0 : Math.min(c, smoothstep(0.20, 0.54, t) * 0.42);
+        }
+      } else {
+        // Ear, hair & neck contour: aggressively strip translucent wall halos and ear-concavity patches
+        if (dFgSq > dBgSq * 1.95 && dBgSq < 28 * 28 && c < 0.86) {
+          despeckled[i] = 0;
+        } else if (dFgSq > dBgSq * 1.32 && t < 0.48) {
+          despeckled[i] = t < 0.22 ? 0 : Math.min(c, smoothstep(0.22, 0.56, t) * 0.36);
+        } else if (c < 0.68 && t < 0.40 && dBgSq < 34 * 34) {
+          despeckled[i] = t < 0.18 ? 0 : Math.min(c, smoothstep(0.18, 0.58, t) * 0.62);
         }
       }
     }
   }
 
-  // 3. Fast Cross-Bilateral Edge-Guided Refinement (snaps alpha cleanly to ear & hair RGB edges)
+  // 3. Tight Cross-Bilateral Edge-Guided Refinement (snaps alpha cleanly to ear, hair & shoulder RGB contours)
   const guided = new Float32Array(despeckled);
   const spatialR = 2;
 
@@ -490,7 +870,7 @@ export function fuseTriModelMattes(
           const dg = srcData[nIdx + 1] - cg;
           const db = srcData[nIdx + 2] - cb;
           const colorDistSq = dr * dr + dg * dg + db * db;
-          const lutIdx = Math.min(511, colorDistSq >> 4);
+          const lutIdx = Math.min(511, Math.floor(colorDistSq / 12));
           const weight = (1 / (1 + kx * kx + kySq)) * EXP_LUT[lutIdx];
           wSum += weight;
           aSum += weight * despeckled[ni];
@@ -498,14 +878,15 @@ export function fuseTriModelMattes(
       }
 
       const refined = wSum > 0 ? aSum / wSum : c;
-      guided[i] = smoothstep(0.06, 0.95, refined);
+      const snapped = smoothstep(0.10, 0.90, refined);
+      guided[i] = snapped <= 0.08 ? 0 : snapped >= 0.95 ? 1 : snapped;
     }
   }
 
-  // 4. Smooth Gaussian feathering (only on boundary band)
+  // 4. Controlled sub-pixel edge anti-aliasing / feathering (keeps borders crisp without halo bloom)
   let finalAlpha = guided;
   if (feather > 0) {
-    const passes = Math.min(2, Math.max(1, Math.ceil(feather / 3)));
+    const passes = feather === 1 ? 1 : Math.min(2, Math.max(1, Math.ceil(feather / 3)));
     const cur = new Float32Array(guided);
     const tmp = new Float32Array(total);
 
@@ -537,7 +918,8 @@ export function fuseTriModelMattes(
           } else if (c >= 0.995 && tmp[i - w] >= 0.995 && tmp[i + w] >= 0.995) {
             cur[i] = 1;
           } else {
-            cur[i] = (tmp[i - w] + 2 * c + tmp[i + w]) * 0.25;
+            const blurred = (tmp[i - w] + 2 * c + tmp[i + w]) * 0.25;
+            cur[i] = feather === 1 ? 0.42 * blurred + 0.58 * guided[i] : blurred;
           }
         }
       }
@@ -545,7 +927,26 @@ export function fuseTriModelMattes(
     finalAlpha = cur;
   }
 
-  // 5. Global fallback background average + Local-neighborhood edge color decontamination
+  return finalAlpha;
+}
+
+/**
+ * Combines MediaPipe Selfie Segmentation + MODNet + RMBG-1.4 alpha mattes,
+ * then applies shoulder-preserving fusion, torso solidification, despeckling,
+ * cross-bilateral edge smoothing, Gaussian feathering, and 5px edge color decontamination.
+ */
+export function fuseTriModelMattes(
+  sourceImg: HTMLImageElement,
+  buffers: TriModelMaskBuffers,
+  sensitivity: number,
+  feather: number
+): MatteResult {
+  const { width: w, height: h } = buffers;
+  const total = w * h;
+  const srcData = getCachedSourceRgba(sourceImg, w, h);
+  const finalAlpha = computeTriModelAlphaCore(srcData, buffers, sensitivity, feather);
+
+  // 5. Global fallback background average + Local-neighborhood 5px edge color decontamination
   let gBgR = 0;
   let gBgG = 0;
   let gBgB = 0;
@@ -592,7 +993,7 @@ export function fuseTriModelMattes(
       let g = srcData[idx + 1];
       let b = srcData[idx + 2];
 
-      if (a > 3 && a < 252) {
+      if (a > 2 && a < 254) {
         let fgR = 0;
         let fgG = 0;
         let fgB = 0;
@@ -608,21 +1009,23 @@ export function fuseTriModelMattes(
         const x0 = Math.max(0, x - 5);
         const x1 = Math.min(w - 1, x + 5);
 
-        for (let ky = y0; ky <= y1; ky += 2) {
+        for (let ky = y0; ky <= y1; ky++) {
+          const dy = Math.abs(ky - y);
+          if (dy > 2 && (dy & 1) === 1) continue;
           const kRow = ky * w;
-          const dy = ky - y;
-          for (let kx = x0; kx <= x1; kx += 2) {
+          for (let kx = x0; kx <= x1; kx++) {
+            const dx = Math.abs(kx - x);
+            if (dx > 2 && (dx & 1) === 1) continue;
             const ki = kRow + kx;
             const ka = finalAlpha[ki];
             const kIdx = ki * 4;
             if (ka >= 0.94) {
-              const dx = kx - x;
-              const distW = 1 / (1 + dx * dx + dy * dy);
+              const distW = 1 / (0.6 + dx * dx + dy * dy);
               fgR += srcData[kIdx] * distW;
               fgG += srcData[kIdx + 1] * distW;
               fgB += srcData[kIdx + 2] * distW;
               fgW += distW;
-            } else if (ka < 0.06) {
+            } else if (ka < 0.05) {
               lr += srcData[kIdx];
               lg += srcData[kIdx + 1];
               lb += srcData[kIdx + 2];
@@ -645,7 +1048,7 @@ export function fuseTriModelMattes(
           const pureFgR = fgR / fgW;
           const pureFgG = fgG / fgW;
           const pureFgB = fgB / fgW;
-          const fgMix = af < 0.60 ? 0.86 : clamp(1 - af * 0.72, 0.22, 0.70);
+          const fgMix = af < 0.66 ? 0.92 : clamp(1.10 - af * 0.72, 0.35, 0.86);
           r = clamp(Math.round(pureFgR * fgMix + unmixedR * (1 - fgMix)), 0, 255);
           g = clamp(Math.round(pureFgG * fgMix + unmixedG * (1 - fgMix)), 0, 255);
           b = clamp(Math.round(pureFgB * fgMix + unmixedB * (1 - fgMix)), 0, 255);
@@ -656,7 +1059,7 @@ export function fuseTriModelMattes(
         }
 
         // Only emit edge-halo overlay pixels so interior portrait stays 100% native full resolution
-        const edgeBlend = a >= 232 ? Math.round(((252 - a) / 20) * 255) : 255;
+        const edgeBlend = a >= 234 ? Math.round(((254 - a) / 20) * 255) : 255;
         deconImg.data[idx] = r;
         deconImg.data[idx + 1] = g;
         deconImg.data[idx + 2] = b;

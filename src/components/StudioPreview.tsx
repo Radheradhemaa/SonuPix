@@ -169,7 +169,7 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
   const [lightingOpen, setLightingOpen] = useState(false);
   const [touchUpOpen, setTouchUpOpen] = useState(false);
   const [hoverBrushPos, setHoverBrushPos] = useState<{ x: number; y: number } | null>(null);
-  const prevCutoutReadyRef = useRef(false);
+  const wasScanningRef = useRef(false);
   const [revealActive, setRevealActive] = useState(false);
   const [revealAnimKey, setRevealAnimKey] = useState(0);
 
@@ -370,34 +370,38 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
   ]);
 
   const isScanningCutout =
-    activeStep === "bg-remove" &&
+    activeStep !== "crop" &&
+    activeStep !== "print" &&
     bgRemove.enabled &&
     !compareOriginal &&
-    (segStage === "running-fast" || (segStage !== "error" && !matteCanvas));
+    segStage !== "error" &&
+    (segStage !== "combined-ready" || !matteCanvas);
 
   const isCutoutReadyOnBgStep =
-    activeStep === "bg-remove" &&
+    activeStep !== "crop" &&
+    activeStep !== "print" &&
     bgRemove.enabled &&
     !compareOriginal &&
     !isScanningCutout &&
+    segStage === "combined-ready" &&
     Boolean(matteCanvas);
 
   useEffect(() => {
-    const wasReady = prevCutoutReadyRef.current;
-    prevCutoutReadyRef.current = isCutoutReadyOnBgStep;
+    const wasScanning = wasScanningRef.current;
+    wasScanningRef.current = isScanningCutout;
 
     if (!isCutoutReadyOnBgStep) {
       setRevealActive(false);
       return;
     }
 
-    if (!wasReady) {
+    if (wasScanning) {
       setRevealAnimKey((k) => k + 1);
       setRevealActive(true);
       const timer = window.setTimeout(() => setRevealActive(false), 400);
       return () => window.clearTimeout(timer);
     }
-  }, [isCutoutReadyOnBgStep]);
+  }, [isScanningCutout, isCutoutReadyOnBgStep]);
 
   useEffect(() => {
     if (!revealActive || !wipeCanvasRef.current) return;
@@ -2018,14 +2022,17 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
             </svg>
           )}
 
-          {/* Studio Scanning Beam Overlay during Auto Background Removal */}
+          {/* Continuous Studio Scanning Beam Overlay during Auto Background Removal */}
           {isScanningCutout && (
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 overflow-hidden bg-slate-950/10"
+              className="pointer-events-none absolute inset-0 overflow-hidden bg-slate-950/12"
             >
               <div className="absolute inset-0 bg-gradient-to-b from-[#fd7800]/10 via-transparent to-amber-400/10 animate-pulse" />
-              <div className="absolute left-0 right-0 h-1 bg-gradient-to-r from-amber-300 via-[#fd7800] to-amber-300 shadow-[0_0_18px_5px_rgba(253,120,0,0.75)] animate-bg-scan-beam" />
+              <div className="absolute inset-0 animate-bg-scan-beam will-change-transform">
+                <div className="w-full h-14 -translate-y-1/2 bg-gradient-to-b from-transparent via-[#fd7800]/25 to-transparent" />
+                <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-amber-300 via-[#fd7800] to-amber-300 shadow-[0_0_20px_5px_rgba(253,120,0,0.85)]" />
+              </div>
             </div>
           )}
 
@@ -2040,8 +2047,10 @@ export const StudioPreview: React.FC<StudioPreviewProps> = ({
               <div
                 key={`beam-${revealAnimKey}`}
                 aria-hidden="true"
-                className="pointer-events-none absolute left-0 right-0 h-1 bg-gradient-to-r from-amber-300 via-[#fd7800] to-amber-300 shadow-[0_0_18px_5px_rgba(253,120,0,0.75)] animate-bg-wipe-line"
-              />
+                className="pointer-events-none absolute inset-0 animate-bg-wipe-line will-change-transform"
+              >
+                <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-amber-300 via-[#fd7800] to-amber-300 shadow-[0_0_18px_5px_rgba(253,120,0,0.75)]" />
+              </div>
             </>
           )}
 

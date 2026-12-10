@@ -1,3 +1,5 @@
+import ortWasmUrl from "@/node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.wasm?url";
+
 type LoadedWorkerModel = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   model: any;
@@ -6,11 +8,12 @@ type LoadedWorkerModel = {
 };
 
 export type SegWorkerRequest =
-  | { type: "warmup"; model: "modnet" | "rmbg" }
+  | { type: "warmup"; model: "modnet" | "rmbg"; origin?: string }
   | {
       type: "infer";
       id: number;
       model: "modnet" | "rmbg";
+      origin?: string;
       rgbaBuffer: ArrayBuffer;
       iw: number;
       ih: number;
@@ -35,6 +38,7 @@ export type SegWorkerResponse =
 let modnetPromise: Promise<LoadedWorkerModel> | null = null;
 let rmbgPromise: Promise<LoadedWorkerModel> | null = null;
 let inferChain: Promise<unknown> = Promise.resolve();
+let envConfigured = false;
 
 function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -61,26 +65,62 @@ function enqueue<T>(task: () => Promise<T>): Promise<T> {
   return run;
 }
 
+function resolveOrigin(explicitOrigin?: string): string {
+  if (explicitOrigin && explicitOrigin !== "null") {
+    return explicitOrigin.replace(/\/+$/, "");
+  }
+  if (typeof self !== "undefined" && self.location?.origin && self.location.origin !== "null") {
+    return self.location.origin.replace(/\/+$/, "");
+  }
+  return "";
+}
+
+function resolveWasmUrl(origin: string): string {
+  if (/^(https?:|blob:|data:)/i.test(ortWasmUrl)) return ortWasmUrl;
+  if (origin && ortWasmUrl.startsWith("/")) return `${origin}${ortWasmUrl}`;
+  return ortWasmUrl;
+}
+
 async function loadModel(
-  modelId: "Xenova/modnet" | "briaai/RMBG-1.4"
+  modelId: "Xenova/modnet" | "briaai/RMBG-1.4",
+  originHint?: string
 ): Promise<LoadedWorkerModel> {
   const { AutoModel, Tensor, env } = await import("@huggingface/transformers");
-  env.allowLocalModels = false;
-  env.allowRemoteModels = true;
-  env.useBrowserCache = true;
+  const origin = resolveOrigin(originHint);
 
-  if (env.backends?.onnx?.wasm) {
-    if (!globalThis.crossOriginIsolated) {
+  if (!envConfigured) {
+    env.allowLocalModels = true;
+    env.allowRemoteModels = false;
+    env.localModelPath = origin ? `${origin}/models/` : "/models/";
+    env.useBrowserCache = true;
+    env.cacheKey = "sonupix-local-models-v4";
+
+    const nativeFetch = globalThis.fetch.bind(globalThis);
+    env.fetch = async (input: string | URL, init?: RequestInit) => {
+      const res = await nativeFetch(input, init);
+      const urlStr = typeof input === "string" ? input : input.toString();
+      const ct = (res.headers.get("content-type") ?? "").toLowerCase();
+      if (
+        res.ok &&
+        ct.includes("text/html") &&
+        (/\.(onnx|json|tflite|wasm|bin)(\?|$)/i.test(urlStr) || urlStr.includes("/models/"))
+      ) {
+        return new Response("Model asset returned HTML instead of binary/JSON", {
+          status: 404,
+          statusText: "Not Found",
+          headers: { "content-type": "text/plain" },
+        });
+      }
+      return res;
+    };
+
+    if (env.backends?.onnx?.wasm) {
       env.backends.onnx.wasm.numThreads = 1;
-    }
-    const ver = env.backends.onnx.versions?.web;
-    if (ver) {
-      const prefix = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ver}/dist/`;
       env.backends.onnx.wasm.wasmPaths = {
-        mjs: `${prefix}ort-wasm-simd-threaded.mjs`,
-        wasm: `${prefix}ort-wasm-simd-threaded.wasm`,
+        wasm: resolveWasmUrl(origin),
       };
     }
+    envConfigured = true;
   }
 
   const model = await withTimeout(
@@ -88,16 +128,16 @@ async function loadModel(
       dtype: "q8",
       device: "wasm",
     }),
-    25000,
+    90000,
     `Load ${modelId}`
   );
 
   return { model, Tensor };
 }
 
-function getModnet(): Promise<LoadedWorkerModel> {
+function getModnet(origin?: string): Promise<LoadedWorkerModel> {
   if (!modnetPromise) {
-    modnetPromise = loadModel("Xenova/modnet").catch((err) => {
+    modnetPromise = loadModel("Xenova/modnet", origin).catch((err) => {
       modnetPromise = null;
       throw err;
     });
@@ -105,9 +145,9 @@ function getModnet(): Promise<LoadedWorkerModel> {
   return modnetPromise;
 }
 
-function getRmbg(): Promise<LoadedWorkerModel> {
+function getRmbg(origin?: string): Promise<LoadedWorkerModel> {
   if (!rmbgPromise) {
-    rmbgPromise = loadModel("briaai/RMBG-1.4").catch((err) => {
+    rmbgPromise = loadModel("briaai/RMBG-1.4", origin).catch((err) => {
       rmbgPromise = null;
       throw err;
     });
@@ -154,9 +194,9 @@ self.onmessage = async (event: MessageEvent<SegWorkerRequest>) => {
   if (msg.type === "warmup") {
     try {
       if (msg.model === "modnet") {
-        await getModnet();
+        await getModnet(msg.origin);
       } else {
-        await getRmbg();
+        await getRmbg(msg.origin);
       }
       const reply: SegWorkerResponse = {
         type: "warmed",
@@ -178,7 +218,9 @@ self.onmessage = async (event: MessageEvent<SegWorkerRequest>) => {
   if (msg.type === "infer") {
     try {
       const { model, Tensor } =
-        msg.model === "modnet" ? await getModnet() : await getRmbg();
+        msg.model === "modnet"
+          ? await getModnet(msg.origin)
+          : await getRmbg(msg.origin);
 
       const pixelValues = buildChwTensor(
         msg.rgbaBuffer,
@@ -191,13 +233,20 @@ self.onmessage = async (event: MessageEvent<SegWorkerRequest>) => {
       const output = await withTimeout(
         enqueue(async () => {
           const res = await model({ input: pixelValues });
-          return res.output;
+          const firstKey = Object.keys(res)[0];
+          const out = res.output ?? (firstKey ? res[firstKey] : null);
+          if (!out) {
+            throw new Error(`Model ${msg.model} returned empty output tensor.`);
+          }
+          return out;
         }),
-        msg.model === "modnet" ? 12000 : 30000,
+        msg.model === "modnet" ? 25000 : 60000,
         `Infer ${msg.model}`
       );
 
-      const [, , outH, outW] = output.dims as number[];
+      const dims = output.dims as number[];
+      const outH = dims[dims.length - 2] ?? msg.ih;
+      const outW = dims[dims.length - 1] ?? msg.iw;
       const srcFloat = output.data as Float32Array;
       const copy = new Float32Array(srcFloat.length);
       copy.set(srcFloat);

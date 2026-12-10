@@ -13,8 +13,10 @@
       content="passport photo maker, visa photo editor, background remover passport photo, formal suit passport photo, 4x6 passport photo sheet, A4 passport print sheet, SonuPix"
     />
     <meta name="author" content="SonuPix" />
-    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
+    <meta name="googlebot" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
     <meta name="theme-color" content="#fd7800" />
+    <link rel="canonical" id="canonical-link" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/favicon.png" />
 
@@ -22,7 +24,7 @@
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="SonuPix" />
     <meta property="og:locale" content="en_US" />
-    <meta property="og:url" content="" />
+    <meta property="og:url" id="og-url-meta" content="" />
     <meta property="og:title" content="SonuPix Passport Photo Maker" />
     <meta
       property="og:description"
@@ -40,13 +42,25 @@
     />
     <meta name="twitter:image" content="/assets/aistudio/SonuPix_Camera_Wordmark_Logo_cec453f3.png" />
 
+    <script>
+      (function () {
+        try {
+          var cleanUrl = window.location.origin + window.location.pathname;
+          var canonical = document.getElementById("canonical-link");
+          if (canonical) canonical.setAttribute("href", cleanUrl);
+          var ogUrl = document.getElementById("og-url-meta");
+          if (ogUrl) ogUrl.setAttribute("content", cleanUrl);
+        } catch (e) {}
+      })();
+    </script>
+
     <!-- Schema.org Structured Data -->
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "WebApplication",
-        "name": "SonuPix",
-        "alternateName": "SonuPix Passport & Visa Photo Maker",
+        "name": "SonuPix Passport Photo Maker",
+        "alternateName": "SonuPix",
         "applicationCategory": "MultimediaApplication",
         "operatingSystem": "All",
         "browserRequirements": "Requires JavaScript and HTML5 Canvas",
@@ -62,6 +76,30 @@
           "price": "0",
           "priceCurrency": "USD"
         }
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "How does SonuPix create biometric passport photos?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "SonuPix detects facial landmarks locally in your browser, aligns eye height and head proportions to official India, US, UK, Schengen, and custom standards, removes backgrounds cleanly, and builds 300–600 DPI print sheets."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I remove photo background and wear a formal suit online?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. SonuPix automatically removes photo backgrounds locally in your browser without uploading to external servers, lets you choose studio background colors, and lets you fit men's or women's formal suits with adjustable collar controls."
+            }
+          }
+        ]
       }
     </script>
 

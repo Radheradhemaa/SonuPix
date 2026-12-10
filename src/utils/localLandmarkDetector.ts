@@ -1,5 +1,6 @@
 import { FilesetResolver, FaceLandmarker } from "@mediapipe/tasks-vision";
 import { PhotoLandmarks } from "../types/passport";
+import { enqueueMediaPipeInit } from "./mediapipeQueue";
 import { runMediaPipeSelfieSegmentation } from "./mediapipeSegmenter";
 
 let faceLandmarkerPromise: Promise<FaceLandmarker> | null = null;
@@ -7,12 +8,16 @@ let faceLandmarkerPromise: Promise<FaceLandmarker> | null = null;
 async function getFaceLandmarker(): Promise<FaceLandmarker> {
   if (faceLandmarkerPromise) return faceLandmarkerPromise;
 
-  faceLandmarkerPromise = (async () => {
-    const vision = await FilesetResolver.forVisionTasks("/mediapipe/wasm");
+  faceLandmarkerPromise = enqueueMediaPipeInit(async () => {
+    const origin =
+      typeof window !== "undefined" ? window.location.origin : "";
+    const wasmBase = `${origin}/mediapipe/wasm`;
+    const modelUrl = `${origin}/models/face_landmarker.task`;
+    const vision = await FilesetResolver.forVisionTasks(wasmBase);
     try {
       return await FaceLandmarker.createFromOptions(vision, {
         baseOptions: {
-          modelAssetPath: "/models/face_landmarker.task",
+          modelAssetPath: modelUrl,
           delegate: "CPU",
         },
         runningMode: "IMAGE",
@@ -23,7 +28,7 @@ async function getFaceLandmarker(): Promise<FaceLandmarker> {
     } catch {
       return await FaceLandmarker.createFromOptions(vision, {
         baseOptions: {
-          modelAssetPath: "/models/face_landmarker.task",
+          modelAssetPath: modelUrl,
           delegate: "GPU",
         },
         runningMode: "IMAGE",
@@ -32,7 +37,7 @@ async function getFaceLandmarker(): Promise<FaceLandmarker> {
         outputFacialTransformationMatrixes: false,
       });
     }
-  })().catch((err) => {
+  }).catch((err) => {
     faceLandmarkerPromise = null;
     throw err;
   });
