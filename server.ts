@@ -15,6 +15,22 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.DEFAULT_APP_PORT) || 3000;
+const MAX_BASE64_LENGTH = 14 * 1024 * 1024;
+
+function extractValidImagePayload(body: unknown): string | null {
+  if (!body || typeof body !== "object") return null;
+  const payload = (body as { imagePngBase64?: unknown }).imagePngBase64;
+  if (typeof payload !== "string") return null;
+  const trimmed = payload.trim();
+  if (!trimmed || trimmed.length > MAX_BASE64_LENGTH) return null;
+  if (
+    trimmed.startsWith("data:") &&
+    !/^data:image\/(png|jpeg|jpg|webp);base64,/i.test(trimmed)
+  ) {
+    return null;
+  }
+  return trimmed;
+}
 
 function resolvePublicOrigin(req: express.Request): string {
   const configured = process.env.APP_URL?.trim();
@@ -70,11 +86,16 @@ async function startServer() {
     );
   });
 
+  app.post("/api/remove-bg/warmup", (_req, res) => {
+    warmupSegmentationModels();
+    res.json({ ok: true });
+  });
+
   app.post("/api/remove-bg/modnet", async (req, res) => {
     try {
-      const { imagePngBase64 } = req.body as { imagePngBase64?: string };
-      if (!imagePngBase64 || typeof imagePngBase64 !== "string") {
-        res.status(400).json({ error: "Missing PNG image payload." });
+      const imagePngBase64 = extractValidImagePayload(req.body);
+      if (!imagePngBase64) {
+        res.status(400).json({ error: "Missing or invalid PNG image payload." });
         return;
       }
       const maskPng = await runModnetMask(imagePngBase64);
@@ -84,16 +105,23 @@ async function startServer() {
     } catch (err: unknown) {
       const message =
         err instanceof Error ? err.message : "MODNet segmentation failed.";
+      const status =
+        message.includes("Empty PNG") ||
+        message.includes("Invalid PNG") ||
+        message.includes("dimensions") ||
+        message.includes("PNG")
+          ? 400
+          : 500;
       console.error("Error in /api/remove-bg/modnet:", message);
-      res.status(500).json({ error: message });
+      res.status(status).json({ error: message });
     }
   });
 
   app.post("/api/remove-bg/rmbg", async (req, res) => {
     try {
-      const { imagePngBase64 } = req.body as { imagePngBase64?: string };
-      if (!imagePngBase64 || typeof imagePngBase64 !== "string") {
-        res.status(400).json({ error: "Missing PNG image payload." });
+      const imagePngBase64 = extractValidImagePayload(req.body);
+      if (!imagePngBase64) {
+        res.status(400).json({ error: "Missing or invalid PNG image payload." });
         return;
       }
       const maskPng = await runRmbgMask(imagePngBase64);
@@ -103,8 +131,15 @@ async function startServer() {
     } catch (err: unknown) {
       const message =
         err instanceof Error ? err.message : "RMBG-1.4 segmentation failed.";
+      const status =
+        message.includes("Empty PNG") ||
+        message.includes("Invalid PNG") ||
+        message.includes("dimensions") ||
+        message.includes("PNG")
+          ? 400
+          : 500;
       console.error("Error in /api/remove-bg/rmbg:", message);
-      res.status(500).json({ error: message });
+      res.status(status).json({ error: message });
     }
   });
 

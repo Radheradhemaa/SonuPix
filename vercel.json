@@ -68,7 +68,7 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!api/|assets/|mediapipe/|models/|src/|sitemap\\.xml$|robots\\.txt$|.*\\..*).*)",
+      "source": "/((?!api/|assets/|mediapipe/|models/|ort/|src/|sitemap\\.xml$|robots\\.txt$|.*\\..*).*)",
       "destination": "/index.html"
     }
   ]

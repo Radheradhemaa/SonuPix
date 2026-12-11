@@ -1,180 +1,163 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-  --color-pix-50: #fff4eb;
-  --color-pix-100: #ffe6d1;
-  --color-pix-200: #ffd0a6;
-  --color-pix-300: #ffb16d;
-  --color-pix-500: #fd7800;
-  --color-pix-600: #e56900;
-  --color-pix-700: #c25500;
-  --color-pix-900: #7c3400;
+
+  --color-bg: var(--color-bg-light);
+  --color-surface: var(--color-surface-light);
+  --color-bg-secondary: var(--color-bg-secondary-light);
+  --color-text-primary: var(--color-text-primary-light);
+  --color-text-secondary: var(--color-text-secondary-light);
+  --color-text-muted: var(--color-text-muted-light);
+  --color-accent: var(--color-accent-light);
+  --color-accent-hover: var(--color-accent-hover-light);
+  --color-border: var(--color-border-light);
+  --color-success: var(--color-success-light);
+}
+
+@utility no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 @layer base {
-  html {
-    font-family: var(--font-sans);
-    scroll-behavior: smooth;
+  :root {
+    --color-bg-light: #f5f3ef;
+    --color-surface-light: #ffffff;
+    --color-bg-secondary-light: #edeae3;
+    --color-text-primary-light: #18120e;
+    --color-text-secondary-light: #5c5248;
+    --color-text-muted-light: #a09488;
+    --color-accent-light: #e8501a;
+    --color-accent-hover-light: #c94015;
+    --color-border-light: #ddd8ce;
+    --color-success-light: #059669;
   }
 
-  h1, h2, h3, h4, .font-display {
-    font-family: var(--font-display);
+  html, body {
+    overflow-x: clip;
   }
-}
 
-/* Transparency checkerboard for Step 2 BG Remove preview */
-.checkerboard-bg {
-  background-color: #ffffff;
-  background-image:
-    linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
-    linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
-    linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
-  background-size: 16px 16px;
-  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
-}
-
-/* Crisp custom range inputs for touch & desktop precision */
-input[type="range"].studio-slider {
-  -webkit-appearance: none;
-  appearance: none;
-  height: 6px;
-  border-radius: 999px;
-  background: #e2e8f0;
-  outline: none;
-}
-
-input[type="range"].studio-slider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 20px;
-  height: 20px;
-  border-radius: 999px;
-  background: #fd7800;
-  border: 2.5px solid #ffffff;
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
-  cursor: pointer;
-  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-input[type="range"].studio-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.1);
-}
-
-input[type="range"].studio-slider::-moz-range-thumb {
-  width: 20px;
-  height: 20px;
-  border-radius: 999px;
-  background: #fd7800;
-  border: 2.5px solid #ffffff;
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.25);
-  cursor: pointer;
-}
-
-/* Hide scrollbars on compact horizontal step rail while preserving swipe */
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
-@keyframes bg-scan-beam {
-  0% {
-    transform: translate3d(0, 4%, 0);
-    opacity: 0.92;
-  }
-  50% {
-    transform: translate3d(0, 94%, 0);
-    opacity: 1;
-  }
-  100% {
-    transform: translate3d(0, 4%, 0);
-    opacity: 0.92;
-  }
-}
-
-@keyframes bg-wipe-reveal {
-  0% {
-    clip-path: inset(0% 0 0 0);
-  }
-  100% {
-    clip-path: inset(100% 0 0 0);
-  }
-}
-
-@keyframes bg-wipe-line {
-  0% {
-    transform: translate3d(0, 0%, 0);
-    opacity: 1;
-  }
-  88% {
-    transform: translate3d(0, 98%, 0);
-    opacity: 1;
-  }
-  100% {
-    transform: translate3d(0, 100%, 0);
-    opacity: 0;
-  }
-}
-
-.animate-bg-scan-beam {
-  animation: bg-scan-beam 1.25s ease-in-out infinite;
-}
-
-.animate-bg-wipe-reveal {
-  animation: bg-wipe-reveal 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.animate-bg-wipe-line {
-  animation: bg-wipe-line 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-#direct-print-portal {
-  display: none;
-}
-
-@media print {
-  html,
   body {
-    margin: 0 !important;
-    padding: 0 !important;
-    background: #ffffff !important;
-    height: auto !important;
-    overflow: visible !important;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
+    @apply bg-bg text-text-primary font-sans antialiased transition-colors duration-200;
+  }
+}
+
+@layer components {
+  .ReactCrop * {
+    transition: none !important;
   }
 
-  .no-print-shell {
-    display: none !important;
+  .ReactCrop__handle {
+    width: 16px !important;
+    height: 16px !important;
+    background-color: #e8501a !important;
+    border: 2px solid white !important;
+    border-radius: 50% !important;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3) !important;
+    opacity: 1 !important;
+    transition: none !important;
   }
 
-  #direct-print-portal {
-    display: flex !important;
+  .ReactCrop__crop-selection {
+    border: 1px solid #e8501a !important;
+    box-shadow: 0 0 0 9999em rgba(0, 0, 0, 0.5) !important;
+    transition: none !important;
+    animation: none !important;
+  }
+
+  .ReactCrop__rule-of-thirds-vt::before,
+  .ReactCrop__rule-of-thirds-vt::after,
+  .ReactCrop__rule-of-thirds-hz::before,
+  .ReactCrop__rule-of-thirds-hz::after {
+    background-color: rgba(255, 255, 255, 0.4) !important;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.45);
+    border-radius: 9999px;
+  }
+
+  /* AI Background Removal Scanner Animation (compositor-only transform) */
+  .ai-scanner-grid {
+    background-image:
+      linear-gradient(to right, rgba(255, 255, 255, 0.14) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.14) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+
+  .ai-scanner-sweep {
+    position: absolute;
+    inset: 0;
+    will-change: transform;
+    animation: ai-scanner-sweep 1.5s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  }
+
+  .ai-scanner-band {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -28px;
+    height: 56px;
+    display: flex;
     align-items: center;
-    justify-content: center;
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    padding: 0;
-    overflow: hidden;
-    background: #ffffff;
-    page-break-inside: avoid;
-    break-inside: avoid;
+    background: linear-gradient(
+      to bottom,
+      transparent 0%,
+      rgba(232, 80, 26, 0.24) 50%,
+      transparent 100%
+    );
   }
 
-  #direct-print-portal canvas,
-  #direct-print-portal img {
-    display: block;
-    max-width: 100% !important;
-    max-height: 100% !important;
-    object-fit: contain;
-    page-break-inside: avoid;
-    break-inside: avoid;
+  .ai-scanner-beam {
+    width: 100%;
+    height: 2px;
+    background: linear-gradient(
+      to right,
+      rgba(232, 80, 26, 0.2) 0%,
+      #ff7a45 20%,
+      #ffffff 50%,
+      #ff7a45 80%,
+      rgba(232, 80, 26, 0.2) 100%
+    );
+    box-shadow: 0 0 12px 2px rgba(232, 80, 26, 0.85), 0 0 24px 4px rgba(232, 80, 26, 0.4);
+  }
+
+  @keyframes ai-scanner-sweep {
+    0%, 100% {
+      transform: translate3d(0, -94%, 0);
+    }
+    50% {
+      transform: translate3d(0, -6%, 0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ai-scanner-sweep {
+      animation: none;
+      transform: translate3d(0, -50%, 0);
+    }
   }
 }
