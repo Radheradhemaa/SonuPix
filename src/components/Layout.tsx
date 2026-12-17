@@ -133,8 +133,12 @@ export default function Layout() {
           <div className="max-w-[1380px] mx-auto px-2.5 sm:px-6 lg:px-8 h-12 sm:h-14 md:h-16 flex items-center justify-between gap-2 md:gap-8">
             <Link to="/" className="flex items-center group shrink-0" onClick={() => setSearchQuery('')} aria-label="SonuPix Home">
               <img
-                src="/assets/aistudio/SonuPix_Camera_Wordmark_Logo_cec453f3.png"
+                src="/logo-header.webp"
                 alt="SonuPix"
+                width={144}
+                height={48}
+                fetchPriority="high"
+                decoding="async"
                 className="h-9 sm:h-11 md:h-12 w-auto object-contain select-none transition-transform duration-200 group-hover:scale-[1.02]"
               />
             </Link>
@@ -519,8 +523,12 @@ export default function Layout() {
               <div className="col-span-2 md:col-span-1">
                 <Link to="/" className="flex items-center mb-3 sm:mb-5 group" onClick={() => setSearchQuery('')} aria-label="SonuPix Home">
                   <img
-                    src="/assets/aistudio/SonuPix_Camera_Wordmark_Logo_cec453f3.png"
+                    src="/logo-header.webp"
                     alt="SonuPix"
+                    width={132}
+                    height={44}
+                    loading="lazy"
+                    decoding="async"
                     className="h-9 sm:h-11 w-auto object-contain select-none transition-transform duration-200 group-hover:scale-[1.02]"
                   />
                 </Link>

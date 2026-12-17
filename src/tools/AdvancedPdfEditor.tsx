@@ -1546,6 +1546,7 @@ const PdfEditorWorkspace = React.forwardRef(
               resolvedFont = `"${cleanedFontName}", Roboto, sans-serif`;
             }
 
+            const textWidth = item.textWidth;
             let color = "#000000";
             if (item.color && Array.isArray(item.color) && item.color.length >= 3) {
               const isNormalized = item.color.some((val: number) => val > 0 && val <= 1) && !item.color.some((val: number) => val > 1);
@@ -1589,7 +1590,6 @@ const PdfEditorWorkspace = React.forwardRef(
               }
             }
 
-            const textWidth = item.textWidth;
             const blockId = Math.random().toString(36).substring(7);
 
             // Multi-point sampling around the text block to get true paper/background color

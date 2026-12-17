@@ -2,7 +2,7 @@ import { useParams, Link } from 'react-router-dom';
 import { ChevronRight, Share2, Copy, Twitter, Info, CheckCircle2, Zap, Shield, Facebook, MessageCircle, Instagram, BookOpen } from 'lucide-react';
 import { tools, categories } from '../data/tools';
 import { getRankedTools } from '../utils/toolRanking';
-import { blogPosts } from '../data/blog';
+import type { BlogPost } from '../data/blog';
 import { useState, useEffect, useRef, lazy, Suspense, type ComponentType } from 'react';
 import SEO from '../components/SEO';
 import { useFocusMode } from '../contexts/FocusModeContext';
@@ -123,12 +123,33 @@ export default function ToolPage() {
   const resolvedId = cleanId === 'pdf-to-text' ? 'pdf-to-word' : cleanId;
   const tool = tools.find(t => t.id.toLowerCase() === resolvedId);
   const [copied, setCopied] = useState(false);
+  const [blogPost, setBlogPost] = useState<BlogPost | undefined>(undefined);
   const toolRef = useRef<HTMLDivElement>(null);
   const { isFocusMode } = useFocusMode();
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [id, tool]);
+
+  useEffect(() => {
+    let active = true;
+    if (!tool?.id) {
+      setBlogPost(undefined);
+      return;
+    }
+    import('../data/blog')
+      .then((mod) => {
+        if (active) {
+          setBlogPost(mod.blogPosts.find((p) => p.toolId === tool.id));
+        }
+      })
+      .catch(() => {
+        if (active) setBlogPost(undefined);
+      });
+    return () => {
+      active = false;
+    };
+  }, [tool?.id]);
 
   if (!tool) {
     return (
@@ -148,7 +169,6 @@ export default function ToolPage() {
 
   const category = categories.find(c => c.id === tool.c);
   const relatedTools = getRankedTools(tool.c).filter(t => t.id !== tool.id).slice(0, 8);
-  const blogPost = blogPosts.find(p => p.toolId === tool.id);
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(window.location.href);

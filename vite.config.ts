@@ -37,8 +37,22 @@ export default defineConfig(() => {
       sourcemap: false,
       chunkSizeWarningLimit: 5000,
       rollupOptions: {
-        maxParallelFileOps: 1,
-        treeshake: false,
+        maxParallelFileOps: 2,
+        output: {
+          manualChunks(id) {
+            if (
+              id.includes('/node_modules/react/') ||
+              id.includes('/node_modules/react-dom/') ||
+              id.includes('/node_modules/react-router') ||
+              id.includes('/node_modules/react-helmet-async/')
+            ) {
+              return 'vendor-react';
+            }
+            if (id.includes('/node_modules/lucide-react/')) {
+              return 'vendor-icons';
+            }
+          },
+        },
       },
     },
     resolve: {

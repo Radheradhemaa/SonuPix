@@ -212,8 +212,12 @@ export function SonuPixHeader({
             aria-label="SonuPix Home"
           >
             <img
-              src="/assets/aistudio/SonuPix_Camera_Wordmark_Logo_cec453f3.png"
+              src="/logo-header.webp"
               alt="SonuPix"
+              width={132}
+              height={44}
+              fetchPriority="high"
+              decoding="async"
               className="h-8 sm:h-10 md:h-11 w-auto object-contain select-none transition-transform duration-200 group-hover:scale-[1.02]"
             />
           </Link>
