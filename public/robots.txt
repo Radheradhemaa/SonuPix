@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Allow: /assets/
+Disallow: /admin
+Disallow: /api/
+
+Sitemap: https://www.sonupix.com/sitemap.xml

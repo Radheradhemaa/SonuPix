@@ -1,0 +1,21 @@
+{
+  "name": "SonuPix Multi Tool Hub",
+  "short_name": "SonuPix",
+  "description": "SonuPix Multi Tool Hub offers 156+ free online Image, PDF, SEO, Text, Developer, Social, Generator, and Calculator tools in your browser.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#FF4B4B",
+  "icons": [
+    {
+      "src": "/favicon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/favicon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
