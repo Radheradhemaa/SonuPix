@@ -29,43 +29,107 @@ function safeJsonLd(data) {
   return JSON.stringify(data).replace(/</g, '\\u003c');
 }
 
-function renderShell({ heading, intro, breadcrumbs, bodyHtml, categoriesList }) {
+const SSR_SHELL_CSS = `<style id="sp-ssr-style">
+:root{--sp-bg:#f5f3ef;--sp-surface:#ffffff;--sp-bg2:#edeae3;--sp-text:#18120e;--sp-muted:#5c5248;--sp-subtle:#8c8074;--sp-accent:#e8501a;--sp-border:#ddd8ce}
+html.dark{--sp-bg:#100d0a;--sp-surface:#1a1612;--sp-bg2:#241f19;--sp-text:#f5f3ef;--sp-muted:#a09488;--sp-subtle:#7c7064;--sp-border:#332c24}
+body{margin:0;background:var(--sp-bg);color:var(--sp-text);font-family:"Plus Jakarta Sans",ui-sans-serif,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+.sp-ssr-wrap{min-height:100vh;display:flex;flex-direction:column}
+.sp-ssr-header{position:sticky;top:0;z-index:70;background:var(--sp-surface);border-bottom:1px solid var(--sp-border);box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.sp-ssr-header-in{max-width:1380px;margin:0 auto;padding:0 16px;height:60px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.sp-ssr-logo{display:inline-flex;align-items:center;text-decoration:none}
+.sp-ssr-logo img{height:44px;width:auto;object-fit:contain;display:block}
+.sp-ssr-search{flex:1;max-width:560px;display:none;align-items:center;background:var(--sp-bg2);border:1px solid var(--sp-border);border-radius:9999px;padding:9px 16px;font-size:14px;color:var(--sp-subtle)}
+@media(min-width:768px){.sp-ssr-search{display:flex}}
+.sp-ssr-nav-r{display:flex;align-items:center;gap:14px;font-size:14px;font-weight:500}
+.sp-ssr-nav-r a{color:var(--sp-muted);text-decoration:none}
+.sp-ssr-cats{background:var(--sp-surface);border-bottom:1px solid var(--sp-border);overflow-x:auto}
+.sp-ssr-cats-in{max-width:1380px;margin:0 auto;padding:7px 16px;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.sp-ssr-cat{padding:6px 14px;border-radius:8px;font-size:13px;font-weight:500;text-decoration:none;background:var(--sp-bg2);color:var(--sp-muted)}
+.sp-ssr-cat.is-active{background:var(--sp-accent);color:#fff}
+.sp-ssr-main{flex:1;max-width:1380px;width:100%;margin:0 auto;padding:16px 16px 48px;box-sizing:border-box}
+.sp-ssr-hero{text-align:center;padding:8px 0 22px}
+.sp-ssr-hero h1{margin:0 0 8px;font-size:clamp(22px,3vw,36px);font-weight:800;letter-spacing:-.02em;color:var(--sp-text);line-height:1.2}
+.sp-ssr-hero p{margin:0 auto 12px;max-width:720px;font-size:15px;color:var(--sp-muted);line-height:1.6}
+.sp-ssr-badges{display:flex;flex-wrap:wrap;justify-content:center;gap:12px 24px;font-size:12px;font-weight:600;color:var(--sp-subtle)}
+.sp-ssr-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;list-style:none;padding:0;margin:0 0 32px}
+@media(min-width:768px){.sp-ssr-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}}
+@media(min-width:1024px){.sp-ssr-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.sp-ssr-card{background:var(--sp-surface);border:1px solid var(--sp-border);border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;text-decoration:none;color:inherit}
+.sp-ssr-card-top{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:10px}
+.sp-ssr-icon{width:38px;height:38px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:20px}
+.sp-ssr-card h3{margin:0 0 4px;font-size:14px;font-weight:700;color:var(--sp-text);line-height:1.3}
+.sp-ssr-card p{margin:0;font-size:12px;color:var(--sp-muted);line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sp-ssr-card-foot{margin-top:10px;padding-top:8px;border-top:1px solid var(--sp-border);display:flex;justify-content:space-between;font-size:11px;color:var(--sp-subtle)}
+.sp-ssr-box{background:var(--sp-surface);border:1px solid var(--sp-border);border-radius:14px;padding:24px;margin:0 auto 24px;max-width:1040px;line-height:1.65;color:var(--sp-muted);font-size:14px}
+.sp-ssr-box h2,.sp-ssr-box h3{color:var(--sp-text);margin:18px 0 8px}
+.sp-ssr-box a{color:var(--sp-accent);text-decoration:none}
+.sp-ssr-crumb{font-size:12px;color:var(--sp-subtle);margin-bottom:12px}
+.sp-ssr-crumb a{color:var(--sp-muted);text-decoration:none}
+.sp-ssr-footer{background:var(--sp-surface);border-top:1px solid var(--sp-border);padding:24px 16px;font-size:13px;color:var(--sp-muted)}
+.sp-ssr-footer-in{max-width:1380px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.sp-ssr-footer nav{display:flex;flex-wrap:wrap;gap:14px}
+.sp-ssr-footer a{color:var(--sp-muted);text-decoration:none}
+</style>`;
+
+function renderToolsCardsHtml(items, categoriesList) {
+  return `<ul class="sp-ssr-grid">${items
+    .map((t, idx) => {
+      const catLabel = categoriesList.find((c) => c.id === t.c)?.name || t.c;
+      return `<li><a class="sp-ssr-card" href="/${t.id}"><div><div class="sp-ssr-card-top"><span class="sp-ssr-icon" style="background:${escapeHtml(t.b || '#fff0eb')}">${escapeHtml(t.i || '🛠️')}</span><span style="font-size:11px;font-weight:700;color:${idx < 3 ? '#e8501a' : 'var(--sp-subtle)'}">#${idx + 1}</span></div><h3>${escapeHtml(t.n)}</h3><p>${escapeHtml(t.d)}</p></div><div class="sp-ssr-card-foot"><span>${escapeHtml(catLabel)}</span><span style="color:#e8501a;font-weight:600">Open &rarr;</span></div></a></li>`;
+    })
+    .join('')}</ul>`;
+}
+
+function renderShell({ heading, intro, breadcrumbs, bodyHtml, categoriesList, activeCat = 'all', isHubPage = false, totalCount = 156 }) {
   const navLinks = categoriesList
-    .map((c) => `<a href="${c.id === 'all' ? '/all' : `/${c.id}`}">${escapeHtml(c.name)}</a>`)
-    .join(' | ');
+    .map((c) => `<a class="sp-ssr-cat${activeCat === c.id ? ' is-active' : ''}" href="${c.id === 'all' ? '/' : `/${c.id}`}">${escapeHtml(c.name)}</a>`)
+    .join('');
 
   const crumbHtml = breadcrumbs?.length
-    ? `<nav aria-label="Breadcrumb">${breadcrumbs
+    ? `<nav class="sp-ssr-crumb" aria-label="Breadcrumb">${breadcrumbs
         .map((b) => (b.href ? `<a href="${b.href}">${escapeHtml(b.label)}</a>` : `<span>${escapeHtml(b.label)}</span>`))
         .join(' &rsaquo; ')}</nav>`
     : '';
 
-  return `
-    <header>
-      <a href="/">SonuPix</a>
-      <nav aria-label="Primary">
-        <a href="/">Home</a> | <a href="/all">All Tools</a> | <a href="/blog">Blog</a> | <a href="/about">About</a> | <a href="/contact">Contact</a>
-      </nav>
-      <nav aria-label="Categories">${navLinks}</nav>
+  const accentHeading = isHubPage && heading.startsWith('SonuPix')
+    ? `<span style="color:#e8501a">SonuPix</span>${escapeHtml(heading.slice(7))}`
+    : escapeHtml(heading);
+
+  return `<div class="sp-ssr-wrap">
+    <header class="sp-ssr-header">
+      <div class="sp-ssr-header-in">
+        <a class="sp-ssr-logo" href="/" aria-label="SonuPix Home"><img src="/logo-header.webp" alt="SonuPix" width="144" height="48" /></a>
+        <div class="sp-ssr-search">Search ${totalCount}+ free Image, PDF &amp; web tools...</div>
+        <nav class="sp-ssr-nav-r" aria-label="Primary">
+          <a href="/blog">Blog</a>
+          <a href="/about">About</a>
+        </nav>
+      </div>
+      <nav class="sp-ssr-cats" aria-label="Categories"><div class="sp-ssr-cats-in">${navLinks}</div></nav>
     </header>
-    <main>
+    <main class="sp-ssr-main">
       ${crumbHtml}
-      <h1>${escapeHtml(heading)}</h1>
-      <p>${escapeHtml(intro)}</p>
+      <section class="sp-ssr-hero">
+        <h1>${accentHeading}</h1>
+        <p>${escapeHtml(intro)}</p>
+        ${isHubPage ? `<div class="sp-ssr-badges"><span>&#10003; ${totalCount}+ Free Tools</span><span>&#10003; Image &amp; PDF Suite</span><span>&#10003; Zero Signup</span><span>&#10003; 100% Private</span></div>` : ''}
+      </section>
       ${bodyHtml}
     </main>
-    <footer>
-      <p>&copy; ${new Date().getFullYear()} SonuPix. All rights reserved.</p>
-      <nav aria-label="Footer">
-        <a href="/about">About Us</a> |
-        <a href="/contact">Contact</a> |
-        <a href="/blog">Blog</a> |
-        <a href="/privacy">Privacy Policy</a> |
-        <a href="/terms">Terms of Service</a> |
-        <a href="/disclaimer">Disclaimer</a>
-      </nav>
+    <footer class="sp-ssr-footer">
+      <div class="sp-ssr-footer-in">
+        <span>&copy; ${new Date().getFullYear()} SonuPix Multi Tool Hub. All rights reserved.</span>
+        <nav aria-label="Footer">
+          <a href="/about">About Us</a>
+          <a href="/contact">Contact</a>
+          <a href="/blog">Blog</a>
+          <a href="/privacy">Privacy Policy</a>
+          <a href="/terms">Terms of Service</a>
+          <a href="/disclaimer">Disclaimer</a>
+        </nav>
+      </div>
     </footer>
-  `;
+  </div>`;
 }
 
 function buildHtmlPage({
@@ -111,6 +175,7 @@ function buildHtmlPage({
     );
   }
 
+  html = html.replace(/<\/head>/i, () => `${SSR_SHELL_CSS}</head>`);
   html = html.replace(/<div\s+id="root"><\/div>/i, () => `<div id="root">${rootHtml}</div>`);
   return html;
 }
@@ -181,9 +246,6 @@ let count = 0;
 
 // 1. Homepage (dist/index.html)
 {
-  const toolsListHtml = tools
-    .map((t) => `<li><a href="/${t.id}">${escapeHtml(t.n)}</a> — ${escapeHtml(t.d)}</li>`)
-    .join('\n');
   const categoryListHtml = categories
     .filter((c) => c.id !== 'all')
     .map((c) => {
@@ -252,10 +314,13 @@ let count = 0;
       '@graph': [websiteSchema, orgSchema, webAppSchema, homeCollectionSchema, homeFaqSchema],
     },
     rootHtml: renderShell({
-      heading: `SonuPix Multi Tool Hub – ${tools.length}+ Free Image, PDF & Web Tools`,
-      intro: `Explore ${tools.length}+ free, fast, privacy-first browser tools across Image editing, PDF conversion & editing, SEO, Text & Resume building, Developer utilities, Generators, Social Media helpers, and Calculators.`,
+      heading: 'SonuPix Multi Tool Hub',
+      intro: `Your all-in-one browser suite with ${tools.length}+ free Image, PDF, SEO, Text, Developer & Calculator tools — 100% private with zero signup.`,
       categoriesList: categories,
-      bodyHtml: `<section><h2>Tool Categories</h2><ul>${categoryListHtml}</ul></section><section><h2>All Free Online Tools (${tools.length})</h2><ul>${toolsListHtml}</ul></section><section><h2>Latest Guides & Blog</h2><ul>${blogListHtml}</ul></section>`,
+      activeCat: 'all',
+      isHubPage: true,
+      totalCount: tools.length,
+      bodyHtml: `${renderToolsCardsHtml(tools, categories)}<section class="sp-ssr-box"><h2>Tool Categories</h2><ul>${categoryListHtml}</ul><h2>Latest Guides &amp; Blog</h2><ul>${blogListHtml}</ul></section>`,
     }),
   });
   writeRouteHtml('index.html', homeHtml);
@@ -274,10 +339,6 @@ for (const cat of categories) {
     cat.id === 'all'
       ? `Browse all ${tools.length}+ free online tools on SonuPix Multi Tool Hub including ${sampleNames}. Fast, private, zero signup.`
       : `Use ${catTools.length} free online ${cat.name.toLowerCase()} tools on SonuPix: ${sampleNames}, and more. 100% browser-based.`;
-
-  const listHtml = catTools
-    .map((t) => `<li><a href="/${t.id}">${escapeHtml(t.n)}</a> — ${escapeHtml(t.d)}</li>`)
-    .join('\n');
 
   const html = buildHtmlPage({
     title,
@@ -306,7 +367,10 @@ for (const cat of categories) {
         { label: cat.name },
       ],
       categoriesList: categories,
-      bodyHtml: `<section><h2>${escapeHtml(cat.name)} Tools (${catTools.length})</h2><ul>${listHtml}</ul></section>`,
+      activeCat: cat.id,
+      isHubPage: true,
+      totalCount: tools.length,
+      bodyHtml: renderToolsCardsHtml(catTools, categories),
     }),
   });
   writeRouteHtml(`${cat.id}.html`, html);
@@ -383,7 +447,8 @@ for (const page of staticPages) {
         { label: page.heading },
       ],
       categoriesList: categories,
-      bodyHtml: `<section>${page.body}</section>`,
+      totalCount: tools.length,
+      bodyHtml: `<section class="sp-ssr-box">${page.body}</section>`,
     }),
   });
   writeRouteHtml(`${page.slug}.html`, html);
@@ -418,7 +483,7 @@ for (const tool of tools) {
     .join('\n');
 
   const bodyHtml = `
-    <section>
+    <section class="sp-ssr-box">
       <h2>About ${escapeHtml(tool.n)}</h2>
       ${seoProfile.aboutParagraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('\n')}
       <h2>Popular Use Cases</h2>
@@ -427,9 +492,9 @@ for (const tool of tools) {
       <ol>${stepsHtml}</ol>
       <h2>Frequently Asked Questions</h2>
       ${faqsHtml}
+      ${blogPost ? `<h2>${escapeHtml(blogPost.title)}</h2><div>${blogPost.content}</div>` : ''}
+      ${relatedHtml ? `<h2>Related ${escapeHtml(categoryName)} Tools</h2><ul>${relatedHtml}</ul>` : ''}
     </section>
-    ${blogPost ? `<section><h2>${escapeHtml(blogPost.title)}</h2><div>${blogPost.content}</div></section>` : ''}
-    ${relatedHtml ? `<section><h2>Related ${escapeHtml(categoryName)} Tools</h2><ul>${relatedHtml}</ul></section>` : ''}
   `;
 
   const schema = {
@@ -496,6 +561,8 @@ for (const tool of tools) {
         { label: tool.n },
       ],
       categoriesList: categories,
+      activeCat: tool.c,
+      totalCount: tools.length,
       bodyHtml,
     }),
   });
@@ -538,7 +605,8 @@ for (const tool of tools) {
         { label: 'Blog' },
       ],
       categoriesList: categories,
-      bodyHtml: `<section>${postsHtml}</section>`,
+      totalCount: tools.length,
+      bodyHtml: `<section class="sp-ssr-box">${postsHtml}</section>`,
     }),
   });
   writeRouteHtml('blog.html', blogIndexHtml);
@@ -585,7 +653,8 @@ for (const post of blogPosts) {
         { label: post.title },
       ],
       categoriesList: categories,
-      bodyHtml: `<article><div>${post.content}</div>${
+      totalCount: tools.length,
+      bodyHtml: `<article class="sp-ssr-box"><div>${post.content}</div>${
         relatedTool
           ? `<p>Related Tool: <a href="/${relatedTool.id}">${escapeHtml(relatedTool.n)}</a></p>`
           : ''
@@ -610,7 +679,8 @@ for (const post of blogPosts) {
       heading: 'Page Not Found',
       intro: 'The requested page could not be found. Browse our free online tools from the homepage.',
       categoriesList: categories,
-      bodyHtml: `<p><a href="/">Return to SonuPix Home</a></p>`,
+      totalCount: tools.length,
+      bodyHtml: `<section class="sp-ssr-box"><p><a href="/">Return to SonuPix Home</a></p></section>`,
     }),
   });
   writeRouteHtml('404.html', notFoundHtml);
