@@ -149,7 +149,7 @@ async function warmupRmbgSession(isMobile: boolean): Promise<void> {
     const dummyTensor = new Tensor("float32", reusableRmbgInput, [1, 3, 1024, 1024]);
     await withTimeout(
       rmbgModel({ [inputName]: dummyTensor }),
-      isMobile ? 3500 : 2200,
+      isMobile ? 4500 : 2800,
       "RMBG WebGPU warmup timeout"
     );
     rmbgWarmed = true;
@@ -294,7 +294,7 @@ async function runRmbgDirect(
     }
   };
 
-  const gpuTimeout = isMobile ? 1500 : 2400;
+  const gpuTimeout = isMobile ? 4500 : 3200;
   let res =
     rmbgDevice === "webgpu"
       ? await withTimeout(runOnce(), gpuTimeout, "RMBG WebGPU timeout").catch(async () => {
@@ -316,6 +316,7 @@ async function runRmbgDirect(
   let maxV = -Infinity;
   for (let i = 0; i < rawData.length; i++) {
     const v = rawData[i];
+    if (!Number.isFinite(v)) continue;
     if (v < minV) minV = v;
     if (v > maxV) maxV = v;
   }
@@ -324,12 +325,13 @@ async function runRmbgDirect(
     const useMinMax = maxV < 0.88 || minV > 0.08;
     const invSpan = 1 / (maxV - minV);
     for (let i = 0; i < rawData.length; i++) {
-      const v = useMinMax ? (rawData[i] - minV) * invSpan : rawData[i];
+      const raw = Number.isFinite(rawData[i]) ? rawData[i] : 0;
+      const v = useMinMax ? (raw - minV) * invSpan : raw;
       out[i] = v < 0 ? 0 : v > 1 ? 1 : v;
     }
   } else {
     for (let i = 0; i < rawData.length; i++) {
-      const v = rawData[i];
+      const v = Number.isFinite(rawData[i]) ? rawData[i] : 0;
       out[i] = v < 0 ? 0 : v > 1 ? 1 : v;
     }
   }

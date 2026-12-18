@@ -1351,22 +1351,45 @@ export function fuseSegmentationSignals(
       const r = rmbg[i];
       const m = modnet[i];
       const lowM = r < m ? r : m;
-      if (isPortraitNoMp && m < 0.14 && r < 0.78) {
-        // Suppress wall shadows & clutter when MODNet strongly marks background on unassisted portrait
-        const weakR = r * smoothRamp(r, 0.52, 0.78);
-        fused[i] = lowM * 0.55 + weakR * 0.45;
-      } else {
-        const avgBlend = Math.max(r, r * 0.72 + m * 0.28);
-        const hiBlend = Math.max(r, m * 0.95);
-        const wLo = smoothRamp(lowM, 0.16, 0.36);
-        const wHi = smoothRamp(r, 0.64, 0.88);
-        const loVal = lowM * 0.45 + r * 0.55;
-        let outVal = (loVal * (1 - wLo) + avgBlend * wLo) * (1 - wHi) + hiBlend * wHi;
-        if (outVal < 0.36) {
-          outVal *= smoothRamp(outVal, 0.14, 0.36);
-        }
-        fused[i] = outVal;
+
+      // Smoothly suppress clear background wall shadows when both models agree low
+      const mBgWeight = isPortraitNoMp ? 1 - smoothRamp(m, 0.06, 0.24) : 0;
+      const rStrongRescue = smoothRamp(r, 0.48, 0.72);
+      const suppressedR = r * smoothRamp(r, 0.22, 0.52);
+
+      const avgBlend = Math.max(r, r * 0.72 + m * 0.28);
+      const hiBlend = Math.max(r, m * 0.96);
+      const wLo = smoothRamp(lowM, 0.14, 0.34);
+      const wHi = smoothRamp(r, 0.60, 0.86);
+      const loVal = lowM * 0.42 + suppressedR * 0.58;
+      let outVal = (loVal * (1 - wLo) + avgBlend * wLo) * (1 - wHi) + hiBlend * wHi;
+
+      // Preserve confident RMBG subject regions (hands, dark coats, bags, props, hair) when MODNet drops them
+      const rmbgFloor = r * rStrongRescue;
+      if (rmbgFloor > outVal) {
+        outVal = rmbgFloor;
       }
+
+      // Suppress weak/shadowy RMBG false positives where MODNet strongly sees empty portrait background
+      if (mBgWeight > 0.02 && rStrongRescue < 0.98) {
+        const bgShadowVal = lowM * 0.45 + r * smoothRamp(r, 0.46, 0.70) * 0.55;
+        const killW = mBgWeight * (1 - rStrongRescue);
+        outVal = outVal * (1 - killW) + bgShadowVal * killW;
+      }
+
+      // Preserve confident MODNet portrait torso/face contours when RMBG weakens on same-color clothes
+      if (isPortraitNoMp && m >= 0.64 && r >= 0.12) {
+        const rGate = smoothRamp(r, 0.10, 0.30);
+        const modSupport = (r * 0.32 + m * 0.68) * smoothRamp(m, 0.62, 0.86) * rGate;
+        if (modSupport > outVal) {
+          outVal = modSupport;
+        }
+      }
+
+      if (outVal < 0.34) {
+        outVal *= smoothRamp(outVal, 0.12, 0.34);
+      }
+      fused[i] = outVal;
     }
   } else if (rmbg) {
     if (hasHuman && hairProb && clothesProb && faceProb && humanProb) {
@@ -1745,7 +1768,10 @@ export function fuseSegmentationSignals(
         }
       }
     } else {
-      fused.set(modnet);
+      for (let i = 0; i < total; i++) {
+        const m = modnet[i];
+        fused[i] = m < 0.36 ? m * smoothRamp(m, 0.14, 0.36) : m;
+      }
     }
   }
 

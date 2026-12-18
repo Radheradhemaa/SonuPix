@@ -349,13 +349,26 @@ export async function removePassportBackground(
       throw new Error("Invalid image dimensions.");
     }
 
+    const mobileMaxCanvas =
+      typeof navigator !== "undefined" &&
+      /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)
+        ? 1800
+        : 3200;
+    const safeScale = Math.min(1, mobileMaxCanvas / Math.max(w, h));
+    const outW = Math.max(1, Math.round(w * safeScale));
+    const outH = Math.max(1, Math.round(h * safeScale));
+
     const fullCanvas = document.createElement("canvas");
-    fullCanvas.width = w;
-    fullCanvas.height = h;
+    fullCanvas.width = outW;
+    fullCanvas.height = outH;
     const fullCtx = fullCanvas.getContext("2d", { willReadFrequently: true });
     if (!fullCtx) throw new Error("Canvas context unavailable.");
-    fullCtx.drawImage(element, 0, 0, w, h);
-    const fullPixelsBase = new Uint8ClampedArray(fullCtx.getImageData(0, 0, w, h).data);
+    if (safeScale < 1) {
+      fullCtx.imageSmoothingEnabled = true;
+      fullCtx.imageSmoothingQuality = "high";
+    }
+    fullCtx.drawImage(element, 0, 0, outW, outH);
+    const fullPixelsBase = new Uint8ClampedArray(fullCtx.getImageData(0, 0, outW, outH).data);
 
     const workScale = Math.min(1, 512 / Math.max(w, h));
     const workW = Math.max(1, Math.round(w * workScale));
@@ -412,12 +425,15 @@ export async function removePassportBackground(
     if (!bundle) {
       onProgress?.("Removing background...");
 
+      const isMobileUa =
+        typeof navigator !== "undefined" &&
+        /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
       const modnetPromise = requestServerMaskRaw(
         "/api/remove-bg/modnet",
         apiPixels,
         apiW,
         apiH,
-        6000
+        isMobileUa ? 12000 : 7000
       );
       const mpPromise = segmentHumanPartsForAlign(workCanvas).catch(() => null);
 
@@ -482,9 +498,9 @@ export async function removePassportBackground(
           apiPixels,
           apiW,
           apiH,
-          22000
+          isMobileUa ? 28000 : 22000
         );
-        if (!rmbgRes && (!modnetRes || severeModDrop)) {
+        if (!rmbgRes && (!modnetRes || !mpRes || severeModDrop)) {
           onProgress?.("Switching to local fallback...");
           return await runClientBgRemovalFallback(
             imageInput,
@@ -502,8 +518,8 @@ export async function removePassportBackground(
 
     onProgress?.("Refining edges...");
     const blob = await renderMatteBlob(
-      w,
-      h,
+      outW,
+      outH,
       workW,
       workH,
       workPixels,

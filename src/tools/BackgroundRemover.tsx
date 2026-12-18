@@ -675,18 +675,39 @@ export default function BackgroundRemover() {
         const natW = origImg.naturalWidth || origImg.width;
         const natH = origImg.naturalHeight || origImg.height;
         originalImgRef.current = origImg;
-        setImageDims({ width: natW, height: natH });
+
+        const isSmallViewport = typeof window !== 'undefined' && window.innerWidth < 768;
+        const maxTouchDim = isSmallViewport ? 1600 : 2400;
+        const touchScale = Math.min(1, maxTouchDim / Math.max(natW, natH));
+        const touchW = Math.max(1, Math.round(natW * touchScale));
+        const touchH = Math.max(1, Math.round(natH * touchScale));
+        setImageDims({ width: touchW, height: touchH });
 
         if (!workCanvasRef.current) {
           workCanvasRef.current = document.createElement('canvas');
         }
         const workCanvas = workCanvasRef.current;
-        workCanvas.width = natW;
-        workCanvas.height = natH;
+        workCanvas.width = touchW;
+        workCanvas.height = touchH;
         const workCtx = workCanvas.getContext('2d');
         if (!workCtx) return;
 
-        workRestorePatternRef.current = workCtx.createPattern(origImg, 'no-repeat');
+        if (touchW !== natW || touchH !== natH) {
+          const scaledOrig = document.createElement('canvas');
+          scaledOrig.width = touchW;
+          scaledOrig.height = touchH;
+          const sCtx = scaledOrig.getContext('2d');
+          if (sCtx) {
+            sCtx.imageSmoothingEnabled = true;
+            sCtx.imageSmoothingQuality = 'high';
+            sCtx.drawImage(origImg, 0, 0, touchW, touchH);
+            workRestorePatternRef.current = workCtx.createPattern(scaledOrig, 'no-repeat');
+          } else {
+            workRestorePatternRef.current = workCtx.createPattern(origImg, 'no-repeat');
+          }
+        } else {
+          workRestorePatternRef.current = workCtx.createPattern(origImg, 'no-repeat');
+        }
 
         const currentImg = new Image();
         await new Promise(resolve => {
@@ -698,13 +719,13 @@ export default function BackgroundRemover() {
 
         workCtx.save();
         workCtx.globalCompositeOperation = 'source-over';
-        workCtx.clearRect(0, 0, natW, natH);
+        workCtx.clearRect(0, 0, touchW, touchH);
         workCtx.imageSmoothingEnabled = true;
         workCtx.imageSmoothingQuality = 'high';
-        workCtx.drawImage(currentImg, 0, 0, natW, natH);
+        workCtx.drawImage(currentImg, 0, 0, touchW, touchH);
         workCtx.restore();
 
-        syncDisplayCanvas(natW, natH);
+        syncDisplayCanvas(touchW, touchH);
       };
       initTouchup();
       return () => { isMounted = false; };
