@@ -21,6 +21,7 @@ const passportBlobCache = new Map<string, Blob>();
 const MAX_CACHE_ITEMS = 4;
 
 let passportPreloadPromise: Promise<void> | null = null;
+let passportServerApiUnavailable = false;
 
 /**
  * Lightweight pre-warm specifically for Passport Photo Maker:
@@ -32,7 +33,16 @@ export function preloadPassportSegmentation(): Promise<void> {
   passportPreloadPromise = (async () => {
     try {
       await Promise.allSettled([
-        fetch("/api/remove-bg/warmup", { method: "POST" }).catch(() => null),
+        passportServerApiUnavailable
+          ? Promise.resolve(null)
+          : fetch("/api/remove-bg/warmup", { method: "POST" })
+              .then((r) => {
+                if (r.status === 404 || r.status === 405) {
+                  passportServerApiUnavailable = true;
+                }
+                return null;
+              })
+              .catch(() => null),
         preloadAutoAlignDetector().catch(() => null),
         (async () => {
           if (typeof document !== "undefined") {
@@ -143,6 +153,7 @@ async function requestServerMaskRaw(
   height: number,
   timeoutMs: number
 ): Promise<RawMatteResult | null> {
+  if (passportServerApiUnavailable) return null;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -161,6 +172,10 @@ async function requestServerMaskRaw(
       body: payload,
       signal: controller.signal,
     });
+    if (res.status === 404 || res.status === 405) {
+      passportServerApiUnavailable = true;
+      return null;
+    }
     if (!res.ok) return null;
 
     const contentType = res.headers.get("content-type") || "";
@@ -356,8 +371,8 @@ export async function removePassportBackground(
     workCtx.drawImage(element, 0, 0, workW, workH);
     const workPixels = workCtx.getImageData(0, 0, workW, workH).data;
 
-    // Raw RGBA at <= 352px matches MODNet's native input cap with zero PNG encode/decode latency
-    const apiScale = Math.min(1, 352 / Math.max(w, h));
+    // Raw RGBA at <= 512px gives sharp passport hair/collar/hat detail with minimal IPC latency
+    const apiScale = Math.min(1, 512 / Math.max(w, h));
     const apiW = Math.max(1, Math.round(w * apiScale));
     const apiH = Math.max(1, Math.round(h * apiScale));
     let apiPixels: Uint8ClampedArray;
@@ -408,27 +423,6 @@ export async function removePassportBackground(
 
       const [modnetRes, mpMasks] = await Promise.all([modnetPromise, mpPromise]);
 
-      let rmbgRes: RawMatteResult | null = null;
-      if (!modnetRes) {
-        rmbgRes = await requestServerMaskRaw(
-          "/api/remove-bg/rmbg",
-          apiPixels,
-          apiW,
-          apiH,
-          15000
-        );
-        if (!rmbgRes) {
-          onProgress?.("Switching to local fallback...");
-          return await runClientBgRemovalFallback(
-            imageInput,
-            onProgress,
-            _forceWhiteBackground,
-            _highPrecisionBoundary,
-            options
-          );
-        }
-      }
-
       const mpRes: HumanSemanticMasks | null = mpMasks
         ? {
             width: mpMasks.width,
@@ -441,6 +435,66 @@ export async function removePassportBackground(
             others: new Float32Array(mpMasks.others),
           }
         : null;
+
+      let shouldFetchRmbg = !modnetRes || !mpRes;
+      let severeModDrop = false;
+      if (!shouldFetchRmbg && modnetRes && mpRes) {
+        let strongHuman = 0;
+        let missedHuman = 0;
+        let othersCount = 0;
+        let uncertainMod = 0;
+        let samples = 0;
+        for (let my = 0; my < mpRes.height; my += 2) {
+          const sy = Math.min(modnetRes.height - 1, Math.floor(((my + 0.5) * modnetRes.height) / Math.max(1, mpRes.height)));
+          const mRow = my * mpRes.width;
+          const modRow = sy * modnetRes.width;
+          for (let mx = 0; mx < mpRes.width; mx += 2) {
+            const mi = mRow + mx;
+            const humanSum = mpRes.hair[mi] + mpRes.bodySkin[mi] + mpRes.faceSkin[mi] + mpRes.clothes[mi];
+            const sx = Math.min(modnetRes.width - 1, Math.floor(((mx + 0.5) * modnetRes.width) / Math.max(1, mpRes.width)));
+            const mv = modnetRes.data[modRow + sx];
+            if (mv > 0.12 && mv < 0.78) uncertainMod++;
+            if (mpRes.others[mi] >= 0.30) othersCount++;
+            if (humanSum >= 0.55) {
+              strongHuman++;
+              if (mv < 0.35) missedHuman++;
+            }
+            samples++;
+          }
+        }
+        const missedFrac = strongHuman >= 16 ? missedHuman / strongHuman : 0;
+        const uncertainFrac = samples > 0 ? uncertainMod / samples : 0;
+        if (
+          strongHuman < 16 ||
+          missedFrac >= 0.06 ||
+          uncertainFrac >= 0.08 ||
+          (samples > 0 && othersCount / samples >= 0.01)
+        ) {
+          shouldFetchRmbg = true;
+          severeModDrop = missedFrac >= 0.14;
+        }
+      }
+
+      let rmbgRes: RawMatteResult | null = null;
+      if (shouldFetchRmbg) {
+        rmbgRes = await requestServerMaskRaw(
+          "/api/remove-bg/rmbg",
+          apiPixels,
+          apiW,
+          apiH,
+          22000
+        );
+        if (!rmbgRes && (!modnetRes || severeModDrop)) {
+          onProgress?.("Switching to local fallback...");
+          return await runClientBgRemovalFallback(
+            imageInput,
+            onProgress,
+            _forceWhiteBackground,
+            _highPrecisionBoundary,
+            { ...options, engine: "strict_subject" }
+          );
+        }
+      }
 
       bundle = { rmbgRes, modnetRes, mpRes };
       cacheBounded(passportModelCache, fingerprint, bundle);

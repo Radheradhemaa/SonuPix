@@ -32,6 +32,7 @@ let lastModnetInferMs = 0;
 let lastMpInferMs = 0;
 let preloadPromise: Promise<void> | null = null;
 let activeJobCount = 0;
+let serverApiUnavailable = false;
 
 async function requestServerMatteRaw(
   endpoint: "/api/remove-bg/modnet" | "/api/remove-bg/rmbg",
@@ -40,6 +41,7 @@ async function requestServerMatteRaw(
   height: number,
   timeoutMs: number
 ): Promise<MatteBufferResult> {
+  if (serverApiUnavailable) return null;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -58,6 +60,10 @@ async function requestServerMatteRaw(
       body: payload,
       signal: controller.signal,
     });
+    if (res.status === 404 || res.status === 405) {
+      serverApiUnavailable = true;
+      return null;
+    }
     if (!res.ok) return null;
 
     const mw = Number(res.headers.get("x-mask-width"));
@@ -709,7 +715,14 @@ export const ensurePreloaded = async () => {
 
     // Pre-warm server-side MODNet & lightweight local MediaPipe without stalling CPU/bandwidth on 44MB browser WASM
     await Promise.allSettled([
-      fetch("/api/remove-bg/warmup", { method: "POST" }).catch(() => null),
+      serverApiUnavailable
+        ? Promise.resolve(null)
+        : fetch("/api/remove-bg/warmup", { method: "POST" })
+            .then((r) => {
+              if (r.status === 404 || r.status === 405) serverApiUnavailable = true;
+              return null;
+            })
+            .catch(() => null),
       mpTask,
     ]);
   })().catch(() => {
@@ -882,57 +895,103 @@ function downscaleRgbaFast(
 
 function shouldRescueWithRmbg(
   modRes: MatteBufferResult,
-  mpRes: MpSegmentResult
+  mpRes: MpSegmentResult,
+  engine: BgRemovalOptions["engine"] = "auto"
 ): boolean {
-  if (!mpRes || mpRes.hasHuman === false || !mpRes.masks) return true;
-  const { hair, bodySkin, faceSkin, clothes } = mpRes.masks;
+  if (engine === "strict_subject" || engine === "rmbg" || engine === "isnet") {
+    return true;
+  }
+  if (!modRes || !mpRes || mpRes.hasHuman === false || !mpRes.masks) return true;
+
+  const { hair, bodySkin, faceSkin, clothes, others, width: mw, height: mh } = mpRes.masks;
   const hArr = new Float32Array(hair);
   const bArr = new Float32Array(bodySkin);
   const fArr = new Float32Array(faceSkin);
   const cArr = new Float32Array(clothes);
+  const oArr = new Float32Array(others);
+
+  const { width: w, height: h, buffer } = modRes;
+  const arr = new Float32Array(buffer);
+
   let coreHits = 0;
   let coreSamples = 0;
-  for (let i = 0; i < hArr.length; i += 4) {
-    if (hArr[i] + bArr[i] + fArr[i] + cArr[i] >= 0.36) coreHits++;
-    coreSamples++;
+  let strongMpHuman = 0;
+  let modMissedHuman = 0;
+  let mpOthersHits = 0;
+
+  for (let my = 0; my < mh; my += 2) {
+    const sy = Math.min(h - 1, Math.floor(((my + 0.5) * h) / Math.max(1, mh)));
+    const mRow = my * mw;
+    const modRow = sy * w;
+    for (let mx = 0; mx < mw; mx += 2) {
+      const mi = mRow + mx;
+      const humanSum = hArr[mi] + bArr[mi] + fArr[mi] + cArr[mi];
+      if (humanSum >= 0.36) coreHits++;
+      if (oArr[mi] >= 0.30) mpOthersHits++;
+      if (humanSum >= 0.55) {
+        strongMpHuman++;
+        const sx = Math.min(w - 1, Math.floor(((mx + 0.5) * w) / Math.max(1, mw)));
+        if (arr[modRow + sx] < 0.32) modMissedHuman++;
+      }
+      coreSamples++;
+    }
   }
+
   if (coreSamples === 0 || coreHits / coreSamples < 0.012) {
     return true;
   }
+  // Accessories, hats, bags, held props, or pets in MediaPipe `others` channel
+  if (mpOthersHits / coreSamples >= 0.01) {
+    return true;
+  }
+  // MODNet dropped a noticeable portion of MediaPipe-detected human body/clothes/hair
+  if (strongMpHuman >= 16 && modMissedHuman / strongMpHuman >= 0.06) {
+    return true;
+  }
 
-  if (!modRes) return true;
-  const { width: w, height: h, buffer } = modRes;
-  const arr = new Float32Array(buffer);
   const topEndY = Math.floor(h * 0.55);
   const botStartY = Math.floor(h * 0.65);
   let topFg = 0;
   let topCnt = 0;
   let botFg = 0;
   let botCnt = 0;
-  for (let y = 0; y < topEndY; y += 2) {
+  let uncertainCnt = 0;
+  let totalModSamples = 0;
+  let totalModFg = 0;
+
+  for (let y = 0; y < h; y += 2) {
     const row = y * w;
+    const inTop = y < topEndY;
+    const inBot = y >= botStartY;
     for (let x = 0; x < w; x += 2) {
-      if (arr[row + x] >= 0.45) topFg++;
-      topCnt++;
+      const v = arr[row + x];
+      if (v >= 0.45) totalModFg++;
+      if (v > 0.15 && v < 0.78) uncertainCnt++;
+      totalModSamples++;
+      if (inTop) {
+        if (v >= 0.45) topFg++;
+        topCnt++;
+      } else if (inBot) {
+        if (v >= 0.45) botFg++;
+        botCnt++;
+      }
     }
   }
-  for (let y = botStartY; y < h; y += 2) {
-    const row = y * w;
-    for (let x = 0; x < w; x += 2) {
-      if (arr[row + x] >= 0.45) botFg++;
-      botCnt++;
-    }
+
+  if (totalModSamples > 0 && uncertainCnt / totalModSamples >= 0.08) {
+    return true;
   }
+  if (totalModSamples > 0 && totalModFg / totalModSamples < 0.04) {
+    return true;
+  }
+
   const topFrac = topCnt > 0 ? topFg / topCnt : 0;
   const botFrac = botCnt > 0 ? botFg / botCnt : 0;
-  // Rescue if head/face is present at top but bottom torso/light shirt dropped out
   return topFrac >= 0.04 && botFrac < 0.07;
 }
 
 /**
- * Waits for RMBG-1.4, MODNet, and MediaPipe concurrently within a tight ~1s budget.
- * - On WebGPU or fast CPU: all 3 models fuse cleanly inside ~0.3-0.75s.
- * - Exits the instant all 3 models complete (Promise.all), never sleeping unnecessarily.
+ * Waits for RMBG-1.4, MODNet, and MediaPipe concurrently within budget.
  */
 async function collectModelsWithinBudget(
   rmbgPromise: Promise<MatteBufferResult>,
@@ -941,7 +1000,8 @@ async function collectModelsWithinBudget(
   baseDeadline: number,
   nonHumanDeadline: number,
   canSkipSlowRmbgWait: boolean,
-  minRmbgWaitDeadline: number
+  minRmbgWaitDeadline: number,
+  engine: BgRemovalOptions["engine"] = "auto"
 ): Promise<{
   rmbgRes: MatteBufferResult;
   modnetRes: MatteBufferResult;
@@ -999,7 +1059,7 @@ async function collectModelsWithinBudget(
     if (remainingMs > 10) {
       const fastHumanExit = canSkipSlowRmbgWait
         ? Promise.all([pM, pP]).then(async () => {
-            if (!modnetVal || shouldRescueWithRmbg(modnetVal, mpVal)) {
+            if (!modnetVal || shouldRescueWithRmbg(modnetVal, mpVal, engine)) {
               return new Promise<void>(() => {});
             }
             const waitLeft = minRmbgWaitDeadline - Date.now();
@@ -1020,18 +1080,24 @@ async function collectModelsWithinBudget(
     }
   }
 
-  // Tiny grace for MediaPipe if still finishing so human vs object classification is accurate
+  // Give MediaPipe enough grace to finish cold WASM loads so human vs object & part protections stay accurate
   if (!mpDone) {
-    await Promise.race([pP, new Promise<void>((resolve) => setTimeout(resolve, 60))]);
+    await Promise.race([pP, new Promise<void>((resolve) => setTimeout(resolve, 450))]);
   }
 
-  // For non-human objects, uncertain human silhouettes, or dropped light-shirt torsos, give RMBG-1.4 extra headroom
-  if (!rmbgDone && shouldRescueWithRmbg(modnetVal, mpVal)) {
-    const deadline = mpVal ? nonHumanDeadline : Math.min(nonHumanDeadline, baseDeadline + 350);
+  // For strict_subject, non-human objects, uncertain human silhouettes, or dropped parts, give RMBG-1.4 extra headroom
+  if (!rmbgDone && shouldRescueWithRmbg(modnetVal, mpVal, engine)) {
+    const deadline = mpVal || engine === "strict_subject" || engine === "rmbg" || engine === "isnet"
+      ? nonHumanDeadline
+      : Math.min(nonHumanDeadline, baseDeadline + 650);
     const extraMs = deadline - Date.now();
     if (extraMs > 15) {
+      const waitTasks: Promise<unknown>[] = [pR];
+      if (!mpDone) {
+        waitTasks.push(Promise.race([pP, new Promise<void>((resolve) => setTimeout(resolve, 1800))]));
+      }
       await Promise.race([
-        pR,
+        Promise.all(waitTasks),
         new Promise<void>((resolve) => setTimeout(resolve, extraMs)),
       ]);
     }
@@ -1081,6 +1147,7 @@ async function removeBackgroundInternal(
   void ensurePreloaded();
 
   const {
+    engine = "auto",
     isolateMainSubject = true,
     severTouchingObjects = true,
     objectStrictness = 82,
@@ -1089,8 +1156,9 @@ async function removeBackgroundInternal(
     backgroundColor,
   } = options;
 
+  const shouldEagerRmbg = engine === "strict_subject" || engine === "rmbg" || engine === "isnet";
   const resolvedBgColor = backgroundColor || (forceWhiteBackground ? "#FFFFFF" : null);
-  const maskOptKey = `${isolateMainSubject ? 1 : 0}:${severTouchingObjects ? 1 : 0}:${objectStrictness}:${removeBackgroundNoise ? 1 : 0}:${decontaminateHalos ? 1 : 0}`;
+  const maskOptKey = `${engine}:${isolateMainSubject ? 1 : 0}:${severTouchingObjects ? 1 : 0}:${objectStrictness}:${removeBackgroundNoise ? 1 : 0}:${decontaminateHalos ? 1 : 0}`;
   const optKey = `${maskOptKey}:${resolvedBgColor ?? "none"}`;
   const inputKey =
     typeof HTMLCanvasElement !== "undefined" && imageInput instanceof HTMLCanvasElement
@@ -1145,12 +1213,12 @@ async function removeBackgroundInternal(
   const budgetWindowMs = 1500;
   const baseDeadline = startTime + budgetWindowMs;
   const minRmbgWaitDeadline = startTime + 1500;
-  const nonHumanDeadline = startTime + 16000;
+  const nonHumanDeadline = startTime + 24000;
   onProgress("Analyzing Subject & Edges...");
 
   const maxSafeDim = mobile ? 896 : 1120;
   const workMax = mobile ? 448 : 512;
-  const modMax = 352;
+  const modMax = mobile ? 448 : 512;
   const rmbgApiMax = 512;
 
   const rWorker = getRmbgWorker();
@@ -1170,7 +1238,9 @@ async function removeBackgroundInternal(
       const matteJobId = ++jobCounter;
 
       try {
-        const cachedModels = inputKey ? modelOutputCache.get(inputKey) : undefined;
+        const cachedRaw = inputKey ? modelOutputCache.get(inputKey) : undefined;
+        const cachedModels =
+          cachedRaw && (!shouldEagerRmbg || cachedRaw.rmbgRes) ? cachedRaw : undefined;
         if (cachedModels) {
           const prepareCachedPromise = new Promise<void>((resolve, reject) => {
             matteJobs.set(matteJobId, { resolve: () => resolve(), reject });
@@ -1381,14 +1451,7 @@ async function removeBackgroundInternal(
           return p;
         };
 
-        const rmbgPromise: Promise<MatteBufferResult> = Promise.all([
-          mpPromise,
-          modnetPromise,
-          rmbgRgbaReady,
-        ]).then(async ([mpRes, modRes, rRgba]) => {
-          if (!shouldRescueWithRmbg(modRes, mpRes)) {
-            return null;
-          }
+        const runRmbgRequest = async (rRgba: Uint8ClampedArray | null): Promise<MatteBufferResult> => {
           const srcRgba = rRgba ?? rmbgRgba ?? modRgba;
           if (!srcRgba) return null;
           const rw = srcRgba === modRgba ? modW : rmbgApiW;
@@ -1398,11 +1461,22 @@ async function removeBackgroundInternal(
             srcRgba,
             rw,
             rh,
-            14000
+            22000
           );
           if (serverRmbg) return serverRmbg;
           return await dispatchLocalRmbgFallback(srcRgba, rw, rh);
-        });
+        };
+
+        const rmbgPromise: Promise<MatteBufferResult> = shouldEagerRmbg
+          ? rmbgRgbaReady.then((rRgba) => runRmbgRequest(rRgba))
+          : Promise.all([mpPromise, modnetPromise, rmbgRgbaReady]).then(
+              async ([mpRes, modRes, rRgba]) => {
+                if (!shouldRescueWithRmbg(modRes, mpRes, engine)) {
+                  return null;
+                }
+                return await runRmbgRequest(rRgba);
+              }
+            );
 
         // Wait for tiny bitmap snapshots before transferring baseBitmap to matteWorker
         const matteBmp = await Promise.all([
@@ -1439,7 +1513,8 @@ async function removeBackgroundInternal(
             baseDeadline,
             nonHumanDeadline,
             canSkipSlowRmbgWait,
-            minRmbgWaitDeadline
+            minRmbgWaitDeadline,
+            engine
           ),
           preparePromise,
         ]);
@@ -1577,7 +1652,9 @@ async function removeBackgroundInternal(
     let modnetRes: MatteBufferResult = null;
     let mpMasks: TransferableMpMasks | null = null;
 
-    const cachedModels = inputKey ? modelOutputCache.get(inputKey) : undefined;
+    const cachedRaw = inputKey ? modelOutputCache.get(inputKey) : undefined;
+    const cachedModels =
+      cachedRaw && (!shouldEagerRmbg || cachedRaw.rmbgRes) ? cachedRaw : undefined;
     if (cachedModels) {
       rmbgRes = cloneMatteRes(cachedModels.rmbgRes);
       modnetRes = cloneMatteRes(cachedModels.modnetRes);
@@ -1681,23 +1758,27 @@ async function removeBackgroundInternal(
         return p;
       };
 
-      const rmbgPromise = Promise.all([mpPromise, modnetPromise]).then(
-        async ([mpRes, modRes]) => {
-          if (!shouldRescueWithRmbg(modRes, mpRes)) {
-            return null;
-          }
-          const rmbgBuf = downscaleRgbaFast(fullPixels, w, h, rmbgApiW, rmbgApiH);
-          const serverRmbg = await requestServerMatteRaw(
-            "/api/remove-bg/rmbg",
-            new Uint8ClampedArray(rmbgBuf),
-            rmbgApiW,
-            rmbgApiH,
-            14000
-          );
-          if (serverRmbg) return serverRmbg;
-          return await dispatchRmbgMobile(rmbgBuf, rmbgApiW, rmbgApiH);
-        }
-      );
+      const runRmbgMobileRequest = async (): Promise<MatteBufferResult> => {
+        const rmbgBuf = downscaleRgbaFast(fullPixels, w, h, rmbgApiW, rmbgApiH);
+        const serverRmbg = await requestServerMatteRaw(
+          "/api/remove-bg/rmbg",
+          new Uint8ClampedArray(rmbgBuf),
+          rmbgApiW,
+          rmbgApiH,
+          22000
+        );
+        if (serverRmbg) return serverRmbg;
+        return await dispatchRmbgMobile(rmbgBuf, rmbgApiW, rmbgApiH);
+      };
+
+      const rmbgPromise = shouldEagerRmbg
+        ? runRmbgMobileRequest()
+        : Promise.all([mpPromise, modnetPromise]).then(async ([mpRes, modRes]) => {
+            if (!shouldRescueWithRmbg(modRes, mpRes, engine)) {
+              return null;
+            }
+            return await runRmbgMobileRequest();
+          });
 
       // Compute workBuffer while AI workers are running concurrently
       let workBufferPre: ArrayBuffer | null = null;
@@ -1712,7 +1793,8 @@ async function removeBackgroundInternal(
         baseDeadline,
         nonHumanDeadline,
         canSkipSlowRmbgWait,
-        minRmbgWaitDeadline
+        minRmbgWaitDeadline,
+        engine
       );
 
       rmbgRes = collected.rmbgRes;

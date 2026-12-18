@@ -17,9 +17,16 @@ let modnetWarmed = false;
 export function getModnet(): Promise<LoadedModel> {
   if (!modnetPromise) {
     modnetPromise = (async () => {
-      const model = await AutoModel.from_pretrained("Xenova/modnet", {
-        dtype: "q8",
-      });
+      let model: Awaited<ReturnType<typeof AutoModel.from_pretrained>>;
+      try {
+        model = await AutoModel.from_pretrained("Xenova/modnet", {
+          dtype: "fp32",
+        });
+      } catch {
+        model = await AutoModel.from_pretrained("Xenova/modnet", {
+          dtype: "fp16",
+        });
+      }
       return { model };
     })().catch((err) => {
       modnetPromise = null;
@@ -50,8 +57,8 @@ export function getRmbg(): Promise<LoadedModel> {
 }
 
 /**
- * Pre-warms lightweight MODNet (q8) at startup / tool open so first cutout runs in ~150-350ms
- * without heavy RMBG-1.4 CPU/memory contention.
+ * Pre-warms MODNet (fp32) first for instant portrait cutouts, then quietly loads RMBG-1.4 in background
+ * so dual-model Background Remover & rescued portraits execute without cold-start delays.
  */
 export function warmupSegmentationModels(): void {
   if (modnetWarmed) return;
@@ -61,6 +68,7 @@ export function warmupSegmentationModels(): void {
       const dummy = new Tensor("float32", new Float32Array(3 * 256 * 320), [1, 3, 320, 256]);
       await model({ input: dummy }).catch(() => null);
       modnetWarmed = true;
+      void getRmbg().catch(() => null);
     })
     .catch((err) => {
       console.error("Segmentation warmup warning:", err);
@@ -119,18 +127,29 @@ function encodeMaskTensorToGrayscaleBytes(
   let minVal = 0;
   let maxVal = 1;
   if (minMaxNormalize) {
-    minVal = Infinity;
-    maxVal = -Infinity;
+    let rawMin = Infinity;
+    let rawMax = -Infinity;
     for (let i = 0; i < data.length; i++) {
       const v = data[i];
-      if (v < minVal) minVal = v;
-      if (v > maxVal) maxVal = v;
+      if (v < rawMin) rawMin = v;
+      if (v > rawMax) rawMax = v;
+    }
+    const useMinMax =
+      Number.isFinite(rawMin) &&
+      Number.isFinite(rawMax) &&
+      rawMin <= 0.15 &&
+      rawMax >= 0.25 &&
+      (rawMax < 0.92 || rawMin > 0.02);
+    if (useMinMax) {
+      minVal = rawMin;
+      maxVal = rawMax;
     }
   }
   const span = Math.max(1e-6, maxVal - minVal);
   const out = Buffer.allocUnsafe(width * height);
   for (let i = 0; i < width * height; i++) {
-    const norm = Math.max(0, Math.min(1, (data[i] - minVal) / span));
+    const raw = data[i];
+    const norm = Number.isFinite(raw) ? Math.max(0, Math.min(1, (raw - minVal) / span)) : 0;
     out[i] = Math.round(norm * 255);
   }
   return out;
@@ -164,7 +183,7 @@ async function inferModnetFromRawImage(raw: RawImage): Promise<{
 }> {
   const { model } = await getModnet();
 
-  const maxDim = 352;
+  const maxDim = 512;
   const scale = Math.min(1, maxDim / Math.max(raw.width, raw.height));
   const iw = Math.max(160, Math.round((raw.width * scale) / 32) * 32);
   const ih = Math.max(160, Math.round((raw.height * scale) / 32) * 32);

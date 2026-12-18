@@ -576,7 +576,7 @@ export default function BackgroundRemover() {
     try {
       const options: BgRemovalOptions = {
         engine: 'strict_subject',
-        isolateMainSubject: true,
+        isolateMainSubject: false,
         severTouchingObjects: true,
         objectStrictness,
         removeBackgroundNoise,
@@ -619,8 +619,8 @@ export default function BackgroundRemover() {
     setCustomBgImage(null);
     customBgImgRef.current = null;
     removeBackground(imageSrc, {
-      engine: 'modnet',
-      isolateMainSubject: true,
+      engine: 'strict_subject',
+      isolateMainSubject: false,
       severTouchingObjects: true,
       objectStrictness: 82,
       removeBackgroundNoise: true,
