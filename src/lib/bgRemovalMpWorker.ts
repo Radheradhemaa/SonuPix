@@ -29,23 +29,12 @@ let offCtx: OffscreenCanvasRenderingContext2D | null = null;
 
 async function ensureSegmenterLoaded(): Promise<ImageSegmenter | null> {
   if (segmenter) return segmenter;
+  if (typeof OffscreenCanvas === "undefined") {
+    return null;
+  }
   if (!loadPromise) {
     loadPromise = (async () => {
-      const workerCanvas =
-        typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(1, 1) : undefined;
-      const baseOptions: Record<string, unknown> = {
-        baseOptions: {
-          modelAssetPath: MEDIAPIPE_SELFIE_MULTICLASS_URL,
-          delegate: "CPU",
-        },
-        runningMode: "IMAGE",
-        outputConfidenceMasks: true,
-        outputCategoryMask: false,
-      };
-      if (workerCanvas) {
-        baseOptions.canvas = workerCanvas;
-      }
-
+      const workerCanvas = new OffscreenCanvas(1, 1);
       try {
         (self as unknown as { ModuleFactory?: unknown }).ModuleFactory =
           wrapMediaPipeModuleFactory(ModuleFactory);
@@ -54,7 +43,16 @@ async function ensureSegmenterLoaded(): Promise<ImageSegmenter | null> {
             wasmLoaderPath: "",
             wasmBinaryPath: mpWasmBinaryUrl,
           },
-          baseOptions as any
+          {
+            baseOptions: {
+              modelAssetPath: MEDIAPIPE_SELFIE_MULTICLASS_URL,
+              delegate: "CPU",
+            },
+            runningMode: "IMAGE",
+            outputConfidenceMasks: true,
+            outputCategoryMask: false,
+            canvas: workerCanvas,
+          } as any
         );
         return segmenter;
       } catch (simdErr) {
@@ -66,7 +64,16 @@ async function ensureSegmenterLoaded(): Promise<ImageSegmenter | null> {
               wasmLoaderPath: "",
               wasmBinaryPath: mpNoSimdWasmBinaryUrl,
             },
-            baseOptions as any
+            {
+              baseOptions: {
+                modelAssetPath: MEDIAPIPE_SELFIE_MULTICLASS_URL,
+                delegate: "CPU",
+              },
+              runningMode: "IMAGE",
+              outputConfidenceMasks: true,
+              outputCategoryMask: false,
+              canvas: workerCanvas,
+            } as any
           );
           return segmenter;
         } catch (nosimdErr) {

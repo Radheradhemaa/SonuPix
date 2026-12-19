@@ -139,7 +139,7 @@ async function warmupModnetSession(isMobile = false): Promise<void> {
       reusableModnetInput.subarray(0, 3 * plane),
       [1, 3, warmH, warmW]
     );
-    const warmTimeout = modnetDevice === "webgpu" ? (isMobile ? 4200 : 2800) : 12000;
+    const warmTimeout = modnetDevice === "webgpu" ? 2600 : 12000;
     await withTimeout(modnetModel({ [inputName]: dummyTensor }), warmTimeout, "MODNet warmup timeout");
     modnetWarmed = true;
   } catch {
@@ -200,16 +200,10 @@ async function runModnet(
     const dims = tensor.dims as number[];
     const oh = dims[dims.length - 2];
     const ow = dims[dims.length - 1];
-    const raw = tensor.data as Float32Array;
-    const clean = new Float32Array(raw.length);
-    for (let i = 0; i < raw.length; i++) {
-      const v = raw[i];
-      clean[i] = Number.isFinite(v) ? (v < 0 ? 0 : v > 1 ? 1 : v) : 0;
-    }
-    return { width: ow, height: oh, data: clean };
+    return { width: ow, height: oh, data: new Float32Array(tensor.data as Float32Array) };
   };
 
-  const gpuTimeout = isMobile ? 4200 : 3000;
+  const gpuTimeout = isMobile ? 1600 : 2600;
   let res =
     modnetDevice === "webgpu"
       ? await withTimeout(runOnce(), gpuTimeout, "MODNet WebGPU timeout").catch(async () => {

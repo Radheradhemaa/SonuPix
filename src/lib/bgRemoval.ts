@@ -539,10 +539,9 @@ async function ensureFallbackMainMediaPipe(): Promise<ImageSegmenter | null> {
 async function runFallbackMediaPipe(
   input: HTMLCanvasElement | ImageData
 ): Promise<MpSegmentResult> {
-  const mpWaitMs = isMobileDevice() ? 7000 : 4500;
   const seg = await Promise.race([
     ensureFallbackMainMediaPipe(),
-    new Promise<null>((r) => setTimeout(() => r(null), mpWaitMs)),
+    new Promise<null>((r) => setTimeout(() => r(null), 2000)),
   ]);
   if (!seg) return null;
   let result: ReturnType<ImageSegmenter["segment"]> | null = null;
@@ -650,7 +649,7 @@ export async function segmentHumanPartsForAlign(
       const bmp = await createImageBitmap(source, {
         resizeWidth: mpW,
         resizeHeight: mpH,
-        resizeQuality: "high",
+        resizeQuality: "medium",
       });
       const id = ++jobCounter;
       const res = await Promise.race([
@@ -668,7 +667,7 @@ export async function segmentHumanPartsForAlign(
           };
           worker.postMessage(msg, [bmp]);
         }),
-        new Promise<null>((r) => setTimeout(() => r(null), 7000)),
+        new Promise<null>((r) => setTimeout(() => r(null), 4000)),
       ]);
       if (res?.masks) return res.masks;
     } catch {
@@ -791,19 +790,11 @@ async function decodeFastBitmap(
         blob = await resp.blob();
       }
       if (!blob) return null;
-      try {
-        rawBmp = await createImageBitmap(blob, { imageOrientation: "from-image" });
-      } catch {
-        rawBmp = await createImageBitmap(blob);
-      }
+      rawBmp = await createImageBitmap(blob);
     }
 
     const natW = rawBmp.width;
     const natH = rawBmp.height;
-    if (natW <= 0 || natH <= 0) {
-      rawBmp.close();
-      return null;
-    }
     const scale = Math.min(1, maxSafeDim / Math.max(natW, natH));
     const w = Math.max(1, Math.round(natW * scale));
     const h = Math.max(1, Math.round(natH * scale));
@@ -853,51 +844,6 @@ function downscaleRgbaFast(
   const dst = new Uint8ClampedArray(dw * dh * 4);
   const scaleX = sw / dw;
   const scaleY = sh / dh;
-
-  // Use area-box averaging when downscaling >= 1.8x so thin hair, glasses frames, & collars never alias away
-  if (scaleX >= 1.8 || scaleY >= 1.8) {
-    const sw4 = sw * 4;
-    const xStartArr = new Int32Array(dw);
-    const xEndArr = new Int32Array(dw);
-    for (let x = 0; x < dw; x++) {
-      const x0 = Math.floor(x * scaleX);
-      const x1 = Math.min(sw, Math.max(x0 + 1, Math.ceil((x + 1) * scaleX)));
-      xStartArr[x] = x0;
-      xEndArr[x] = x1;
-    }
-    for (let y = 0; y < dh; y++) {
-      const y0 = Math.floor(y * scaleY);
-      const y1 = Math.min(sh, Math.max(y0 + 1, Math.ceil((y + 1) * scaleY)));
-      const dstRow = y * dw * 4;
-      for (let x = 0; x < dw; x++) {
-        const x0 = xStartArr[x];
-        const x1 = xEndArr[x];
-        let sumR = 0;
-        let sumG = 0;
-        let sumB = 0;
-        let sumA = 0;
-        let count = 0;
-        for (let sy = y0; sy < y1; sy++) {
-          let p = sy * sw4 + x0 * 4;
-          for (let sx = x0; sx < x1; sx++, p += 4) {
-            sumR += src[p];
-            sumG += src[p + 1];
-            sumB += src[p + 2];
-            sumA += src[p + 3];
-            count++;
-          }
-        }
-        const dp = dstRow + x * 4;
-        const inv = 1 / count;
-        dst[dp] = (sumR * inv + 0.5) | 0;
-        dst[dp + 1] = (sumG * inv + 0.5) | 0;
-        dst[dp + 2] = (sumB * inv + 0.5) | 0;
-        dst[dp + 3] = (sumA * inv + 0.5) | 0;
-      }
-    }
-    return dst.buffer;
-  }
-
   const x0Arr = new Int32Array(dw);
   const x1Arr = new Int32Array(dw);
   const fxArr = new Int32Array(dw); // fixed-point 0..256
@@ -1085,8 +1031,7 @@ async function collectModelsWithinBudget(
   });
 
   // Wait until at least one valid matte arrives (or both settle null), capped with a hard ceiling so offline/stalled networks never hang forever
-  const mobileWait = isMobileDevice();
-  const hardCeilingDeadline = Math.max(nonHumanDeadline, baseDeadline) + (mobileWait ? 38000 : 28000);
+  const hardCeilingDeadline = Math.max(nonHumanDeadline, baseDeadline) + 28000;
   while (!rmbgVal && !modnetVal && (!rmbgDone || !modnetDone)) {
     const waitMs = hardCeilingDeadline - Date.now();
     if (waitMs <= 0) {
@@ -1137,19 +1082,19 @@ async function collectModelsWithinBudget(
 
   // Give MediaPipe enough grace to finish cold WASM loads so human vs object & part protections stay accurate
   if (!mpDone) {
-    await Promise.race([pP, new Promise<void>((resolve) => setTimeout(resolve, mobileWait ? 1800 : 750))]);
+    await Promise.race([pP, new Promise<void>((resolve) => setTimeout(resolve, 450))]);
   }
 
   // For strict_subject, non-human objects, uncertain human silhouettes, or dropped parts, give RMBG-1.4 extra headroom
   if (!rmbgDone && shouldRescueWithRmbg(modnetVal, mpVal, engine)) {
     const deadline = mpVal || engine === "strict_subject" || engine === "rmbg" || engine === "isnet"
       ? nonHumanDeadline
-      : Math.min(nonHumanDeadline, baseDeadline + (mobileWait ? 1600 : 850));
+      : Math.min(nonHumanDeadline, baseDeadline + 650);
     const extraMs = deadline - Date.now();
     if (extraMs > 15) {
       const waitTasks: Promise<unknown>[] = [pR];
       if (!mpDone) {
-        waitTasks.push(Promise.race([pP, new Promise<void>((resolve) => setTimeout(resolve, mobileWait ? 3200 : 2000))]));
+        waitTasks.push(Promise.race([pP, new Promise<void>((resolve) => setTimeout(resolve, 1800))]));
       }
       await Promise.race([
         Promise.all(waitTasks),
@@ -1265,15 +1210,15 @@ async function removeBackgroundInternal(
   }
 
   const canSkipSlowRmbgWait = false;
-  const budgetWindowMs = mobile ? 2200 : 1500;
+  const budgetWindowMs = 1500;
   const baseDeadline = startTime + budgetWindowMs;
-  const minRmbgWaitDeadline = startTime + (mobile ? 2200 : 1500);
-  const nonHumanDeadline = startTime + (mobile ? 36000 : 26000);
+  const minRmbgWaitDeadline = startTime + 1500;
+  const nonHumanDeadline = startTime + 24000;
   onProgress("Analyzing Subject & Edges...");
 
-  const maxSafeDim = mobile ? 960 : 1120;
-  const workMax = 512;
-  const modMax = 512;
+  const maxSafeDim = mobile ? 896 : 1120;
+  const workMax = mobile ? 448 : 512;
+  const modMax = mobile ? 448 : 512;
   const rmbgApiMax = 512;
 
   const rWorker = getRmbgWorker();
@@ -1450,7 +1395,7 @@ async function removeBackgroundInternal(
             rgba,
             modW,
             modH,
-            7000
+            5000
           );
           if (serverRes) return serverRes;
 
@@ -1724,8 +1669,7 @@ async function removeBackgroundInternal(
       const mpH = Math.max(1, Math.round(h * mpScale));
 
       const mpBuffer = downscaleRgbaFast(fullPixels, w, h, mpW, mpH);
-      // MUST use .slice() so fallback retains its own non-detached buffer after mpBuffer transfers to pWorker
-      const mpFallbackCopy = new Uint8ClampedArray(mpBuffer).slice();
+      const mpFallbackCopy = new Uint8ClampedArray(mpBuffer);
       const mpJobId = ++jobCounter;
       const mpPromise = new Promise<MpSegmentResult>((resolve) => {
         mpJobs.set(mpJobId, {
@@ -1761,7 +1705,7 @@ async function removeBackgroundInternal(
           modnetBytes,
           modW,
           modH,
-          mobile ? 12000 : 7000
+          5000
         );
         if (serverMod) return serverMod;
         return await new Promise<MatteBufferResult>((resolve) => {
@@ -1821,7 +1765,7 @@ async function removeBackgroundInternal(
           new Uint8ClampedArray(rmbgBuf),
           rmbgApiW,
           rmbgApiH,
-          mobile ? 28000 : 22000
+          22000
         );
         if (serverRmbg) return serverRmbg;
         return await dispatchRmbgMobile(rmbgBuf, rmbgApiW, rmbgApiH);
