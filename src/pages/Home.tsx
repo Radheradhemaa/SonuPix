@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { categories, tools } from '../data/tools';
 import { getRankedTools } from '../utils/toolRanking';
@@ -11,6 +11,9 @@ import {
   subscribeRecentTools,
   type RecentToolItem,
 } from '../utils/recentTools';
+import { prefetchToolChunk } from '../utils/toolPrefetch';
+
+const CATEGORY_NAME_MAP = new Map(categories.map((c) => [c.id, c.name]));
 
 export default function Home({ categoryProp }: { categoryProp?: string }) {
   const [searchParams] = useSearchParams();
@@ -32,17 +35,18 @@ export default function Home({ categoryProp }: { categoryProp?: string }) {
     });
   }, []);
 
-  const rankedTools = getRankedTools(activeCategory);
+  const rankedTools = useMemo(() => getRankedTools(activeCategory), [activeCategory]);
   const trimmedSearch = toolSearch.trim().toLowerCase();
-  const displayedTools = trimmedSearch
-    ? getRankedTools('all').filter(
-        (t) =>
-          t.n.toLowerCase().includes(trimmedSearch) ||
-          t.d.toLowerCase().includes(trimmedSearch) ||
-          t.c.toLowerCase().includes(trimmedSearch)
-      )
-    : rankedTools;
-  const activeCategoryName = categories.find(c => c.id === activeCategory)?.name || 'All';
+  const displayedTools = useMemo(() => {
+    if (!trimmedSearch) return rankedTools;
+    return getRankedTools('all').filter(
+      (t) =>
+        t.n.toLowerCase().includes(trimmedSearch) ||
+        t.d.toLowerCase().includes(trimmedSearch) ||
+        t.c.toLowerCase().includes(trimmedSearch)
+    );
+  }, [rankedTools, trimmedSearch]);
+  const activeCategoryName = CATEGORY_NAME_MAP.get(activeCategory) || 'All';
 
   const isCategoryRoute = Boolean(categoryProp);
   const canonicalUrl = isCategoryRoute
@@ -53,14 +57,14 @@ export default function Home({ categoryProp }: { categoryProp?: string }) {
   const pageTitle = isCategoryRoute
     ? (categoryProp === 'all'
         ? `All ${tools.length}+ Free Online Tools Directory – SonuPix`
-        : `Free Online ${activeCategoryName} Tools (${rankedTools.length}+) | SonuPix`)
-    : `SonuPix Multi Tool Hub – Free Image, PDF & Web Tools`;
+        : `Free Online ${activeCategoryName} Tools – ${rankedTools.length}+ Web Utilities | SonuPix`)
+    : `SonuPix – Free Online Tools Hub (${tools.length}+ Free Web Tools)`;
 
   const pageDescription = isCategoryRoute
     ? (categoryProp === 'all'
-        ? `Browse all ${tools.length}+ free online tools on SonuPix Multi Tool Hub including ${sampleNames}. Fast, private, zero signup.`
-        : `Use ${rankedTools.length} free online ${activeCategoryName.toLowerCase()} tools on SonuPix: ${sampleNames}, and more. 100% browser-based.`)
-    : `Use ${tools.length}+ free online Image, PDF, SEO, Developer, Text & Calculator tools on SonuPix Multi Tool Hub. Fast, private, zero signup.`;
+        ? `Browse all ${tools.length}+ free online tools on SonuPix including ${sampleNames}. Fast, private, browser-based tools with zero signup.`
+        : `Explore ${rankedTools.length} free online ${activeCategoryName.toLowerCase()} tools on SonuPix: ${sampleNames}, and more. 100% browser-based with zero signup.`)
+    : `SonuPix is India's leading 100% free online utility suite with ${tools.length}+ browser-based tools for PDF editing, background removal, passport photos, financial calculators, developer utilities, and resume builder with zero signup.`;
 
   const pageSchema = isCategoryRoute
     ? [
@@ -90,8 +94,8 @@ export default function Home({ categoryProp }: { categoryProp?: string }) {
           "@type": "WebSite",
           "@id": "https://www.sonupix.com/#website",
           "url": "https://www.sonupix.com/",
-          "name": "SonuPix Multi Tool Hub",
-          "alternateName": ["SonuPix", "SonuPix Tools", "SonuPix Image and PDF Tools", "www.sonupix.com", "sonupix"],
+          "name": "SonuPix",
+          "alternateName": ["SonuPix", "SonuPix Tools", "www.sonupix.com"],
           "potentialAction": {
             "@type": "SearchAction",
             "target": "https://www.sonupix.com/?search={search_term_string}",
@@ -100,73 +104,22 @@ export default function Home({ categoryProp }: { categoryProp?: string }) {
         },
         {
           "@context": "https://schema.org",
-          "@type": "WebApplication",
-          "@id": "https://www.sonupix.com/#webapp",
-          "name": "SonuPix Multi Tool Hub",
-          "url": "https://www.sonupix.com/",
-          "applicationCategory": "UtilitiesApplication",
-          "applicationSubCategory": "Image Tools, PDF Tools, SEO Tools, Developer Utilities, Online Calculators",
-          "operatingSystem": "All",
-          "description": pageDescription,
-          "offers": {
-            "@type": "Offer",
-            "price": "0",
-            "priceCurrency": "USD"
-          },
-          "featureList": [
-            "Image Tools: AI Background Remover, Passport Photo Maker, Image Compressor, OCR & Watermark Remover",
-            "PDF Tools: Edit PDF, Merge PDF, Split PDF, Compress PDF, PDF to Word, Word to PDF & Sign PDF",
-            "SEO & Text Tools: Keyword Research, Meta Tag Generator, ATS Resume Maker & AI Text Humanizer",
-            "Developer & Calculator Tools: JSON to Excel, JWT Decoder, SQL Formatter, QR Code, EMI, FD & GST Calculators"
-          ]
-        },
-        {
-          "@context": "https://schema.org",
-          "@type": "CollectionPage",
-          "@id": "https://www.sonupix.com/#collection",
-          "url": "https://www.sonupix.com/",
-          "name": "SonuPix Multi Tool Hub – Image, PDF & Web Tools Directory",
-          "description": pageDescription,
-          "isPartOf": { "@id": "https://www.sonupix.com/#website" },
-          "mainEntity": {
-            "@type": "ItemList",
-            "numberOfItems": categories.filter(c => c.id !== 'all').length,
-            "itemListElement": categories
-              .filter(c => c.id !== 'all')
-              .map((cat, idx) => ({
-                "@type": "ListItem",
-                "position": idx + 1,
-                "name": `${cat.name} Tools`,
-                "url": `https://www.sonupix.com/${cat.id}`
-              }))
-          }
-        },
-        {
-          "@context": "https://schema.org",
           "@type": "FAQPage",
           "mainEntity": [
             {
               "@type": "Question",
-              "name": "What is SonuPix Multi Tool Hub?",
+              "name": "What is SonuPix?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": `SonuPix Multi Tool Hub is a free all-in-one online platform offering ${tools.length}+ browser-based tools across 8 categories: Image Tools, PDF Tools, SEO Tools, Text & Resume Tools, Developer Utilities, Generators, Social Media Tools, and Financial Calculators with zero signup.`
+                "text": `SonuPix is a free online platform offering ${tools.length}+ digital utilities for image editing, PDF conversion, AI background removal, passport photo generation, resume building, AI text humanizing, calculations, and web development with zero signup.`
               }
             },
             {
               "@type": "Question",
-              "name": "Which Image and PDF tools are included on SonuPix Multi Tool Hub?",
+              "name": "Is SonuPix 100% free to use?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Image tools include AI Background Remover, Passport Photo Maker, Image Compressor, Image Resizer, OCR Image to Text, and Watermark Remover. PDF tools include Edit PDF, Merge PDF, Split PDF, Compress PDF, PDF to Word, Word to PDF, PDF Signature Studio, and PDF Redaction."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "Is SonuPix Multi Tool Hub 100% free to use?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Yes, SonuPix Multi Tool Hub is 100% free forever with no hidden subscriptions, no watermarks, and no signup required."
+                "text": "Yes, SonuPix is 100% free forever with no hidden subscriptions, no usage limits, and no credit card required."
               }
             },
             {
@@ -174,7 +127,15 @@ export default function Home({ categoryProp }: { categoryProp?: string }) {
               "name": "Is my data private and secure on SonuPix?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Yes, SonuPix executes processing client-side in your browser via WebAssembly and HTML5 Canvas. Your images, PDFs, and documents never leave your device."
+                "text": "Yes, SonuPix executes processing client-side in your browser via modern WebAssembly and HTML5 Canvas. Your images, documents, and files never leave your device."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What popular tools are available on SonuPix?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Popular tools include AI Background Remover, Passport Photo Maker, PDF Editor, Compress PDF, Merge PDF, Resume Maker, AI Text Humanizer, Photo Sign Resizer, Image Compressor, Internet Speed Test, and Age Calculator."
               }
             }
           ]
@@ -186,11 +147,7 @@ export default function Home({ categoryProp }: { categoryProp?: string }) {
       <SEO 
         title={pageTitle}
         description={pageDescription}
-        keywords={
-          isCategoryRoute
-            ? `SonuPix Multi Tool Hub, ${activeCategoryName.toLowerCase()} tools, ${sampleNames}, free online tools`
-            : 'SonuPix Multi Tool Hub, image tools, pdf tools, background remover, passport photo maker, pdf editor, merge pdf, compress pdf, image compressor, resume maker, developer tools, gst calculator'
-        }
+        keywords={`SonuPix, ${activeCategoryName.toLowerCase()} tools, free online tools, background remover, passport photo maker, pdf editor, resume maker, ai text humanizer`}
         url={canonicalUrl}
         schema={pageSchema}
       />
@@ -205,19 +162,19 @@ export default function Home({ categoryProp }: { categoryProp?: string }) {
               ? <><span className="text-accent">All {tools.length}+</span> Free Online Tools Directory</>
               : <>Free Online <span className="text-accent">{activeCategoryName}</span> Tools</>
           ) : (
-            <><span className="text-accent">SonuPix</span> Multi Tool Hub</>
+            <><span className="text-accent">SonuPix</span> – Free Online Tools Hub</>
           )}
         </h1>
         <p className="text-xs sm:text-sm md:text-base text-text-secondary max-w-3xl mx-auto mb-2 sm:mb-4 leading-relaxed">
           {isCategoryRoute || activeCategory !== 'all'
             ? pageDescription
-            : <>Your all-in-one browser suite with <strong>{tools.length}+ free Image, PDF, SEO, Text, Developer &amp; Calculator tools</strong> — 100% private with zero signup.</>
+            : <>Welcome to <strong>SonuPix</strong> — {tools.length}+ free online digital tools directly in your browser with strong privacy and zero sign-up.</>
           }
         </p>
 
         <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 sm:gap-6 text-[11px] sm:text-xs font-medium text-text-muted">
           <div className="flex items-center gap-1 sm:gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-success" /> {tools.length}+ Free Tools</div>
-          <div className="flex items-center gap-1 sm:gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-success" /> Image &amp; PDF Suite</div>
+          <div className="flex items-center gap-1 sm:gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-success" /> 8 Categories</div>
           <div className="flex items-center gap-1 sm:gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-success" /> Zero Signup</div>
           <div className="flex items-center gap-1 sm:gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-success" /> 100% Private</div>
         </div>
@@ -294,6 +251,8 @@ export default function Home({ categoryProp }: { categoryProp?: string }) {
                     <Link
                       key={rt.id}
                       to={`/${rt.id}`}
+                      onPointerEnter={() => prefetchToolChunk(rt.id, rt.c)}
+                      onTouchStart={() => prefetchToolChunk(rt.id, rt.c)}
                       onClick={() => setShowMobileRecent(false)}
                       className="flex items-center gap-2.5 p-2.5 hover:bg-bg-secondary/60"
                     >
@@ -359,13 +318,16 @@ export default function Home({ categoryProp }: { categoryProp?: string }) {
 
         <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-3.5 mb-6 sm:mb-10">
             {displayedTools.map((tool, idx) => {
-              const catLabel = categories.find(c => c.id === tool.c)?.name || tool.c;
+              const catLabel = CATEGORY_NAME_MAP.get(tool.c) || tool.c;
               const isTopRanked = idx < 3;
               return (
                 <Link 
                   key={tool.id} 
                   to={`/${tool.id}`}
-                  className="group bg-surface border border-border rounded-xl p-2.5 sm:p-4 hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-md transition-all flex flex-col justify-between relative overflow-hidden min-w-0"
+                  onPointerEnter={() => prefetchToolChunk(tool.id, tool.c)}
+                  onTouchStart={() => prefetchToolChunk(tool.id, tool.c)}
+                  onFocus={() => prefetchToolChunk(tool.id, tool.c)}
+                  className="tool-card-perf group bg-surface border border-border rounded-xl p-2.5 sm:p-4 hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-md transition-all flex flex-col justify-between relative overflow-hidden min-w-0"
                 >
                   <div className="absolute top-0 left-0 w-full h-[2px] bg-accent scale-x-0 group-hover:scale-x-100 transition-transform origin-left"></div>
                   <div>
@@ -426,46 +388,25 @@ export default function Home({ categoryProp }: { categoryProp?: string }) {
 
       {/* SEO Content Block for Homepage */}
       <section className="bg-surface border border-border rounded-xl sm:rounded-[14px] p-3.5 sm:p-8 md:p-12 mt-6 sm:mt-16 max-w-5xl mx-auto prose prose-sm sm:prose-lg dark:prose-invert">
-        <h2 className="text-lg sm:text-3xl font-extrabold mb-3 sm:mb-6 text-center">SonuPix Multi Tool Hub – All-in-One Image, PDF &amp; Web Tools</h2>
-        <p className="text-xs sm:text-base"><strong>SonuPix Multi Tool Hub</strong> brings together over <strong>{tools.length}+ free online utilities</strong> across <strong>Image editing</strong>, <strong>PDF conversion &amp; editing</strong>, <strong>SEO optimization</strong>, <strong>Text &amp; ATS Resume building</strong>, <strong>Developer tools</strong>, <strong>QR/Barcode generators</strong>, <strong>Social Media helpers</strong>, and <strong>Financial &amp; Tax calculators</strong>. Unlike traditional cloud sites that upload your private files to remote servers, tools on SonuPix run directly inside your browser using HTML5 Canvas and WebAssembly.</p>
-        <p className="text-xs sm:text-base">From <Link to="/background-remover">AI Background Remover</Link>, <Link to="/passport-photo-maker">Passport Photo Maker</Link>, <Link to="/image-compressor">Image Compressor</Link>, and <Link to="/image-to-text">OCR Image to Text</Link> to <Link to="/pdf-editor">Edit PDF</Link>, <Link to="/merge-pdf">Merge PDF</Link>, <Link to="/compress-pdf">Compress PDF</Link>, and <Link to="/pdf-to-word">PDF to Word</Link>, <strong>www.sonupix.com</strong> gives you instant, watermark-free results with zero signup.</p>
-
-        {/* Semantic Category Hub Directory for Users & Search Engines */}
-        <div className="not-prose mt-5 sm:mt-8 grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3.5 text-left">
-          {categories.filter(c => c.id !== 'all').map(cat => {
-            const catCount = tools.filter(t => t.c === cat.id).length;
-            return (
-              <Link
-                key={cat.id}
-                to={`/${cat.id}`}
-                className="bg-background/70 border border-border hover:border-accent/60 rounded-xl p-3 transition-colors group"
-              >
-                <div className="font-bold text-xs sm:text-sm text-text-primary group-hover:text-accent transition-colors">
-                  {cat.name} Tools
-                </div>
-                <div className="text-[11px] sm:text-xs text-text-muted mt-0.5">
-                  {catCount} free utilities
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-
+        <h2 className="text-lg sm:text-3xl font-extrabold mb-3 sm:mb-6 text-center">Why Choose SonuPix for Free Online Utilities?</h2>
+        <p className="text-xs sm:text-base"><strong>SonuPix</strong> gives users fast access to {tools.length}+ fully functional digital utilities completely free of charge. Unlike traditional cloud services that upload your personal files to external servers, the vast majority of our tools operate directly in your web browser using HTML5 Canvas and WebAssembly for better privacy, lower latency, and instant results.</p>
+        <p className="text-xs sm:text-base">Whether you are searching Google for <em>"SonuPix"</em>, <em>"sonupix"</em>, or specific utilities like background removal, PDF merging, resume building, AI text humanizing, or image resizing, <strong>www.sonupix.com</strong> provides instant, free solutions without demanding software downloads, subscriptions, or intrusive account registrations.</p>
+        
         <div className="not-prose mt-5 sm:mt-10 grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-6 text-left">
           <div className="bg-background/60 border border-border p-3 sm:p-5 rounded-xl">
             <h3 className="font-bold text-sm sm:text-base text-text-primary mb-1 sm:mb-2 flex items-center gap-2">
               <span className="text-accent text-base sm:text-lg">🔒</span> 100% Client-Side Privacy
             </h3>
             <p className="text-text-muted text-xs sm:text-sm leading-relaxed">
-              Your photos, confidential PDF contracts, resumes, and personal documents stay inside your browser memory on your computer or smartphone.
+              Your photos, confidential PDF contracts, resumes, and personal documents never leave your browser. All computations happen locally on your computer or smartphone.
             </p>
           </div>
           <div className="bg-background/60 border border-border p-3 sm:p-5 rounded-xl">
             <h3 className="font-bold text-sm sm:text-base text-text-primary mb-1 sm:mb-2 flex items-center gap-2">
-              <span className="text-accent text-base sm:text-lg">⚡</span> Blazing Fast Multi-Tool Suite
+              <span className="text-accent text-base sm:text-lg">⚡</span> Blazing Fast Performance
             </h3>
             <p className="text-text-muted text-xs sm:text-sm leading-relaxed">
-              Zero server queue delays across Image, PDF, Developer, SEO, and Calculator tools. Process multi-megabyte files in seconds.
+              Zero server queue delays and zero upload/download wait times. Process multi-megabyte images and documents in milliseconds.
             </p>
           </div>
           <div className="bg-background/60 border border-border p-3 sm:p-5 rounded-xl">
@@ -473,15 +414,15 @@ export default function Home({ categoryProp }: { categoryProp?: string }) {
               <span className="text-accent text-base sm:text-lg">🆓</span> 100% Free With Zero Signup
             </h3>
             <p className="text-text-muted text-xs sm:text-sm leading-relaxed">
-              Every tool on SonuPix Multi Tool Hub is permanently free with no daily caps, no hidden watermarks, and no registration required.
+              Every tool on SonuPix is permanently free with no daily limits, no hidden watermarks, and no sign-up forms required.
             </p>
           </div>
           <div className="bg-background/60 border border-border p-3 sm:p-5 rounded-xl">
             <h3 className="font-bold text-sm sm:text-base text-text-primary mb-1 sm:mb-2 flex items-center gap-2">
-              <span className="text-accent text-base sm:text-lg">📱</span> Cross-Device &amp; Mobile PWA
+              <span className="text-accent text-base sm:text-lg">📱</span> Cross-Device & Mobile PWA
             </h3>
             <p className="text-text-muted text-xs sm:text-sm leading-relaxed">
-              Works smoothly across Chrome, Safari, Firefox, and Edge on Android, iOS, Windows, and Mac. Installable as a Progressive Web App.
+              Works seamlessly across all modern browsers — Chrome, Safari, Firefox, and Edge on Android, iOS, Windows, and Mac. Installable as a Progressive Web App.
             </p>
           </div>
         </div>
@@ -491,20 +432,20 @@ export default function Home({ categoryProp }: { categoryProp?: string }) {
           <h3 className="text-lg sm:text-2xl font-bold text-text-primary mb-3 sm:mb-6 text-center">Frequently Asked Questions (FAQ)</h3>
           <div className="space-y-2.5 sm:space-y-4">
             <div className="bg-background/80 border border-border rounded-xl p-3 sm:p-5">
-              <h4 className="font-semibold text-text-primary text-sm sm:text-base mb-1">What is SonuPix Multi Tool Hub?</h4>
-              <p className="text-text-muted text-xs sm:text-sm">SonuPix Multi Tool Hub is an all-in-one free online platform featuring {tools.length}+ browser-based utilities across 8 categories: Image Tools, PDF Tools, SEO Tools, Text &amp; Resume Tools, Developer Tools, Generators, Social Media Helpers, and Calculators with zero signup.</p>
+              <h4 className="font-semibold text-text-primary text-sm sm:text-base mb-1">What is SonuPix?</h4>
+              <p className="text-text-muted text-xs sm:text-sm">SonuPix is an all-in-one free digital utility platform featuring 100+ browser-based tools for image editing, PDF management, resume building, AI humanizing, calculations, and web development with zero signup.</p>
             </div>
             <div className="bg-background/80 border border-border rounded-xl p-3 sm:p-5">
-              <h4 className="font-semibold text-text-primary text-sm sm:text-base mb-1">Which Image and PDF tools are included on SonuPix?</h4>
-              <p className="text-text-muted text-xs sm:text-sm">You get 21+ Image tools (AI Background Remover, Passport Photo Maker, Image Compressor, Resizer, Cropper, OCR Image to Text, Watermark Remover) and 33+ PDF tools (Edit PDF, Merge PDF, Split PDF, Compress PDF, PDF to Word, Word to PDF, Sign PDF, Redact PDF, Booklet Maker).</p>
+              <h4 className="font-semibold text-text-primary text-sm sm:text-base mb-1">Is SonuPix 100% free forever?</h4>
+              <p className="text-text-muted text-xs sm:text-sm">Yes, all 100+ utilities on SonuPix are 100% free with no hidden charges, no watermark on output files, and no subscription fees.</p>
             </div>
             <div className="bg-background/80 border border-border rounded-xl p-3 sm:p-5">
-              <h4 className="font-semibold text-text-primary text-sm sm:text-base mb-1">Is SonuPix Multi Tool Hub 100% free forever?</h4>
-              <p className="text-text-muted text-xs sm:text-sm">Yes, all {tools.length}+ utilities on SonuPix are 100% free with no hidden charges, no watermarks on output files, and no subscription fees.</p>
+              <h4 className="font-semibold text-text-primary text-sm sm:text-base mb-1">How can I find SonuPix on Google?</h4>
+              <p className="text-text-muted text-xs sm:text-sm">You can search for "SonuPix", "SonuPix Tools", or specific utilities like "SonuPix background remover" or "SonuPix resume maker" to reach our official website at https://www.sonupix.com/.</p>
             </div>
             <div className="bg-background/80 border border-border rounded-xl p-3 sm:p-5">
               <h4 className="font-semibold text-text-primary text-sm sm:text-base mb-1">Is my data safe when using SonuPix?</h4>
-              <p className="text-text-muted text-xs sm:text-sm">Absolutely. Your images, PDFs, and documents are processed directly inside your device&apos;s browser memory with zero third-party uploads.</p>
+              <p className="text-text-muted text-xs sm:text-sm">Absolutely. Your files and photos are processed directly in your device's browser memory and are never uploaded to any cloud database or server.</p>
             </div>
           </div>
         </div>

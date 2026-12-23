@@ -208,18 +208,28 @@ export function SonuPixHeader({
 
           <Link
             to="/"
-            className="inline-flex items-center shrink-0 group focus:outline-none"
+            className="inline-flex items-center gap-1.5 shrink-0 group focus:outline-none"
             aria-label="SonuPix Home"
           >
-            <img
-              src="/logo-header.webp"
-              alt="SonuPix"
-              width={132}
-              height={44}
-              fetchPriority="high"
-              decoding="async"
-              className="h-8 sm:h-10 md:h-11 w-auto object-contain select-none transition-transform duration-200 group-hover:scale-[1.02]"
-            />
+            <svg
+              viewBox="0 0 40 32"
+              className="w-6 h-5 shrink-0 transition-transform duration-200 group-hover:scale-105"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              aria-hidden="true"
+            >
+              <path
+                d="M12.5 3.5H23.5L26 7H32.5C34.7091 7 36.5 8.79086 36.5 11V24.5C36.5 26.7091 34.7091 28.5 32.5 28.5H7.5C5.29086 28.5 3.5 26.7091 3.5 24.5V11C3.5 8.79086 5.29086 7 7.5 7H10L12.5 3.5Z"
+                stroke="#0F172A"
+                strokeWidth="2.8"
+                strokeLinejoin="round"
+              />
+              <circle cx="20" cy="17.5" r="5.2" stroke="#F97316" strokeWidth="2.8" />
+            </svg>
+            <span className="text-[15px] sm:text-[17px] font-extrabold tracking-[-0.03em] leading-none">
+              <span className="text-[#0F172A]">Sonu</span>
+              <span className="text-[#F97316]">Pix</span>
+            </span>
           </Link>
 
           {/* Compact Navigation Menu Dropdown */}
@@ -252,7 +262,7 @@ export function SonuPixHeader({
                   className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
                 >
                   <Grid3X3 className="w-3.5 h-3.5 text-slate-500" />
-                  <span>All SonuPix Tools</span>
+                  <span>All SonuPix</span>
                 </Link>
                 <Link
                   to="/image"

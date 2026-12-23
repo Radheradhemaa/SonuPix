@@ -1,7 +1,8 @@
 import { AutoModel, Tensor, env } from "@huggingface/transformers";
 import type { RawMatteResult } from "./bgRemovalPipeline";
 
-env.allowLocalModels = false;
+env.allowLocalModels = true;
+env.localModelPath = "/models/";
 env.allowRemoteModels = true;
 env.useBrowserCache = true;
 
@@ -17,6 +18,7 @@ const MODNET_MODEL_ID = "Xenova/modnet";
 
 let modnetModel: any = null;
 let modnetDevice: "webgpu" | "wasm" = "wasm";
+let modnetDtype: "q8" | "fp16" | "fp32" = "q8";
 let modnetLoadPromise: Promise<void> | null = null;
 let gpuDisabled = false;
 let webGpuSupportsF16 = false;
@@ -36,23 +38,32 @@ export type ModnetWorkerRequest =
     };
 
 async function detectHardwareWebGpu(isMobile = false): Promise<"webgpu" | "wasm"> {
-  if (gpuDisabled) return "wasm";
+  if (gpuDisabled || isMobile) return "wasm";
   try {
     const gpu = (self as any).navigator?.gpu;
     if (!gpu || typeof gpu.requestAdapter !== "function") return "wasm";
     const adapter = await gpu.requestAdapter({ powerPreference: "high-performance" });
     if (!adapter || (adapter as any).isFallbackAdapter) return "wasm";
     webGpuSupportsF16 = Boolean(adapter.features?.has?.("shader-f16"));
-    if (isMobile && !webGpuSupportsF16) return "wasm";
     return "webgpu";
   } catch {
     return "wasm";
   }
 }
 
-async function ensureModnetLoaded(forceWasm = false, isMobile = false): Promise<void> {
-  if (modnetModel && (!forceWasm || modnetDevice === "wasm")) return;
-  if (forceWasm && modnetDevice !== "wasm") {
+async function ensureModnetLoaded(
+  forceWasm = false,
+  isMobile = false,
+  forceFp32 = false
+): Promise<void> {
+  if (
+    modnetModel &&
+    (!forceWasm || modnetDevice === "wasm") &&
+    (!forceFp32 || modnetDtype === "fp32")
+  ) {
+    return;
+  }
+  if ((forceWasm && modnetDevice !== "wasm") || (forceFp32 && modnetDtype !== "fp32")) {
     modnetModel = null;
     modnetLoadPromise = null;
     modnetWarmed = false;
@@ -60,15 +71,36 @@ async function ensureModnetLoaded(forceWasm = false, isMobile = false): Promise<
 
   if (!modnetLoadPromise) {
     modnetLoadPromise = (async () => {
-      const targetDevice = forceWasm ? "wasm" : await detectHardwareWebGpu(isMobile);
-      // fp16 is 12.9MB (2x smaller download) with fp32 fallback; avoid q8 because MODNet int8 loses face/shoulder fidelity
-      const primaryDtype =
-        targetDevice === "webgpu" ? (webGpuSupportsF16 ? "fp16" : "fp32") : "fp16";
       const sessionOptions = {
         graphOptimizationLevel: "all",
         enableCpuMemArena: true,
         enableMemPattern: true,
       };
+      // Prefer the bundled 6.4MB same-origin quantized model (/models/Xenova/modnet/onnx/model_quantized.onnx)
+      // on CPU WASM / mobile / Vercel static deploys so first inference runs in ~1s instead of downloading 26MB.
+      if (!forceFp32) {
+        try {
+          modnetModel = await AutoModel.from_pretrained(MODNET_MODEL_ID, {
+            device: "wasm",
+            dtype: "q8",
+            session_options: sessionOptions as any,
+          });
+          modnetDevice = "wasm";
+          modnetDtype = "q8";
+          return;
+        } catch {
+          // Fall through cleanly to remote/WebGPU load
+        }
+      }
+
+      const targetDevice = forceWasm || forceFp32 ? "wasm" : await detectHardwareWebGpu(isMobile);
+      const primaryDtype: "fp16" | "fp32" = forceFp32
+        ? "fp32"
+        : targetDevice === "webgpu"
+          ? webGpuSupportsF16
+            ? "fp16"
+            : "fp32"
+          : "fp32";
       try {
         modnetModel = await AutoModel.from_pretrained(MODNET_MODEL_ID, {
           device: targetDevice,
@@ -76,6 +108,7 @@ async function ensureModnetLoaded(forceWasm = false, isMobile = false): Promise<
           session_options: sessionOptions as any,
         });
         modnetDevice = targetDevice;
+        modnetDtype = primaryDtype;
       } catch {
         if (targetDevice !== "wasm") {
           gpuDisabled = true;
@@ -83,22 +116,14 @@ async function ensureModnetLoaded(forceWasm = false, isMobile = false): Promise<
         try {
           modnetModel = await AutoModel.from_pretrained(MODNET_MODEL_ID, {
             device: "wasm",
-            dtype: "fp16",
+            dtype: "fp32",
             session_options: sessionOptions as any,
           });
           modnetDevice = "wasm";
-        } catch {
-          try {
-            modnetModel = await AutoModel.from_pretrained(MODNET_MODEL_ID, {
-              device: "wasm",
-              dtype: "fp32",
-              session_options: sessionOptions as any,
-            });
-            modnetDevice = "wasm";
-          } catch (finalErr) {
-            modnetLoadPromise = null;
-            throw finalErr;
-          }
+          modnetDtype = "fp32";
+        } catch (finalErr) {
+          modnetLoadPromise = null;
+          throw finalErr;
         }
       }
     })();
@@ -126,8 +151,8 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label = "timeout"): Pro
 async function warmupModnetSession(isMobile = false): Promise<void> {
   if (!modnetModel || modnetWarmed) return;
   // Warm standard 3:4 portrait tensor shape so ONNX graph planner is compiled before user uploads
-  const warmW = isMobile ? 288 : 320;
-  const warmH = isMobile ? 384 : 416;
+  const warmW = isMobile ? 256 : 320;
+  const warmH = isMobile ? 320 : 416;
   try {
     const plane = warmW * warmH;
     if (!reusableModnetInput || reusableModnetInput.length < 3 * plane) {
@@ -139,7 +164,7 @@ async function warmupModnetSession(isMobile = false): Promise<void> {
       reusableModnetInput.subarray(0, 3 * plane),
       [1, 3, warmH, warmW]
     );
-    const warmTimeout = modnetDevice === "webgpu" ? 2600 : 12000;
+    const warmTimeout = modnetDevice === "webgpu" ? 2400 : 8000;
     await withTimeout(modnetModel({ [inputName]: dummyTensor }), warmTimeout, "MODNet warmup timeout");
     modnetWarmed = true;
   } catch {
@@ -190,9 +215,8 @@ async function runModnet(
   mh: number,
   isMobile = false
 ): Promise<RawMatteResult> {
-  const tensorInput = rgbaToPlanarTensor(rgba, mw, mh);
-
   const runOnce = async () => {
+    const tensorInput = rgbaToPlanarTensor(rgba, mw, mh);
     const inputName = modnetModel.sessions?.model?.inputNames?.[0] || "input";
     const output = await modnetModel({ [inputName]: tensorInput });
     const outKey = modnetModel.sessions?.model?.outputNames?.[0] || Object.keys(output)[0];
@@ -208,15 +232,20 @@ async function runModnet(
     modnetDevice === "webgpu"
       ? await withTimeout(runOnce(), gpuTimeout, "MODNet WebGPU timeout").catch(async () => {
           gpuDisabled = true;
-          await ensureModnetLoaded(true, isMobile);
+          await ensureModnetLoaded(true, isMobile, true);
           return runOnce();
         })
       : await runOnce();
 
-  if (!validateTensorOutput(res.data) && modnetDevice === "webgpu") {
-    gpuDisabled = true;
-    await ensureModnetLoaded(true, isMobile);
-    res = await runOnce();
+  if (!validateTensorOutput(res.data)) {
+    if (modnetDevice === "webgpu") {
+      gpuDisabled = true;
+      await ensureModnetLoaded(true, isMobile, true);
+      res = await runOnce();
+    } else if (modnetDtype !== "fp32") {
+      await ensureModnetLoaded(true, isMobile, true);
+      res = await runOnce();
+    }
   }
 
   return res;

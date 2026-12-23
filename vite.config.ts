@@ -1,56 +1,47 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { defineConfig } from 'vite';
+import { defineConfig, type UserConfig } from 'vite';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const __dirname = fileURLToPath(new URL('.', import.meta.url));
 
-export default defineConfig(() => {
+export default defineConfig((): UserConfig => {
   return {
-    plugins: [
-      tailwindcss(),
-      react(),
-      // Copies src/assets into dist/ so root-relative URLs still resolve in production builds.
-      {
-        name: 'copy-unbundled-src-assets',
-        apply: 'build',
-        closeBundle(error?: Error): void {
-          if (error) {
-            return;
-          }
-          const distDir = path.resolve(__dirname, 'dist');
-          const srcAssets = path.resolve(__dirname, 'src/assets');
-          const distAssets = path.resolve(distDir, 'src/assets');
-          if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
-            fs.cpSync(srcAssets, distAssets, { recursive: true, force: true });
-          }
-        },
-      },
-    ],
+    plugins: [tailwindcss(), react()],
     worker: {
-      format: 'es' as const,
+      format: 'es',
     },
     build: {
       sourcemap: false,
       chunkSizeWarningLimit: 5000,
       rollupOptions: {
-        maxParallelFileOps: 2,
         output: {
-          manualChunks(id) {
+          manualChunks(id: string) {
+            if (!id.includes('node_modules')) return undefined;
             if (
-              id.includes('/node_modules/react/') ||
-              id.includes('/node_modules/react-dom/') ||
-              id.includes('/node_modules/react-router') ||
-              id.includes('/node_modules/react-helmet-async/')
+              id.includes('/react/') ||
+              id.includes('/react-dom/') ||
+              id.includes('/react-router-dom/') ||
+              id.includes('/react-router/') ||
+              id.includes('/react-helmet-async/')
             ) {
-              return 'vendor-react';
+              return 'react-vendor';
             }
-            if (id.includes('/node_modules/lucide-react/')) {
-              return 'vendor-icons';
+            if (id.includes('/lucide-react/')) {
+              return 'lucide-vendor';
             }
+            if (
+              id.includes('/pdf-lib/') ||
+              id.includes('/@pdfsmaller/pdf-decrypt/') ||
+              id.includes('/@pdfsmaller/pdf-encrypt/')
+            ) {
+              return 'pdf-lib-vendor';
+            }
+            if (id.includes('/pdfjs-dist/')) {
+              return 'pdfjs-vendor';
+            }
+            return undefined;
           },
         },
       },
@@ -63,20 +54,20 @@ export default defineConfig(() => {
     },
     optimizeDeps: {
       entries: ['index.html', 'src/entry.tsx'],
-      exclude: ['onnxruntime-web', '@ffmpeg/ffmpeg', '@ffmpeg/util'],
+      exclude: ['onnxruntime-web'],
     },
     server: {
-      allowedHosts: true as const,
+      allowedHosts: true,
       watch: {
-        ignored: ['**/models_cache/**', '**/test-results/**', '**/dist/**', '**/loveyoutools-main/**'],
+        ignored: ['**/models_cache/**', '**/test-results/**', '**/dist/**'],
       },
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
-      // Do not modify—file watching is disabled to prevent flickering during agent edits.
+      // Do not modifyâfile watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',
     },
     preview: {
       host: true,
-      allowedHosts: true as const,
+      allowedHosts: true,
     },
   };
 });

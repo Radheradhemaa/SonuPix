@@ -7,9 +7,27 @@ export default function Blog() {
   return (
     <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-16">
       <SEO 
-        title="Blog & Guides – SonuPix" 
-        description="Read our latest guides, tutorials, and privacy tips for free online image, PDF, developer, SEO, and productivity tools on SonuPix."
+        title="Blog & Guides – Free Online Tool Tutorials | SonuPix" 
+        description="Read step-by-step guides, tutorials, and privacy tips for free online image, PDF, developer, SEO, and calculator tools on SonuPix."
+        keywords="SonuPix blog, free online tools guide, pdf tutorial, passport photo guide, background remover tips, image compressor guide"
         url="https://www.sonupix.com/blog"
+        schema={[
+          {
+            "@context": "https://schema.org",
+            "@type": "Blog",
+            "url": "https://www.sonupix.com/blog",
+            "name": "SonuPix Blog & Guides",
+            "publisher": { "@id": "https://www.sonupix.com/#organization" }
+          },
+          {
+            "@context": "https://schema.org",
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://www.sonupix.com/" },
+              { "@type": "ListItem", "position": 2, "name": "Blog", "item": "https://www.sonupix.com/blog" }
+            ]
+          }
+        ]}
       />
       
       <Link to="/" className="inline-flex items-center gap-2 text-text-muted hover:text-accent mb-8 transition-colors">

@@ -1,128 +1,68 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { jsPDF } from 'jspdf';
 import {
   Download,
+  FileText,
   Grid3X3,
   ImagePlus,
+  Loader2,
   RefreshCw,
+  Shuffle,
   Sliders,
+  Sparkles,
   Trash2,
   Upload,
+  X,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
-
-type MosaicMode = 'self-tile' | 'photo-library';
-type TileShape = 'square' | 'rounded' | 'circle' | 'hexagon';
-
-interface TileAsset {
-  id: string;
-  url: string;
-  img: HTMLImageElement;
-  r: number;
-  g: number;
-  b: number;
-}
-
-function loadTileAsset(file: File): Promise<TileAsset> {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      const c = document.createElement('canvas');
-      c.width = 16;
-      c.height = 16;
-      const ctx = c.getContext('2d');
-      let r = 128;
-      let g = 128;
-      let b = 128;
-      if (ctx) {
-        ctx.drawImage(img, 0, 0, 16, 16);
-        const data = ctx.getImageData(0, 0, 16, 16).data;
-        let sr = 0;
-        let sg = 0;
-        let sb = 0;
-        const count = 16 * 16;
-        for (let i = 0; i < data.length; i += 4) {
-          sr += data[i];
-          sg += data[i + 1];
-          sb += data[i + 2];
-        }
-        r = Math.round(sr / count);
-        g = Math.round(sg / count);
-        b = Math.round(sb / count);
-      }
-      resolve({
-        id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-        url,
-        img,
-        r,
-        g,
-        b,
-      });
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error('Invalid image'));
-    };
-    img.src = url;
-  });
-}
-
-function drawTileClip(
-  ctx: CanvasRenderingContext2D,
-  shape: TileShape,
-  x: number,
-  y: number,
-  w: number,
-  h: number
-) {
-  ctx.beginPath();
-  if (shape === 'circle') {
-    ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
-  } else if (shape === 'rounded') {
-    const r = Math.min(w, h) * 0.24;
-    ctx.moveTo(x + r, y);
-    ctx.lineTo(x + w - r, y);
-    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-    ctx.lineTo(x + w, y + h - r);
-    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-    ctx.lineTo(x + r, y + h);
-    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-    ctx.lineTo(x, y + r);
-    ctx.quadraticCurveTo(x, y, x + r, y);
-  } else if (shape === 'hexagon') {
-    const cx = x + w / 2;
-    const cy = y + h / 2;
-    const rx = w * 0.52;
-    const ry = h * 0.52;
-    for (let i = 0; i < 6; i++) {
-      const angle = (Math.PI / 3) * i - Math.PI / 6;
-      const px = cx + rx * Math.cos(angle);
-      const py = cy + ry * Math.sin(angle);
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-  } else {
-    ctx.rect(x, y, w, h);
-  }
-  ctx.closePath();
-}
+import {
+  buildMosaicPlan,
+  canvasToBlob,
+  createDemoMosaicAssets,
+  DEFAULT_MOSAIC_SETTINGS,
+  downloadBlob,
+  extractSelfTilesFromImage,
+  loadTileAsset,
+  renderMosaicPlanToCanvas,
+  type ColorGrade,
+  type ExportRes,
+  type MosaicMode,
+  type MosaicSettings,
+  type TileAsset,
+  type TileShape,
+} from './photoMosaic/engine';
 
 export default function PhotoMosaicMaker() {
   const [mainUrl, setMainUrl] = useState<string | null>(null);
   const [mainImg, setMainImg] = useState<HTMLImageElement | null>(null);
   const [mainName, setMainName] = useState('photo-mosaic');
   const [tileAssets, setTileAssets] = useState<TileAsset[]>([]);
+  const [settings, setSettings] = useState<MosaicSettings>(DEFAULT_MOSAIC_SETTINGS);
+  const [exportRes, setExportRes] = useState<ExportRes>(2800);
 
-  const [mode, setMode] = useState<MosaicMode>('self-tile');
-  const [cols, setCols] = useState(36);
-  const [tileShape, setTileShape] = useState<TileShape>('square');
-  const [groutSize, setGroutSize] = useState(2);
-  const [groutColor, setGroutColor] = useState('#111827');
-  const [colorOverlay, setColorOverlay] = useState(35); // % original image color blend
-  const [repeatDistance, setRepeatDistance] = useState(2); // diversity penalty for photo library
-  const [compareSplit, setCompareSplit] = useState(100); // 0..100 slider
-  const [isDragging, setIsDragging] = useState(false);
+  // Preview interaction states
+  const [compareSplit, setCompareSplit] = useState(100); // 0..100 %
+  const [zoom, setZoom] = useState(1); // 1, 1.5, 2.5, 4
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
+  const [isDraggingSplit, setIsDraggingSplit] = useState(false);
+  const [hoveredTile, setHoveredTile] = useState<{
+    col: number;
+    row: number;
+    name: string;
+    rgb: string;
+    tileThumb: HTMLCanvasElement | null;
+  } | null>(null);
+
+  // Loading & export progress
+  const [loadingTiles, setLoadingTiles] = useState(false);
+  const [exporting, setExporting] = useState<string | null>(null);
+  const [exportPct, setExportPct] = useState(0);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const previewCanvasRef = useRef<HTMLCanvasElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const hoverThumbRef = useRef<HTMLCanvasElement>(null);
   const tileAssetsRef = useRef<TileAsset[]>([]);
   tileAssetsRef.current = tileAssets;
 
@@ -134,19 +74,71 @@ export default function PhotoMosaicMaker() {
 
   useEffect(() => {
     return () => {
-      tileAssetsRef.current.forEach((t) => URL.revokeObjectURL(t.url));
+      tileAssetsRef.current.forEach((t) => {
+        if (t.url) URL.revokeObjectURL(t.url);
+      });
     };
   }, []);
 
+  // Derive self-slice tiles memoized whenever mainImg changes
+  const selfTiles = useMemo(() => {
+    if (!mainImg) return [];
+    return extractSelfTilesFromImage(mainImg);
+  }, [mainImg]);
+
+  const activeTilePool = useMemo(() => {
+    if (settings.mode === 'self-slice') return selfTiles;
+    if (settings.mode === 'photo-library') return tileAssets;
+    return [];
+  }, [selfTiles, settings.mode, tileAssets]);
+
+  // Compute mosaic matching plan cleanly when inputs change (NOT on hover/split drag!)
+  const mosaicPlan = useMemo(() => {
+    if (!mainImg) return null;
+    return buildMosaicPlan(mainImg, activeTilePool, settings, 1100);
+  }, [mainImg, activeTilePool, settings]);
+
+  // Render preview canvas whenever plan or mainImg changes
+  useEffect(() => {
+    const canvas = previewCanvasRef.current;
+    if (!canvas || !mainImg || !mosaicPlan) return;
+    let cancelled = false;
+    void renderMosaicPlanToCanvas(canvas, mainImg, activeTilePool, mosaicPlan, settings).then(() => {
+      if (cancelled) return;
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [mainImg, activeTilePool, mosaicPlan, settings]);
+
+  // Paint hovered tile preview thumbnail
+  useEffect(() => {
+    const c = hoverThumbRef.current;
+    if (!c || !hoveredTile?.tileThumb) return;
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.drawImage(hoveredTile.tileThumb, 0, 0, c.width, c.height);
+  }, [hoveredTile]);
+
   const handleMainFile = (file: File | undefined | null) => {
-    if (!file || !file.type.startsWith('image/')) return;
-    if (mainUrl) URL.revokeObjectURL(mainUrl);
+    if (!file || !file.type.startsWith('image/')) {
+      setErrorMsg('Please select a valid JPG, PNG, or WebP image.');
+      return;
+    }
+    setErrorMsg(null);
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
+      if (mainUrl) URL.revokeObjectURL(mainUrl);
       setMainImg(img);
       setMainUrl(url);
       setMainName(file.name.replace(/\.[^.]+$/, '') || 'photo-mosaic');
+      setZoom(1);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      setErrorMsg('Could not decode this image file. Try a different JPG or PNG.');
     };
     img.src = url;
   };
@@ -154,261 +146,286 @@ export default function PhotoMosaicMaker() {
   const addTilePhotos = async (files: FileList | File[]) => {
     const valid = Array.from(files).filter((f) => f.type.startsWith('image/'));
     if (valid.length === 0) return;
-    const loaded: TileAsset[] = [];
-    for (const f of valid.slice(0, 60)) {
-      try {
-        loaded.push(await loadTileAsset(f));
-      } catch {
-        // Skip invalid
+    setErrorMsg(null);
+    setLoadingTiles(true);
+    try {
+      const remaining = Math.max(0, 300 - tileAssets.length);
+      const batch = valid.slice(0, remaining);
+      const loaded: TileAsset[] = [];
+      for (const f of batch) {
+        try {
+          loaded.push(await loadTileAsset(f));
+        } catch {
+          // skip corrupt files safely
+        }
       }
-    }
-    if (loaded.length > 0) {
-      setTileAssets((prev) => [...prev, ...loaded]);
-      setMode('photo-library');
+      if (loaded.length > 0) {
+        setTileAssets((prev) => [...prev, ...loaded]);
+        setSettings((s) => ({ ...s, mode: 'photo-library' }));
+      }
+    } finally {
+      setLoadingTiles(false);
     }
   };
 
-  const renderMosaicToCanvas = (canvas: HTMLCanvasElement, targetWidth: number, splitPct = 100) => {
+  const removeSingleTile = (id: string) => {
+    setTileAssets((prev) => {
+      const found = prev.find((t) => t.id === id);
+      if (found?.url) URL.revokeObjectURL(found.url);
+      return prev.filter((t) => t.id !== id);
+    });
+  };
+
+  const handleLoadDemo = async () => {
+    setLoadingTiles(true);
+    setErrorMsg(null);
+    try {
+      const demo = await createDemoMosaicAssets();
+      if (mainUrl) URL.revokeObjectURL(mainUrl);
+      setMainUrl(null);
+      setMainImg(demo.mainImg);
+      setMainName(demo.mainName);
+      tileAssets.forEach((t) => {
+        if (t.url) URL.revokeObjectURL(t.url);
+      });
+      setTileAssets(demo.tiles);
+      setSettings((s) => ({ ...s, mode: 'photo-library', cols: 38, colorOverlay: 20, tileShape: 'rounded', groutSize: 2 }));
+      setCompareSplit(100);
+      setZoom(1);
+    } finally {
+      setLoadingTiles(false);
+    }
+  };
+
+  const handleExport = async (format: 'png' | 'jpg' | 'webp' | 'pdf') => {
     if (!mainImg) return;
-    const aspect = mainImg.naturalHeight / mainImg.naturalWidth;
-    const outW = targetWidth;
-    const outH = Math.max(120, Math.round(targetWidth * aspect));
+    setExporting(format);
+    setExportPct(0);
+    setErrorMsg(null);
+    try {
+      const targetW = format === 'pdf' ? Math.min(exportRes, 3200) : exportRes;
+      const exportPlan = buildMosaicPlan(mainImg, activeTilePool, settings, targetW);
+      const exportCanvas = document.createElement('canvas');
+      await renderMosaicPlanToCanvas(
+        exportCanvas,
+        mainImg,
+        activeTilePool,
+        exportPlan,
+        settings,
+        (pct) => setExportPct(pct)
+      );
 
-    canvas.width = outW;
-    canvas.height = outH;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const tileW = outW / cols;
-    const rows = Math.max(6, Math.round(outH / tileW));
-    const tileH = outH / rows;
-
-    // Sample main image at grid resolution
-    const sampleCanvas = document.createElement('canvas');
-    sampleCanvas.width = cols;
-    sampleCanvas.height = rows;
-    const sCtx = sampleCanvas.getContext('2d');
-    if (!sCtx) return;
-    sCtx.drawImage(mainImg, 0, 0, cols, rows);
-    const pixels = sCtx.getImageData(0, 0, cols, rows).data;
-
-    // Background grout
-    ctx.fillStyle = groutColor;
-    ctx.fillRect(0, 0, outW, outH);
-
-    const gap = (groutSize * outW) / 1200;
-    const useLibrary = mode === 'photo-library' && tileAssets.length > 0;
-    const recentGrid: number[][] = Array.from({ length: rows }, () => new Array(cols).fill(-1));
-
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const idx = (r * cols + c) * 4;
-        const pr = pixels[idx];
-        const pg = pixels[idx + 1];
-        const pb = pixels[idx + 2];
-
-        const x = c * tileW + gap / 2;
-        const y = r * tileH + gap / 2;
-        const w = Math.max(2, tileW - gap);
-        const h = Math.max(2, tileH - gap);
-
-        ctx.save();
-        drawTileClip(ctx, tileShape, x, y, w, h);
-        ctx.clip();
-
-        if (useLibrary) {
-          // Pick closest RGB tile photo with neighbor diversity penalty
-          let bestIdx = 0;
-          let bestScore = Infinity;
-          for (let t = 0; t < tileAssets.length; t++) {
-            const tile = tileAssets[t];
-            const dr = tile.r - pr;
-            const dg = tile.g - pg;
-            const db = tile.b - pb;
-            let dist = dr * dr + dg * dg + db * db;
-
-            if (tileAssets.length > 3 && repeatDistance > 0) {
-              for (let rr = Math.max(0, r - repeatDistance); rr <= r; rr++) {
-                for (let cc = Math.max(0, c - repeatDistance); cc <= Math.min(cols - 1, c + repeatDistance); cc++) {
-                  if (recentGrid[rr][cc] === t) {
-                    dist += 18000;
-                  }
-                }
-              }
-            }
-
-            if (dist < bestScore) {
-              bestScore = dist;
-              bestIdx = t;
-            }
-          }
-          recentGrid[r][c] = bestIdx;
-          const chosen = tileAssets[bestIdx].img;
-          const scale = Math.max(w / chosen.naturalWidth, h / chosen.naturalHeight);
-          const dw = chosen.naturalWidth * scale;
-          const dh = chosen.naturalHeight * scale;
-          ctx.drawImage(chosen, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
-
-          if (colorOverlay > 0) {
-            ctx.fillStyle = `rgba(${pr}, ${pg}, ${pb}, ${colorOverlay / 100})`;
-            ctx.fillRect(x, y, w, h);
-          }
-        } else if (mode === 'self-tile') {
-          // Self-Tile Artistic Mosaic: solid color base + micro texture from main photo
-          ctx.fillStyle = `rgb(${pr}, ${pg}, ${pb})`;
-          ctx.fillRect(x, y, w, h);
-
-          if (colorOverlay < 95) {
-            const srcTileW = mainImg.naturalWidth / cols;
-            const srcTileH = mainImg.naturalHeight / rows;
-            ctx.globalAlpha = 1 - colorOverlay / 100;
-            ctx.drawImage(
-              mainImg,
-              c * srcTileW,
-              r * srcTileH,
-              srcTileW,
-              srcTileH,
-              x,
-              y,
-              w,
-              h
-            );
-            ctx.globalAlpha = 1;
-          }
-        }
-        ctx.restore();
+      if (format === 'pdf') {
+        const isLand = exportCanvas.width > exportCanvas.height;
+        const pdf = new jsPDF({
+          orientation: isLand ? 'landscape' : 'portrait',
+          unit: 'mm',
+          format: 'a4',
+        });
+        const pageW = isLand ? 297 : 210;
+        const pageH = isLand ? 210 : 297;
+        const margin = 8;
+        const maxW = pageW - margin * 2;
+        const maxH = pageH - margin * 2;
+        const ratio = Math.min(maxW / exportCanvas.width, maxH / exportCanvas.height);
+        const dw = exportCanvas.width * ratio;
+        const dh = exportCanvas.height * ratio;
+        pdf.addImage(
+          exportCanvas.toDataURL('image/jpeg', 0.94),
+          'JPEG',
+          (pageW - dw) / 2,
+          (pageH - dh) / 2,
+          dw,
+          dh
+        );
+        pdf.save(`${mainName}-mosaic-a4.pdf`);
+        return;
       }
-    }
 
-    // Optional Before / After comparison divider for preview
-    if (splitPct < 100) {
-      const splitX = (outW * splitPct) / 100;
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(splitX, 0, outW - splitX, outH);
-      ctx.clip();
-      ctx.drawImage(mainImg, 0, 0, outW, outH);
-      ctx.restore();
-
-      ctx.save();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(splitX, 0);
-      ctx.lineTo(splitX, outH);
-      ctx.stroke();
-      ctx.restore();
+      const mime = format === 'png' ? 'image/png' : format === 'webp' ? 'image/webp' : 'image/jpeg';
+      const quality = format === 'png' ? undefined : 0.93;
+      const blob = await canvasToBlob(exportCanvas, mime, quality);
+      downloadBlob(blob, `${mainName}-mosaic-${targetW}px.${format}`);
+    } catch {
+      setErrorMsg('Export failed on this resolution. Try 1600px or 2800px.');
+    } finally {
+      setExporting(null);
+      setExportPct(0);
     }
+  };
+
+  // Pointer handler for direct drag Before/After split & hover tile inspection
+  const updateSplitFromPointer = (clientX: number) => {
+    const el = stageRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const pct = Math.max(0, Math.min(100, ((clientX - rect.left) / Math.max(1, rect.width)) * 100));
+    setCompareSplit(Math.round(pct));
+  };
+
+  const handleStageMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (isDraggingSplit) {
+      updateSplitFromPointer(e.clientX);
+      return;
+    }
+    if (!mosaicPlan || !stageRef.current) return;
+    const rect = stageRef.current.getBoundingClientRect();
+    const rx = (e.clientX - rect.left) / Math.max(1, rect.width);
+    const ry = (e.clientY - rect.top) / Math.max(1, rect.height);
+    const col = Math.max(0, Math.min(mosaicPlan.stats.cols - 1, Math.floor(rx * mosaicPlan.stats.cols)));
+    const row = Math.max(0, Math.min(mosaicPlan.stats.rows - 1, Math.floor(ry * mosaicPlan.stats.rows)));
+    const cell = mosaicPlan.grid[row]?.[col];
+    if (!cell) return;
+    const tile = cell.tileIndex >= 0 ? activeTilePool[cell.tileIndex] : null;
+    setHoveredTile({
+      col: col + 1,
+      row: row + 1,
+      name: tile ? tile.name : `Pixel Tile (${col + 1}, ${row + 1})`,
+      rgb: `rgb(${cell.targetR}, ${cell.targetG}, ${cell.targetB})`,
+      tileThumb: tile ? tile.thumb : null,
+    });
   };
 
   useEffect(() => {
-    const canvas = previewCanvasRef.current;
-    if (!canvas || !mainImg) return;
-    renderMosaicToCanvas(canvas, 960, compareSplit);
-  });
+    if (!isDraggingSplit) return;
+    const onMove = (e: PointerEvent) => updateSplitFromPointer(e.clientX);
+    const onUp = () => setIsDraggingSplit(false);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+  }, [isDraggingSplit]);
 
-  const handleExport = () => {
-    if (!mainImg) return;
-    const exportCanvas = document.createElement('canvas');
-    renderMosaicToCanvas(exportCanvas, 2800, 100);
-    const url = exportCanvas.toDataURL('image/png');
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${mainName}-mosaic.png`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-  };
+  const origPreviewSrc = useMemo(() => {
+    if (mainUrl) return mainUrl;
+    if (!mainImg) return '';
+    return mainImg.src;
+  }, [mainImg, mainUrl]);
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-4">
+      {errorMsg && (
+        <div className="rounded-xl border border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300 px-4 py-2.5 text-xs font-semibold flex items-center justify-between gap-2">
+          <span>{errorMsg}</span>
+          <button type="button" onClick={() => setErrorMsg(null)} aria-label="Dismiss error">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {!mainImg ? (
         <div
           onDragOver={(e) => {
             e.preventDefault();
-            setIsDragging(true);
+            setIsDraggingFile(true);
           }}
-          onDragLeave={() => setIsDragging(false)}
+          onDragLeave={() => setIsDraggingFile(false)}
           onDrop={(e) => {
             e.preventDefault();
-            setIsDragging(false);
+            setIsDraggingFile(false);
             handleMainFile(e.dataTransfer.files?.[0]);
           }}
-          className={`w-full max-w-lg mx-auto border-2 border-dashed rounded-2xl px-5 py-7 text-center transition-all cursor-pointer relative group ${
-            isDragging
+          className={`w-full max-w-xl mx-auto border-2 border-dashed rounded-2xl px-6 py-9 text-center transition-all relative space-y-4 ${
+            isDraggingFile
               ? 'border-accent bg-accent/10'
               : 'border-border bg-bg-secondary/35 hover:border-accent/60 hover:bg-bg-secondary/60'
           }`}
         >
-          <input
-            type="file"
-            accept="image/*"
-            onChange={(e) => {
-              handleMainFile(e.target.files?.[0]);
-              e.target.value = '';
-            }}
-            aria-label="Upload main target photo for mosaic"
-            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-          />
-          <div className="flex flex-col items-center">
-            <div className="w-11 h-11 bg-accent/10 text-accent rounded-xl mb-3 flex items-center justify-center group-hover:scale-105 transition-transform">
-              <Grid3X3 className="w-5 h-5" />
-            </div>
-            <p className="font-bold text-base text-text-primary mb-1">
+          <div className="w-14 h-14 mx-auto bg-accent/10 text-accent rounded-2xl flex items-center justify-center">
+            <Grid3X3 className="w-7 h-7" />
+          </div>
+          <div className="space-y-1">
+            <h2 className="font-extrabold text-lg sm:text-xl text-text-primary">
               Upload Main Target Photo
+            </h2>
+            <p className="text-text-secondary text-xs sm:text-sm max-w-md mx-auto">
+              Turn any photo into a true multi-photo tile mosaic, self-sliced mosaic, or honeycomb geometric mosaic — with 4K PNG, JPG, WebP, and A4 PDF export.
             </p>
-            <p className="text-text-muted text-xs mb-3.5">
-              Turn any photo into a geometric tile mosaic or a true multi-photo mosaic built from your tile collection
-            </p>
-            <span className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-accent group-hover:bg-accent-hover text-white text-sm font-semibold shadow-sm transition-colors">
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            <label className="btn bp px-5 py-2.5 text-sm gap-2 cursor-pointer">
               <Upload className="w-4 h-4" /> Select Target Photo
-            </span>
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  handleMainFile(e.target.files?.[0]);
+                  e.target.value = '';
+                }}
+              />
+            </label>
+            <button
+              type="button"
+              disabled={loadingTiles}
+              onClick={() => void handleLoadDemo()}
+              className="btn bs px-4 py-2.5 text-sm gap-2"
+            >
+              {loadingTiles ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4 text-accent" />}
+              Try Demo Mosaic
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-text-muted pt-1">
+            <span>• Up to 300 tile photos</span>
+            <span>• Honeycomb Hexagon & Diamond</span>
+            <span>• Perceptual Color Matching</span>
+            <span>• 4K Export & Zoom Inspect</span>
           </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
-          {/* Controls */}
-          <div className="lg:col-span-5 bg-surface border border-border rounded-2xl p-4 sm:p-5 space-y-4 shadow-sm order-2 lg:order-1">
-            <h3 className="font-bold text-base flex items-center gap-2">
-              <Sliders className="w-4 h-4 text-accent" /> Mosaic Settings
-            </h3>
-
-            <div className="grid grid-cols-2 gap-2">
+          {/* Controls Panel */}
+          <div className="lg:col-span-5 xl:col-span-4 bg-surface border border-border rounded-2xl p-4 space-y-4 shadow-xs order-2 lg:order-1">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-bold text-base flex items-center gap-2">
+                <Sliders className="w-4 h-4 text-accent" /> Mosaic Controls
+              </h3>
               <button
                 type="button"
-                onClick={() => setMode('self-tile')}
-                className={`p-2.5 rounded-xl border text-left transition-all ${
-                  mode === 'self-tile'
-                    ? 'border-accent bg-accent/10'
-                    : 'border-border bg-bg-secondary/40'
-                }`}
+                onClick={() => setSettings((s) => ({ ...s, seed: s.seed + 1 }))}
+                className="btn bs px-2.5 py-1 text-xs gap-1"
+                title="Shuffle tile arrangement"
               >
-                <p className="text-xs font-bold">Artistic Pixel Tiles</p>
-                <p className="text-[10px] text-text-muted">Single-photo geometric tiles</p>
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode('photo-library')}
-                className={`p-2.5 rounded-xl border text-left transition-all ${
-                  mode === 'photo-library'
-                    ? 'border-accent bg-accent/10'
-                    : 'border-border bg-bg-secondary/40'
-                }`}
-              >
-                <p className="text-xs font-bold">Photo Library Mosaic</p>
-                <p className="text-[10px] text-text-muted">{tileAssets.length} tile photos loaded</p>
+                <Shuffle className="w-3.5 h-3.5" /> Shuffle
               </button>
             </div>
 
-            {mode === 'photo-library' && (
+            {/* 3 Mosaic Modes */}
+            <div className="grid grid-cols-3 gap-1.5">
+              {(
+                [
+                  { id: 'photo-library', label: 'Photo Library', sub: `${tileAssets.length} tiles` },
+                  { id: 'self-slice', label: 'Self-Slice', sub: '64 slices' },
+                  { id: 'artistic', label: 'Artistic', sub: 'Pixel tiles' },
+                ] as { id: MosaicMode; label: string; sub: string }[]
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setSettings((s) => ({ ...s, mode: m.id }))}
+                  className={`p-2 rounded-xl border text-center transition-all ${
+                    settings.mode === m.id
+                      ? 'border-accent bg-accent/10 text-accent'
+                      : 'border-border bg-bg-secondary/40 text-text-primary hover:border-accent/40'
+                  }`}
+                >
+                  <div className="text-[11px] font-bold leading-tight">{m.label}</div>
+                  <div className="text-[10px] text-text-muted mt-0.5">{m.sub}</div>
+                </button>
+              ))}
+            </div>
+
+            {/* Tile Library Manager */}
+            {settings.mode === 'photo-library' && (
               <div className="rounded-xl border border-border bg-bg-secondary/40 p-3 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold">
-                    Tile Photos ({tileAssets.length})
-                  </span>
+                  <span className="text-xs font-bold">Tile Photos ({tileAssets.length}/300)</span>
                   <div className="flex gap-1.5">
                     <label className="btn bp px-2.5 py-1 text-xs gap-1 cursor-pointer">
-                      <ImagePlus className="w-3.5 h-3.5" /> Add Tiles
+                      {loadingTiles ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ImagePlus className="w-3.5 h-3.5" />}
+                      Add Tiles
                       <input
                         type="file"
                         accept="image/*"
@@ -424,10 +441,13 @@ export default function PhotoMosaicMaker() {
                       <button
                         type="button"
                         onClick={() => {
-                          tileAssets.forEach((t) => URL.revokeObjectURL(t.url));
+                          tileAssets.forEach((t) => {
+                            if (t.url) URL.revokeObjectURL(t.url);
+                          });
                           setTileAssets([]);
                         }}
                         className="btn bs px-2 py-1 text-xs text-red-500"
+                        title="Clear all tiles"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -435,158 +455,393 @@ export default function PhotoMosaicMaker() {
                   </div>
                 </div>
                 {tileAssets.length === 0 ? (
-                  <p className="text-[11px] text-amber-600">
-                    Upload 5–60 photos to match each cell by color automatically.
+                  <p className="text-[11px] text-amber-600 dark:text-amber-400">
+                    Upload 10–300 photos for a true photo mosaic, or switch to <strong>Self-Slice</strong> to use your target photo automatically.
                   </p>
                 ) : (
-                  <div className="flex flex-wrap gap-1 max-h-20 overflow-y-auto">
+                  <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto pr-0.5">
                     {tileAssets.map((t) => (
-                      <img
-                        key={t.id}
-                        src={t.url}
-                        alt="Tile"
-                        className="w-8 h-8 object-cover rounded border border-border"
-                      />
+                      <div key={t.id} className="relative group w-9 h-9">
+                        <img
+                          src={t.url || t.thumb.toDataURL()}
+                          alt={t.name}
+                          className="w-9 h-9 object-cover rounded-md border border-border"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => removeSingleTile(t.id)}
+                          aria-label={`Remove ${t.name}`}
+                          className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-600 text-white hidden group-hover:flex items-center justify-center"
+                        >
+                          <X className="w-2.5 h-2.5" />
+                        </button>
+                      </div>
                     ))}
                   </div>
                 )}
               </div>
             )}
 
+            {/* 5 Tile Shapes */}
             <div className="space-y-1.5">
-              <label className="fl">Tile Shape</label>
-              <div className="grid grid-cols-4 gap-1.5">
-                {(['square', 'rounded', 'circle', 'hexagon'] as TileShape[]).map((sh) => (
+              <label className="text-xs font-bold text-text-secondary">Tile Shape</label>
+              <div className="grid grid-cols-5 gap-1">
+                {(['square', 'rounded', 'circle', 'hexagon', 'diamond'] as TileShape[]).map((sh) => (
                   <button
                     key={sh}
                     type="button"
-                    onClick={() => setTileShape(sh)}
-                    className={`py-1.5 rounded-lg text-xs font-semibold capitalize border transition-colors ${
-                      tileShape === sh
+                    onClick={() => setSettings((s) => ({ ...s, tileShape: sh }))}
+                    className={`py-1.5 px-1 rounded-lg text-[10px] font-bold capitalize border transition-colors ${
+                      settings.tileShape === sh
                         ? 'bg-accent text-white border-accent'
-                        : 'bg-bg-secondary/50 border-border'
+                        : 'bg-bg-secondary/50 border-border hover:border-accent/40'
                     }`}
                   >
-                    {sh}
+                    {sh === 'hexagon' ? 'Hex' : sh}
                   </button>
                 ))}
               </div>
             </div>
 
-            <div className="space-y-3">
+            {/* Sliders */}
+            <div className="space-y-2.5 text-xs">
               <div>
-                <label className="fl flex justify-between text-xs mb-1">
-                  <span>Grid Density (Columns)</span>
-                  <span>{cols} tiles wide</span>
-                </label>
+                <div className="flex justify-between font-bold mb-1">
+                  <span className="text-text-secondary">Grid Density</span>
+                  <span className="font-mono">{settings.cols} columns</span>
+                </div>
                 <input
                   type="range"
                   min={12}
-                  max={80}
-                  value={cols}
-                  onChange={(e) => setCols(Number(e.target.value))}
+                  max={90}
+                  value={settings.cols}
+                  onChange={(e) => setSettings((s) => ({ ...s, cols: Number(e.target.value) }))}
                   className="w-full accent-accent"
                 />
               </div>
 
               <div>
-                <label className="fl flex justify-between text-xs mb-1">
-                  <span>Color Tint Blend</span>
-                  <span>{colorOverlay}%</span>
-                </label>
+                <div className="flex justify-between font-bold mb-1">
+                  <span className="text-text-secondary">Original Color Blend</span>
+                  <span className="font-mono">{settings.colorOverlay}%</span>
+                </div>
                 <input
                   type="range"
                   min={0}
                   max={90}
-                  value={colorOverlay}
-                  onChange={(e) => setColorOverlay(Number(e.target.value))}
+                  value={settings.colorOverlay}
+                  onChange={(e) => setSettings((s) => ({ ...s, colorOverlay: Number(e.target.value) }))}
                   className="w-full accent-accent"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="fl flex justify-between text-xs mb-1">
-                    <span>Grout Gap</span>
-                    <span>{groutSize}px</span>
-                  </label>
+                  <div className="flex justify-between font-bold mb-1">
+                    <span className="text-text-secondary">Grout Gap</span>
+                    <span className="font-mono">{settings.groutSize}px</span>
+                  </div>
                   <input
                     type="range"
                     min={0}
                     max={10}
-                    value={groutSize}
-                    onChange={(e) => setGroutSize(Number(e.target.value))}
+                    value={settings.groutSize}
+                    onChange={(e) => setSettings((s) => ({ ...s, groutSize: Number(e.target.value) }))}
                     className="w-full accent-accent"
                   />
                 </div>
-                <label className="flex items-center justify-between p-2 rounded-xl border border-border bg-bg-secondary/40 text-xs font-semibold">
-                  <span>Grout Color</span>
+                <label className="flex items-center justify-between p-2 rounded-xl border border-border bg-bg-secondary/40 font-bold">
+                  <span>Grout</span>
                   <input
                     type="color"
-                    value={groutColor}
-                    onChange={(e) => setGroutColor(e.target.value)}
-                    className="w-7 h-7 rounded border border-border cursor-pointer"
+                    value={settings.groutColor}
+                    onChange={(e) => setSettings((s) => ({ ...s, groutColor: e.target.value }))}
+                    className="w-6 h-6 rounded border border-border cursor-pointer"
                   />
                 </label>
               </div>
 
-              {mode === 'photo-library' && (
-                <div>
-                  <label className="fl flex justify-between text-xs mb-1">
-                    <span>Anti-Repeat Spacing</span>
-                    <span>{repeatDistance} cells</span>
-                  </label>
+              {settings.mode !== 'artistic' && (
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <div className="flex justify-between font-bold mb-1">
+                      <span className="text-text-secondary">Anti-Repeat</span>
+                      <span className="font-mono">{settings.repeatDistance}</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={6}
+                      value={settings.repeatDistance}
+                      onChange={(e) => setSettings((s) => ({ ...s, repeatDistance: Number(e.target.value) }))}
+                      className="w-full accent-accent"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex justify-between font-bold mb-1">
+                      <span className="text-text-secondary">Max Uses</span>
+                      <span className="font-mono">{settings.maxRepeats === 0 ? '∞' : settings.maxRepeats}</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={50}
+                      value={settings.maxRepeats}
+                      onChange={(e) => setSettings((s) => ({ ...s, maxRepeats: Number(e.target.value) }))}
+                      className="w-full accent-accent"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Color Grade & 3D Bevel */}
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <label className="font-bold">
+                  <span className="text-[11px] text-text-secondary block mb-1">Color Grade</span>
+                  <select
+                    value={settings.colorGrade}
+                    onChange={(e) => setSettings((s) => ({ ...s, colorGrade: e.target.value as ColorGrade }))}
+                    className="w-full rounded-lg border border-border bg-bg-secondary px-2 py-1.5 text-xs font-semibold"
+                  >
+                    <option value="normal">Original</option>
+                    <option value="vibrant">Vibrant Pop</option>
+                    <option value="bw">Black & White</option>
+                    <option value="sepia">Vintage Sepia</option>
+                    <option value="cool">Cool Tone</option>
+                  </select>
+                </label>
+                <label className="flex items-center justify-between px-2.5 py-2 mt-4 rounded-lg border border-border bg-bg-secondary/40 font-bold cursor-pointer">
+                  <span>3D Gloss</span>
+                  <input
+                    type="checkbox"
+                    checked={settings.bevel3d}
+                    onChange={(e) => setSettings((s) => ({ ...s, bevel3d: e.target.checked }))}
+                    className="w-4 h-4 accent-accent"
+                  />
+                </label>
+              </div>
+            </div>
+
+            {/* Export Options */}
+            <div className="rounded-xl border border-border bg-bg-secondary/35 p-3 space-y-2.5">
+              <div className="flex items-center justify-between text-xs font-bold">
+                <span>Export Resolution</span>
+                <select
+                  value={exportRes}
+                  onChange={(e) => setExportRes(Number(e.target.value) as ExportRes)}
+                  className="rounded-lg border border-border bg-surface px-2 py-1 font-mono text-xs"
+                >
+                  <option value={1600}>HD (1600px)</option>
+                  <option value={2800}>Ultra HD (2800px)</option>
+                  <option value={4200}>4K Poster (4200px)</option>
+                </select>
+              </div>
+
+              {exporting && (
+                <div className="space-y-1">
+                  <div className="h-1.5 w-full bg-border rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-accent transition-all duration-150"
+                      style={{ width: `${exportPct}%` }}
+                    />
+                  </div>
+                  <div className="text-[10px] font-bold text-accent text-center">
+                    Rendering {exporting.toUpperCase()}... {exportPct}%
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  disabled={Boolean(exporting)}
+                  onClick={() => void handleExport('png')}
+                  className="btn bp py-2 text-xs gap-1.5 justify-center"
+                >
+                  {exporting === 'png' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+                  PNG
+                </button>
+                <button
+                  type="button"
+                  disabled={Boolean(exporting)}
+                  onClick={() => void handleExport('jpg')}
+                  className="btn bs py-2 text-xs gap-1.5 justify-center"
+                >
+                  {exporting === 'jpg' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+                  JPG
+                </button>
+                <button
+                  type="button"
+                  disabled={Boolean(exporting)}
+                  onClick={() => void handleExport('webp')}
+                  className="btn bs py-2 text-xs gap-1.5 justify-center"
+                >
+                  {exporting === 'webp' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+                  WebP
+                </button>
+                <button
+                  type="button"
+                  disabled={Boolean(exporting)}
+                  onClick={() => void handleExport('pdf')}
+                  className="btn bs py-2 text-xs gap-1.5 justify-center"
+                >
+                  {exporting === 'pdf' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileText className="w-3.5 h-3.5" />}
+                  A4 PDF
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Preview Stage */}
+          <div className="lg:col-span-7 xl:col-span-8 bg-surface border border-border rounded-2xl p-3.5 sm:p-5 flex flex-col gap-3 shadow-xs order-1 lg:order-2">
+            {/* Top Toolbar */}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex items-center gap-1 bg-bg-secondary border border-border rounded-lg px-2 py-1">
+                  <button
+                    type="button"
+                    onClick={() => setZoom((z) => (z <= 1 ? 1 : z === 1.5 ? 1 : z === 2.5 ? 1.5 : 2.5))}
+                    className="p-0.5 hover:text-accent"
+                    aria-label="Zoom out"
+                  >
+                    <ZoomOut className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="font-mono font-bold w-10 text-center">{Math.round(zoom * 100)}%</span>
+                  <button
+                    type="button"
+                    onClick={() => setZoom((z) => (z >= 4 ? 4 : z === 2.5 ? 4 : z === 1.5 ? 2.5 : 1.5))}
+                    className="p-0.5 hover:text-accent"
+                    aria-label="Zoom in"
+                  >
+                    <ZoomIn className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-1.5 text-text-secondary">
+                  <span className="font-semibold hidden sm:inline">Compare:</span>
                   <input
                     type="range"
                     min={0}
-                    max={4}
-                    value={repeatDistance}
-                    onChange={(e) => setRepeatDistance(Number(e.target.value))}
-                    className="w-full accent-accent"
+                    max={100}
+                    value={compareSplit}
+                    onChange={(e) => setCompareSplit(Number(e.target.value))}
+                    className="w-24 accent-accent"
                   />
+                  <span className="font-mono">{compareSplit}%</span>
                 </div>
-              )}
-            </div>
-
-            <button type="button" onClick={handleExport} className="btn bp w-full gap-2">
-              <Download className="w-4 h-4" /> Download 2800px Mosaic PNG
-            </button>
-          </div>
-
-          {/* Preview */}
-          <div className="lg:col-span-7 bg-surface border border-border rounded-2xl p-4 sm:p-5 flex flex-col gap-3 shadow-sm order-1 lg:order-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-semibold text-text-secondary">
-                <span>Split Compare:</span>
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  value={compareSplit}
-                  onChange={(e) => setCompareSplit(Number(e.target.value))}
-                  className="w-28 accent-accent"
-                />
-                <span>{compareSplit}%</span>
               </div>
+
               <button
                 type="button"
                 onClick={() => {
                   if (mainUrl) URL.revokeObjectURL(mainUrl);
                   setMainUrl(null);
                   setMainImg(null);
+                  setHoveredTile(null);
                 }}
                 className="btn bs px-3 py-1.5 text-xs gap-1.5"
               >
-                <RefreshCw className="w-3.5 h-3.5" /> Change Target Photo
+                <RefreshCw className="w-3.5 h-3.5" /> Change Photo
               </button>
             </div>
 
-            <div className="flex-1 flex items-center justify-center bg-bg-secondary/60 rounded-xl p-4 min-h-[340px]">
-              <canvas
-                ref={previewCanvasRef}
-                className="max-w-full max-h-[560px] w-auto h-auto rounded-lg shadow-xl"
-              />
+            {/* Live Canvas with Draggable Split & Zoom Inspect */}
+            <div className="flex-1 overflow-auto bg-bg-secondary/65 rounded-xl p-3 sm:p-5 flex items-center justify-center min-h-[380px] relative">
+              <div
+                ref={stageRef}
+                onMouseMove={handleStageMouseMove}
+                onMouseLeave={() => setHoveredTile(null)}
+                style={{
+                  width: zoom > 1 ? `${zoom * 100}%` : 'auto',
+                  maxWidth: zoom > 1 ? 'none' : '100%',
+                }}
+                className="relative inline-block rounded-lg overflow-hidden shadow-2xl select-none cursor-crosshair"
+              >
+                <canvas
+                  ref={previewCanvasRef}
+                  className="block max-w-full w-full h-auto"
+                  style={{ maxHeight: zoom === 1 ? '560px' : 'none', width: zoom === 1 ? 'auto' : '100%' }}
+                />
+
+                {/* Original Image Overlay clipped by draggable split slider */}
+                {compareSplit < 100 && origPreviewSrc && (
+                  <>
+                    <div
+                      className="absolute inset-0 pointer-events-none overflow-hidden"
+                      style={{ clipPath: `inset(0 0 0 ${compareSplit}%)` }}
+                    >
+                      <img src={origPreviewSrc} alt="Original comparison" className="w-full h-full object-cover" />
+                    </div>
+                    <button
+                      type="button"
+                      aria-label="Drag before and after comparison slider"
+                      onPointerDown={(e) => {
+                        e.stopPropagation();
+                        setIsDraggingSplit(true);
+                      }}
+                      style={{ left: `${compareSplit}%` }}
+                      className="absolute top-0 bottom-0 -translate-x-1/2 w-6 cursor-ew-resize flex items-center justify-center z-20"
+                    >
+                      <span className="block w-0.5 h-full bg-white shadow" />
+                      <span className="absolute w-6 h-6 rounded-full bg-white text-slate-900 shadow-lg border border-black/15 text-[10px] font-black flex items-center justify-center">
+                        ↔
+                      </span>
+                    </button>
+                  </>
+                )}
+              </div>
+
+              {/* Floating Tile Inspector Callout */}
+              {hoveredTile && (
+                <div className="hidden sm:flex items-center gap-2.5 absolute bottom-3 left-3 bg-slate-900/90 text-white backdrop-blur-xs rounded-xl px-2.5 py-2 shadow-lg pointer-events-none z-30">
+                  {hoveredTile.tileThumb ? (
+                    <canvas ref={hoverThumbRef} width={44} height={44} className="w-11 h-11 rounded-md border border-white/25" />
+                  ) : (
+                    <div className="w-11 h-11 rounded-md border border-white/25" style={{ backgroundColor: hoveredTile.rgb }} />
+                  )}
+                  <div className="text-[11px] leading-tight pr-1">
+                    <div className="font-bold max-w-[140px] truncate">{hoveredTile.name}</div>
+                    <div className="text-white/70 font-mono">
+                      Cell {hoveredTile.col}, {hoveredTile.row}
+                    </div>
+                    <div className="flex items-center gap-1 text-white/70 font-mono">
+                      <span className="w-2.5 h-2.5 rounded-full border border-white/30" style={{ backgroundColor: hoveredTile.rgb }} />
+                      {hoveredTile.rgb}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
+
+            {/* Live Analytics Bar */}
+            {mosaicPlan && (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
+                <div className="rounded-xl border border-border bg-bg-secondary/40 px-2.5 py-2">
+                  <div className="font-mono font-extrabold text-text-primary">
+                    {mosaicPlan.stats.cols} × {mosaicPlan.stats.rows}
+                  </div>
+                  <div className="text-[10px] text-text-muted font-semibold">Grid Size</div>
+                </div>
+                <div className="rounded-xl border border-border bg-bg-secondary/40 px-2.5 py-2">
+                  <div className="font-mono font-extrabold text-text-primary">
+                    {mosaicPlan.stats.totalTiles.toLocaleString()}
+                  </div>
+                  <div className="text-[10px] text-text-muted font-semibold">Total Tiles</div>
+                </div>
+                <div className="rounded-xl border border-border bg-bg-secondary/40 px-2.5 py-2">
+                  <div className="font-mono font-extrabold text-text-primary">
+                    {mosaicPlan.stats.uniqueTilesUsed.toLocaleString()}
+                  </div>
+                  <div className="text-[10px] text-text-muted font-semibold">Unique Used</div>
+                </div>
+                <div className="rounded-xl border border-border bg-bg-secondary/40 px-2.5 py-2">
+                  <div className="font-mono font-extrabold text-emerald-600 dark:text-emerald-400">
+                    {mosaicPlan.stats.accuracyPct}%
+                  </div>
+                  <div className="text-[10px] text-text-muted font-semibold">Color Match</div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

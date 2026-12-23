@@ -30,13 +30,11 @@ export default function BackgroundRemover() {
   const [processingError, setProcessingError] = useState<string | null>(null);
   const [statusText, setStatusText] = useState('');
   const activeObjectUrlRef = useRef<string | null>(null);
+  const bgJobIdRef = useRef(0);
   
-  // Preload lightweight AI assets quietly in the background after mount
+  // Preload lightweight AI assets immediately on mount for instant first click
   useEffect(() => {
-    const timer = setTimeout(() => {
-      ensurePreloaded().catch(console.error);
-    }, 250);
-    return () => clearTimeout(timer);
+    ensurePreloaded().catch(console.error);
   }, []);
   const [bgColor, setBgColor] = useState('transparent');
   const [customColor, setCustomColor] = useState('#ffffff');
@@ -52,6 +50,11 @@ export default function BackgroundRemover() {
 
   // Manual Touchup & Magic Eraser State
   const [isManualMode, setIsManualMode] = useState(false);
+  const isManualModeRef = useRef(false);
+  const historyLenRef = useRef(0);
+  useEffect(() => {
+    isManualModeRef.current = isManualMode;
+  }, [isManualMode]);
   const [brushMode, setBrushMode] = useState<'erase' | 'restore' | 'magic'>('erase');
   const [brushSize, setBrushSize] = useState(25);
   const [magicEraserTolerance, setMagicEraserTolerance] = useState(35);
@@ -405,6 +408,7 @@ export default function BackgroundRemover() {
     newHistory.push(src);
     if (newHistory.length > 15) newHistory.shift();
     setHistory(newHistory);
+    historyLenRef.current = newHistory.length;
     setHistoryIndex(newHistory.length - 1);
   };
 
@@ -504,6 +508,7 @@ export default function BackgroundRemover() {
     setCustomBgImage(null);
     customBgImgRef.current = null;
     setHistory([]);
+    historyLenRef.current = 0;
     setHistoryIndex(-1);
     setIsManualMode(false);
     setIsCropping(false); // Direct to instant result
@@ -567,6 +572,7 @@ export default function BackgroundRemover() {
       customBgImgRef.current = null;
     }
 
+    const jobId = ++bgJobIdRef.current;
     setIsProcessing(true);
     setProcessingError(null);
     setStatusText('Processing...');
@@ -576,19 +582,32 @@ export default function BackgroundRemover() {
     try {
       const options: BgRemovalOptions = {
         engine: 'strict_subject',
-        isolateMainSubject: false,
+        isolateMainSubject: true,
         severTouchingObjects: true,
         objectStrictness,
         removeBackgroundNoise,
         decontaminateHalos,
         ...customOptions,
         backgroundColor: undefined,
+        onRefinedBlob: (refinedBlob) => {
+          if (bgJobIdRef.current !== jobId) return;
+          if (isManualModeRef.current || historyLenRef.current > 1) return;
+          const refinedUrl = URL.createObjectURL(refinedBlob);
+          setResultImage(refinedUrl);
+          setHistory((prev) => {
+            if (prev.length > 1) return prev;
+            const next = [refinedUrl];
+            historyLenRef.current = next.length;
+            return next;
+          });
+        },
       };
 
       const rawBlob = await runBgRemoval(targetSrc, (status) => {
-        setStatusText(status);
+        if (bgJobIdRef.current === jobId) setStatusText(status);
       }, false, false, options);
 
+      if (bgJobIdRef.current !== jobId) return;
       const url = URL.createObjectURL(rawBlob);
       setResultImage(url);
       addToHistory(url);
@@ -597,6 +616,7 @@ export default function BackgroundRemover() {
       console.log(`UI: BG Removal took ${duration}s`);
 
     } catch (error) {
+      if (bgJobIdRef.current !== jobId) return;
       console.error("BG Removal Error:", error);
       let errorMessage = error instanceof Error ? error.message : "AI background removal failed.";
       if (errorMessage.includes('Failed to fetch')) {
@@ -608,8 +628,10 @@ export default function BackgroundRemover() {
       }
       setProcessingError(errorMessage);
     } finally {
-      setIsProcessing(false);
-      setStatusText(''); // Clear status text on completion or error
+      if (bgJobIdRef.current === jobId) {
+        setIsProcessing(false);
+        setStatusText(''); // Clear status text on completion or error
+      }
     }
   };
 
@@ -619,8 +641,8 @@ export default function BackgroundRemover() {
     setCustomBgImage(null);
     customBgImgRef.current = null;
     removeBackground(imageSrc, {
-      engine: 'strict_subject',
-      isolateMainSubject: false,
+      engine: 'modnet',
+      isolateMainSubject: true,
       severTouchingObjects: true,
       objectStrictness: 82,
       removeBackgroundNoise: true,
@@ -1204,6 +1226,7 @@ export default function BackgroundRemover() {
       customBgImgRef.current = null;
       setProcessingError(null);
       setHistory([]);
+      historyLenRef.current = 0;
       setHistoryIndex(-1);
       setIsManualMode(false);
       setIsCropping(false);
@@ -1227,6 +1250,7 @@ export default function BackgroundRemover() {
       customBgImgRef.current = null;
       setProcessingError(null);
       setHistory([]);
+      historyLenRef.current = 0;
       setHistoryIndex(-1);
       setIsManualMode(false);
       setIsCropping(false);

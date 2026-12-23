@@ -4,7 +4,7 @@ import { loadSiteData } from './seo-data-loader.js';
 import { getToolSeoProfile } from './src/utils/seoCopy.js';
 
 const BASE_URL = 'https://www.sonupix.com';
-const DEFAULT_IMAGE = `${BASE_URL}/assets/aistudio/SonuPix_Camera_Wordmark_Logo_cec453f3.png`;
+const DEFAULT_IMAGE = `${BASE_URL}/social-preview/og-image.png?v=2`;
 const DIST_DIR = path.resolve('dist');
 
 const distIndexPath = path.join(DIST_DIR, 'index.html');
@@ -29,105 +29,62 @@ function safeJsonLd(data) {
   return JSON.stringify(data).replace(/</g, '\\u003c');
 }
 
-const SSR_SHELL_CSS = `<style id="sp-ssr-style">
-:root{--sp-bg:#f5f3ef;--sp-surface:#ffffff;--sp-bg2:#edeae3;--sp-text:#18120e;--sp-muted:#5c5248;--sp-subtle:#8c8074;--sp-accent:#e8501a;--sp-border:#ddd8ce}
-html.dark{--sp-bg:#100d0a;--sp-surface:#1a1612;--sp-bg2:#241f19;--sp-text:#f5f3ef;--sp-muted:#a09488;--sp-subtle:#7c7064;--sp-border:#332c24}
-body{margin:0;background:var(--sp-bg);color:var(--sp-text);font-family:"Plus Jakarta Sans",ui-sans-serif,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
-.sp-ssr-wrap{min-height:100vh;display:flex;flex-direction:column}
-.sp-ssr-header{position:sticky;top:0;z-index:70;background:var(--sp-surface);border-bottom:1px solid var(--sp-border);box-shadow:0 1px 2px rgba(0,0,0,.04)}
-.sp-ssr-header-in{max-width:1380px;margin:0 auto;padding:0 16px;height:60px;display:flex;align-items:center;justify-content:space-between;gap:16px}
-.sp-ssr-logo{display:inline-flex;align-items:center;text-decoration:none}
-.sp-ssr-logo img{height:44px;width:auto;object-fit:contain;display:block}
-.sp-ssr-search{flex:1;max-width:560px;display:none;align-items:center;background:var(--sp-bg2);border:1px solid var(--sp-border);border-radius:9999px;padding:9px 16px;font-size:14px;color:var(--sp-subtle)}
-@media(min-width:768px){.sp-ssr-search{display:flex}}
-.sp-ssr-nav-r{display:flex;align-items:center;gap:14px;font-size:14px;font-weight:500}
-.sp-ssr-nav-r a{color:var(--sp-muted);text-decoration:none}
-.sp-ssr-cats{background:var(--sp-surface);border-bottom:1px solid var(--sp-border);overflow-x:auto}
-.sp-ssr-cats-in{max-width:1380px;margin:0 auto;padding:7px 16px;display:flex;align-items:center;gap:8px;white-space:nowrap}
-.sp-ssr-cat{padding:6px 14px;border-radius:8px;font-size:13px;font-weight:500;text-decoration:none;background:var(--sp-bg2);color:var(--sp-muted)}
-.sp-ssr-cat.is-active{background:var(--sp-accent);color:#fff}
-.sp-ssr-main{flex:1;max-width:1380px;width:100%;margin:0 auto;padding:16px 16px 48px;box-sizing:border-box}
-.sp-ssr-hero{text-align:center;padding:8px 0 22px}
-.sp-ssr-hero h1{margin:0 0 8px;font-size:clamp(22px,3vw,36px);font-weight:800;letter-spacing:-.02em;color:var(--sp-text);line-height:1.2}
-.sp-ssr-hero p{margin:0 auto 12px;max-width:720px;font-size:15px;color:var(--sp-muted);line-height:1.6}
-.sp-ssr-badges{display:flex;flex-wrap:wrap;justify-content:center;gap:12px 24px;font-size:12px;font-weight:600;color:var(--sp-subtle)}
-.sp-ssr-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;list-style:none;padding:0;margin:0 0 32px}
-@media(min-width:768px){.sp-ssr-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}}
-@media(min-width:1024px){.sp-ssr-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.sp-ssr-card{background:var(--sp-surface);border:1px solid var(--sp-border);border-radius:12px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;text-decoration:none;color:inherit}
-.sp-ssr-card-top{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:10px}
-.sp-ssr-icon{width:38px;height:38px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:20px}
-.sp-ssr-card h3{margin:0 0 4px;font-size:14px;font-weight:700;color:var(--sp-text);line-height:1.3}
-.sp-ssr-card p{margin:0;font-size:12px;color:var(--sp-muted);line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.sp-ssr-card-foot{margin-top:10px;padding-top:8px;border-top:1px solid var(--sp-border);display:flex;justify-content:space-between;font-size:11px;color:var(--sp-subtle)}
-.sp-ssr-box{background:var(--sp-surface);border:1px solid var(--sp-border);border-radius:14px;padding:24px;margin:0 auto 24px;max-width:1040px;line-height:1.65;color:var(--sp-muted);font-size:14px}
-.sp-ssr-box h2,.sp-ssr-box h3{color:var(--sp-text);margin:18px 0 8px}
-.sp-ssr-box a{color:var(--sp-accent);text-decoration:none}
-.sp-ssr-crumb{font-size:12px;color:var(--sp-subtle);margin-bottom:12px}
-.sp-ssr-crumb a{color:var(--sp-muted);text-decoration:none}
-.sp-ssr-footer{background:var(--sp-surface);border-top:1px solid var(--sp-border);padding:24px 16px;font-size:13px;color:var(--sp-muted)}
-.sp-ssr-footer-in{max-width:1380px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
-.sp-ssr-footer nav{display:flex;flex-wrap:wrap;gap:14px}
-.sp-ssr-footer a{color:var(--sp-muted);text-decoration:none}
-</style>`;
-
-function renderToolsCardsHtml(items, categoriesList) {
-  return `<ul class="sp-ssr-grid">${items
-    .map((t, idx) => {
-      const catLabel = categoriesList.find((c) => c.id === t.c)?.name || t.c;
-      return `<li><a class="sp-ssr-card" href="/${t.id}"><div><div class="sp-ssr-card-top"><span class="sp-ssr-icon" style="background:${escapeHtml(t.b || '#fff0eb')}">${escapeHtml(t.i || '🛠️')}</span><span style="font-size:11px;font-weight:700;color:${idx < 3 ? '#e8501a' : 'var(--sp-subtle)'}">#${idx + 1}</span></div><h3>${escapeHtml(t.n)}</h3><p>${escapeHtml(t.d)}</p></div><div class="sp-ssr-card-foot"><span>${escapeHtml(catLabel)}</span><span style="color:#e8501a;font-weight:600">Open &rarr;</span></div></a></li>`;
-    })
-    .join('')}</ul>`;
+function renderToolCardsGrid(toolItems) {
+  return `<div class="spx-ssr-grid">${toolItems
+    .map(
+      (t, idx) =>
+        `<a class="spx-ssr-card" href="/${t.id}"><div class="spx-ssr-card-top"><span class="spx-ssr-ico" style="background:${escapeHtml(t.b || '#f5f3ef')}">${escapeHtml(t.i || '🛠️')}</span><span class="spx-ssr-rk">#${idx + 1}</span></div><h3>${escapeHtml(t.n)}</h3><p>${escapeHtml(t.d)}</p></a>`
+    )
+    .join('')}</div>`;
 }
 
-function renderShell({ heading, intro, breadcrumbs, bodyHtml, categoriesList, activeCat = 'all', isHubPage = false, totalCount = 156 }) {
+function renderShell({ heading, intro, breadcrumbs, bodyHtml, categoriesList, activeCategoryId = 'all', showCategoryBar = true, isHeroCenter = false }) {
   const navLinks = categoriesList
-    .map((c) => `<a class="sp-ssr-cat${activeCat === c.id ? ' is-active' : ''}" href="${c.id === 'all' ? '/' : `/${c.id}`}">${escapeHtml(c.name)}</a>`)
+    .map(
+      (c) =>
+        `<a class="spx-ssr-pill${c.id === activeCategoryId ? ' active' : ''}" href="${c.id === 'all' ? '/all' : `/${c.id}`}">${escapeHtml(c.name)}</a>`
+    )
     .join('');
 
   const crumbHtml = breadcrumbs?.length
-    ? `<nav class="sp-ssr-crumb" aria-label="Breadcrumb">${breadcrumbs
-        .map((b) => (b.href ? `<a href="${b.href}">${escapeHtml(b.label)}</a>` : `<span>${escapeHtml(b.label)}</span>`))
+    ? `<nav aria-label="Breadcrumb" style="font-size:12px;color:var(--spx-tm);margin-bottom:8px">${breadcrumbs
+        .map((b) => (b.href ? `<a style="color:var(--spx-t2);text-decoration:none" href="${b.href}">${escapeHtml(b.label)}</a>` : `<span style="color:var(--spx-t1);font-weight:600">${escapeHtml(b.label)}</span>`))
         .join(' &rsaquo; ')}</nav>`
     : '';
 
-  const accentHeading = isHubPage && heading.startsWith('SonuPix')
-    ? `<span style="color:#e8501a">SonuPix</span>${escapeHtml(heading.slice(7))}`
-    : escapeHtml(heading);
+  const catBarHtml = showCategoryBar
+    ? `<nav class="spx-ssr-catbar" aria-label="Categories"><div class="spx-ssr-catbar-in">${navLinks}</div></nav>`
+    : '';
 
-  return `<div class="sp-ssr-wrap">
-    <header class="sp-ssr-header">
-      <div class="sp-ssr-header-in">
-        <a class="sp-ssr-logo" href="/" aria-label="SonuPix Home"><img src="/logo-header.webp" alt="SonuPix" width="144" height="48" /></a>
-        <div class="sp-ssr-search">Search ${totalCount}+ free Image, PDF &amp; web tools...</div>
-        <nav class="sp-ssr-nav-r" aria-label="Primary">
-          <a href="/blog">Blog</a>
-          <a href="/about">About</a>
-        </nav>
-      </div>
-      <nav class="sp-ssr-cats" aria-label="Categories"><div class="sp-ssr-cats-in">${navLinks}</div></nav>
-    </header>
-    <main class="sp-ssr-main">
-      ${crumbHtml}
-      <section class="sp-ssr-hero">
-        <h1>${accentHeading}</h1>
-        <p>${escapeHtml(intro)}</p>
-        ${isHubPage ? `<div class="sp-ssr-badges"><span>&#10003; ${totalCount}+ Free Tools</span><span>&#10003; Image &amp; PDF Suite</span><span>&#10003; Zero Signup</span><span>&#10003; 100% Private</span></div>` : ''}
-      </section>
+  const heroHtml = isHeroCenter
+    ? `<section class="spx-ssr-hero"><h1>${escapeHtml(heading)}</h1><p>${escapeHtml(intro)}</p></section>`
+    : `<section style="margin-bottom:10px">${crumbHtml}<h1 style="margin:0 0 4px;font-size:clamp(18px,2.5vw,26px);font-weight:800;color:var(--spx-t1)">${escapeHtml(heading)}</h1><p style="margin:0;font-size:13px;color:var(--spx-t2);line-height:1.5">${escapeHtml(intro)}</p></section>`;
+
+  return `<div class="spx-ssr-wrap">
+    <header class="spx-ssr-hd"><div class="spx-ssr-hd-in">
+      <a class="spx-ssr-brand" href="/"><img src="/logo-header.webp" alt="SonuPix" height="36" style="height:36px;width:auto;display:block" /></a>
+      <nav class="spx-ssr-links" aria-label="Primary">
+        <a href="/blog">Blog</a>
+        <a class="spx-hide-sm" href="/all">All Tools</a>
+        <a class="spx-hide-sm" href="/about">About</a>
+        <a class="spx-hide-sm" href="/contact">Contact</a>
+      </nav>
+    </div></header>
+    ${catBarHtml}
+    <main class="spx-ssr-main">
+      ${heroHtml}
       ${bodyHtml}
     </main>
-    <footer class="sp-ssr-footer">
-      <div class="sp-ssr-footer-in">
-        <span>&copy; ${new Date().getFullYear()} SonuPix Multi Tool Hub. All rights reserved.</span>
-        <nav aria-label="Footer">
-          <a href="/about">About Us</a>
-          <a href="/contact">Contact</a>
-          <a href="/blog">Blog</a>
-          <a href="/privacy">Privacy Policy</a>
-          <a href="/terms">Terms of Service</a>
-          <a href="/disclaimer">Disclaimer</a>
-        </nav>
-      </div>
+    <footer class="spx-ssr-ft">
+      <p style="margin:0 0 8px">&copy; ${new Date().getFullYear()} SonuPix. All rights reserved.</p>
+      <nav aria-label="Footer">
+        <a href="/about">About Us</a>
+        <a href="/contact">Contact</a>
+        <a href="/blog">Blog</a>
+        <a href="/privacy">Privacy Policy</a>
+        <a href="/terms">Terms of Service</a>
+        <a href="/disclaimer">Disclaimer</a>
+      </nav>
     </footer>
   </div>`;
 }
@@ -175,8 +132,12 @@ function buildHtmlPage({
     );
   }
 
-  html = html.replace(/<\/head>/i, () => `${SSR_SHELL_CSS}</head>`);
-  html = html.replace(/<div\s+id="root"><\/div>/i, () => `<div id="root">${rootHtml}</div>`);
+  const ssrRegex = /<div\s+id="root"><!--SONUPIX_SSR_START-->[\s\S]*?<!--SONUPIX_SSR_END--><\/div>/i;
+  if (ssrRegex.test(html)) {
+    html = html.replace(ssrRegex, () => `<div id="root">${rootHtml}</div>`);
+  } else {
+    html = html.replace(/<div\s+id="root"><\/div>/i, () => `<div id="root">${rootHtml}</div>`);
+  }
   return html;
 }
 
@@ -189,34 +150,22 @@ function writeRouteHtml(relPath, html) {
 const orgSchema = {
   '@type': 'Organization',
   '@id': `${BASE_URL}/#organization`,
-  name: 'SonuPix Multi Tool Hub',
-  alternateName: ['SonuPix', 'SonuPix Tools', 'SonuPix Image and PDF Tools', 'www.sonupix.com', 'sonupix'],
+  name: 'SonuPix',
+  alternateName: ['SonuPix', 'www.sonupix.com', 'sonupix'],
   url: `${BASE_URL}/`,
-  email: 'support@sonupix.com',
   logo: {
     '@type': 'ImageObject',
-    url: `${BASE_URL}/assets/aistudio/SonuPix_Camera_Wordmark_Logo_cec453f3.png`,
+    url: `${BASE_URL}/logo.png?v=2`,
     width: 512,
     height: 512,
   },
-  knowsAbout: [
-    'Image Editing Tools',
-    'PDF Tools',
-    'AI Background Removal',
-    'Passport Photo Maker',
-    'SEO Tools',
-    'Text and Resume Tools',
-    'Developer Tools',
-    'Financial and Tax Calculators',
-  ],
 };
 
 const websiteSchema = {
   '@type': 'WebSite',
   '@id': `${BASE_URL}/#website`,
   url: `${BASE_URL}/`,
-  name: 'SonuPix Multi Tool Hub',
-  alternateName: ['SonuPix', 'SonuPix Tools', 'SonuPix Image and PDF Tools'],
+  name: 'SonuPix',
   publisher: { '@id': `${BASE_URL}/#organization` },
   potentialAction: {
     '@type': 'SearchAction',
@@ -225,102 +174,66 @@ const websiteSchema = {
   },
 };
 
-const webAppSchema = {
-  '@type': 'WebApplication',
-  '@id': `${BASE_URL}/#webapp`,
-  name: 'SonuPix Multi Tool Hub',
-  url: `${BASE_URL}/`,
-  applicationCategory: 'UtilitiesApplication',
-  applicationSubCategory: 'Image Tools, PDF Tools, SEO Tools, Developer Utilities, Online Calculators',
-  operatingSystem: 'All',
-  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-  featureList: [
-    'Image Tools: AI Background Remover, Passport Photo Maker, Image Compressor, OCR & Watermark Remover',
-    'PDF Tools: Edit PDF, Merge PDF, Split PDF, Compress PDF, PDF to Word, Word to PDF & Sign PDF',
-    'SEO & Text Tools: Keyword Research, Meta Tag Generator, ATS Resume Maker & AI Text Humanizer',
-    'Developer & Calculator Tools: JSON to Excel, JWT Decoder, SQL Formatter, QR Code, EMI, FD & GST Calculators',
-  ],
-};
-
 let count = 0;
 
 // 1. Homepage (dist/index.html)
 {
-  const categoryListHtml = categories
-    .filter((c) => c.id !== 'all')
-    .map((c) => {
-      const catCount = tools.filter((t) => t.c === c.id).length;
-      return `<li><a href="/${c.id}">${escapeHtml(c.name)} Tools (${catCount})</a></li>`;
-    })
-    .join('\n');
+  const toolsGridHtml = renderToolCardsGrid(tools);
   const blogListHtml = blogPosts
     .slice(0, 12)
     .map((p) => `<li><a href="/blog/${p.id}">${escapeHtml(p.title)}</a></li>`)
     .join('\n');
 
-  const homeDescription = `Use ${tools.length}+ free online Image, PDF, SEO, Developer, Text & Calculator tools on SonuPix Multi Tool Hub. Fast, private, zero signup.`;
-
-  const homeCollectionSchema = {
-    '@type': 'CollectionPage',
-    '@id': `${BASE_URL}/#collection`,
-    url: `${BASE_URL}/`,
-    name: 'SonuPix Multi Tool Hub – Free Image, PDF & Web Tools',
-    description: homeDescription,
-    isPartOf: { '@id': `${BASE_URL}/#website` },
-    mainEntity: {
-      '@type': 'ItemList',
-      numberOfItems: categories.filter((c) => c.id !== 'all').length,
-      itemListElement: categories
-        .filter((c) => c.id !== 'all')
-        .map((c, idx) => ({
-          '@type': 'ListItem',
-          position: idx + 1,
-          name: `${c.name} Tools`,
-          url: `${BASE_URL}/${c.id}`,
-        })),
-    },
-  };
-
-  const homeFaqSchema = {
-    '@type': 'FAQPage',
-    mainEntity: [
-      {
-        '@type': 'Question',
-        name: 'What is SonuPix Multi Tool Hub?',
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: `SonuPix Multi Tool Hub is a free all-in-one online platform offering ${tools.length}+ browser-based tools across 8 categories: Image Tools, PDF Tools, SEO Tools, Text & Resume Tools, Developer Utilities, Generators, Social Media Tools, and Calculators with zero signup.`,
-        },
-      },
-      {
-        '@type': 'Question',
-        name: 'Which Image and PDF tools are available on SonuPix Multi Tool Hub?',
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: 'Image tools include AI Background Remover, Passport Photo Maker, Image Compressor, Image Resizer, OCR Image to Text, and Watermark Remover. PDF tools include Edit PDF, Merge PDF, Split PDF, Compress PDF, PDF to Word, Word to PDF, Sign PDF, and Redact PDF.',
-        },
-      },
-    ],
-  };
-
   const homeHtml = buildHtmlPage({
-    title: 'SonuPix Multi Tool Hub – Free Image, PDF & Web Tools',
-    description: homeDescription,
+    title: `SonuPix – Free Online Tools Hub (${tools.length}+ Free Web Tools)`,
+    description:
+      `SonuPix offers ${tools.length}+ 100% free online tools for PDF editing, AI background removal, passport photos, financial calculators, developer utilities, and resume building with zero signup.`,
     keywords:
-      'SonuPix Multi Tool Hub, SonuPix, multi tool hub, free image tools, free pdf tools, background remover, passport photo maker, pdf editor, merge pdf, compress pdf, image compressor, resume maker, gst calculator, json to excel, seo tools',
+      'SonuPix, SonuPix, free online tools, background remover, passport photo maker, pdf editor, merge pdf, ai text humanizer, resume maker, image compressor, fd calculator, gst calculator india, json to excel, jwt decoder, internet speed test',
     canonicalUrl: `${BASE_URL}/`,
     schema: {
       '@context': 'https://schema.org',
-      '@graph': [websiteSchema, orgSchema, webAppSchema, homeCollectionSchema, homeFaqSchema],
+      '@graph': [
+        websiteSchema,
+        orgSchema,
+        {
+          '@type': 'FAQPage',
+          mainEntity: [
+            {
+              '@type': 'Question',
+              name: 'What is SonuPix?',
+              acceptedAnswer: {
+                '@type': 'Answer',
+                text: `SonuPix is a free online platform offering ${tools.length}+ digital utilities for image editing, PDF conversion, AI background removal, passport photo generation, resume building, AI text humanizing, calculations, and web development with zero signup.`,
+              },
+            },
+            {
+              '@type': 'Question',
+              name: 'Is SonuPix 100% free to use?',
+              acceptedAnswer: {
+                '@type': 'Answer',
+                text: 'Yes, SonuPix is 100% free with no hidden subscriptions, no watermarks, and no signup required.',
+              },
+            },
+            {
+              '@type': 'Question',
+              name: 'Is my data private and secure on SonuPix?',
+              acceptedAnswer: {
+                '@type': 'Answer',
+                text: 'Yes, most SonuPix utilities process files locally in your browser using modern WebAssembly and HTML5 Canvas APIs.',
+              },
+            },
+          ],
+        },
+      ],
     },
     rootHtml: renderShell({
-      heading: 'SonuPix Multi Tool Hub',
-      intro: `Your all-in-one browser suite with ${tools.length}+ free Image, PDF, SEO, Text, Developer & Calculator tools — 100% private with zero signup.`,
+      heading: `SonuPix – ${tools.length}+ Free Online Tools Hub`,
+      intro: `Explore ${tools.length}+ free, fast, privacy-first browser tools for PDF editing, AI background removal, passport photos, financial & GST calculators, JSON/SQL/JWT developer utilities, SEO, and text formatting.`,
       categoriesList: categories,
-      activeCat: 'all',
-      isHubPage: true,
-      totalCount: tools.length,
-      bodyHtml: `${renderToolsCardsHtml(tools, categories)}<section class="sp-ssr-box"><h2>Tool Categories</h2><ul>${categoryListHtml}</ul><h2>Latest Guides &amp; Blog</h2><ul>${blogListHtml}</ul></section>`,
+      activeCategoryId: 'all',
+      isHeroCenter: true,
+      bodyHtml: `<section>${toolsGridHtml}</section><section class="spx-ssr-seo"><h2>Latest Guides & Blog</h2><ul>${blogListHtml}</ul></section>`,
     }),
   });
   writeRouteHtml('index.html', homeHtml);
@@ -334,16 +247,18 @@ for (const cat of categories) {
   const title =
     cat.id === 'all'
       ? `All ${tools.length}+ Free Online Tools Directory – SonuPix`
-      : `Free Online ${cat.name} Tools (${catTools.length}+) | SonuPix`;
+      : `Free Online ${cat.name} Tools – ${catTools.length}+ Web Utilities | SonuPix`;
   const description =
     cat.id === 'all'
-      ? `Browse all ${tools.length}+ free online tools on SonuPix Multi Tool Hub including ${sampleNames}. Fast, private, zero signup.`
-      : `Use ${catTools.length} free online ${cat.name.toLowerCase()} tools on SonuPix: ${sampleNames}, and more. 100% browser-based.`;
+      ? `Browse all ${tools.length}+ free online tools on SonuPix including ${sampleNames}. Fast, private, browser-based tools with zero signup.`
+      : `Explore ${catTools.length} free online ${cat.name.toLowerCase()} tools on SonuPix: ${sampleNames}, and more. 100% browser-based with zero signup.`;
+
+  const gridHtml = renderToolCardsGrid(catTools);
 
   const html = buildHtmlPage({
     title,
     description,
-    keywords: `SonuPix Multi Tool Hub, ${cat.name.toLowerCase()} tools, ${sampleNames}`,
+    keywords: `SonuPix, ${cat.name.toLowerCase()} tools, ${sampleNames}`,
     canonicalUrl: `${BASE_URL}/${cat.id}`,
     schema: {
       '@context': 'https://schema.org',
@@ -356,6 +271,23 @@ for (const cat of categories) {
           name: title,
           description,
           isPartOf: { '@id': `${BASE_URL}/#website` },
+          mainEntity: {
+            '@type': 'ItemList',
+            numberOfItems: catTools.length,
+            itemListElement: catTools.slice(0, 20).map((t, idx) => ({
+              '@type': 'ListItem',
+              position: idx + 1,
+              name: t.n,
+              url: `${BASE_URL}/${t.id}`,
+            })),
+          },
+        },
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: `${BASE_URL}/` },
+            { '@type': 'ListItem', position: 2, name: cat.name, item: `${BASE_URL}/${cat.id}` },
+          ],
         },
       ],
     },
@@ -367,10 +299,9 @@ for (const cat of categories) {
         { label: cat.name },
       ],
       categoriesList: categories,
-      activeCat: cat.id,
-      isHubPage: true,
-      totalCount: tools.length,
-      bodyHtml: renderToolsCardsHtml(catTools, categories),
+      activeCategoryId: cat.id,
+      isHeroCenter: true,
+      bodyHtml: `<section>${gridHtml}</section>`,
     }),
   });
   writeRouteHtml(`${cat.id}.html`, html);
@@ -392,7 +323,7 @@ const staticPages = [
     title: 'Contact Us – SonuPix',
     description: 'Get in touch with the SonuPix team for support, tool suggestions, bug reports, or feedback.',
     heading: 'Contact SonuPix',
-    body: `<p>Have a question, bug report, or tool suggestion? Reach us anytime at <a href="mailto:support@sonupix.com">support@sonupix.com</a> or @sonupix.</p>`,
+    body: `<p>Have a question, bug report, or tool suggestion? Reach us anytime at <a href="mailto:support@www.sonupix.com">support@www.sonupix.com</a> or @sonupix.</p>`,
   },
   {
     slug: 'privacy',
@@ -447,8 +378,8 @@ for (const page of staticPages) {
         { label: page.heading },
       ],
       categoriesList: categories,
-      totalCount: tools.length,
-      bodyHtml: `<section class="sp-ssr-box">${page.body}</section>`,
+      showCategoryBar: false,
+      bodyHtml: `<section class="spx-ssr-seo">${page.body}</section>`,
     }),
   });
   writeRouteHtml(`${page.slug}.html`, html);
@@ -483,7 +414,12 @@ for (const tool of tools) {
     .join('\n');
 
   const bodyHtml = `
-    <section class="sp-ssr-box">
+    <div class="spx-ssr-ws" aria-hidden="true">
+      <div class="spx-ssr-skel" style="width:36%;height:20px"></div>
+      <div class="spx-ssr-skel" style="width:68%"></div>
+      <div class="spx-ssr-skel" style="width:100%;height:170px;margin-top:18px"></div>
+    </div>
+    <section class="spx-ssr-seo">
       <h2>About ${escapeHtml(tool.n)}</h2>
       ${seoProfile.aboutParagraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('\n')}
       <h2>Popular Use Cases</h2>
@@ -492,9 +428,9 @@ for (const tool of tools) {
       <ol>${stepsHtml}</ol>
       <h2>Frequently Asked Questions</h2>
       ${faqsHtml}
-      ${blogPost ? `<h2>${escapeHtml(blogPost.title)}</h2><div>${blogPost.content}</div>` : ''}
-      ${relatedHtml ? `<h2>Related ${escapeHtml(categoryName)} Tools</h2><ul>${relatedHtml}</ul>` : ''}
     </section>
+    ${blogPost ? `<section class="spx-ssr-seo"><h2>${escapeHtml(blogPost.title)}</h2><p><a href="/blog/${blogPost.id}">Read full guide &rarr;</a></p><div>${blogPost.content}</div></section>` : ''}
+    ${relatedHtml ? `<section class="spx-ssr-seo"><h2>Related ${escapeHtml(categoryName)} Tools</h2><ul>${relatedHtml}</ul></section>` : ''}
   `;
 
   const schema = {
@@ -561,8 +497,7 @@ for (const tool of tools) {
         { label: tool.n },
       ],
       categoriesList: categories,
-      activeCat: tool.c,
-      totalCount: tools.length,
+      activeCategoryId: tool.c,
       bodyHtml,
     }),
   });
@@ -595,6 +530,13 @@ for (const tool of tools) {
           name: 'SonuPix Blog & Guides',
           publisher: { '@id': `${BASE_URL}/#organization` },
         },
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: `${BASE_URL}/` },
+            { '@type': 'ListItem', position: 2, name: 'Blog', item: `${BASE_URL}/blog` },
+          ],
+        },
       ],
     },
     rootHtml: renderShell({
@@ -605,8 +547,8 @@ for (const tool of tools) {
         { label: 'Blog' },
       ],
       categoriesList: categories,
-      totalCount: tools.length,
-      bodyHtml: `<section class="sp-ssr-box">${postsHtml}</section>`,
+      showCategoryBar: false,
+      bodyHtml: `<section class="spx-ssr-seo">${postsHtml}</section>`,
     }),
   });
   writeRouteHtml('blog.html', blogIndexHtml);
@@ -620,29 +562,73 @@ for (const post of blogPosts) {
     ? post.image
     : `${BASE_URL}${post.image?.startsWith('/') ? post.image : `/${post.image || 'social-preview/og-image.png?v=2'}`}`;
   const relatedTool = post.toolId ? tools.find((t) => t.id === post.toolId) : null;
+  const parsedDate = new Date(post.date);
+  const isoDate = Number.isNaN(parsedDate.getTime()) ? post.date : parsedDate.toISOString().split('T')[0];
+  const wordCount = String(post.content || '').replace(/<[^>]+>/g, ' ').trim().split(/\s+/).filter(Boolean).length;
+  const moreTools = relatedTool
+    ? tools.filter((t) => t.c === relatedTool.c && t.id !== relatedTool.id).slice(0, 6)
+    : tools.filter((t) => t.popular).slice(0, 6);
+
+  const openToolBtnStyle =
+    'display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:10px 26px;border-radius:9999px;background:#111827;color:#ffffff;font-weight:600;text-decoration:none;font-size:14px;';
+
+  const toolCtaHtml = relatedTool
+    ? `<div style="background:var(--spx-surface);border:1px solid var(--spx-bd);border-radius:16px;padding:20px;margin:16px 0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px"><div><h2 style="margin:0 0 4px;font-size:18px">Try the ${escapeHtml(relatedTool.n)}</h2><p style="margin:0;color:var(--spx-t2);font-size:13px">${escapeHtml(relatedTool.d)}</p></div><a href="/${relatedTool.id}" style="${openToolBtnStyle}">Open Tool &rarr;</a></div>`
+    : '';
+
+  const moreToolsHtml = moreTools.length
+    ? `<section class="spx-ssr-seo"><h2>More Free Tools</h2><ul>${moreTools.map((t) => `<li><a href="/${t.id}">${escapeHtml(t.n)}</a> — ${escapeHtml(t.d)}</li>`).join('\n')}</ul></section>`
+    : '';
 
   const html = buildHtmlPage({
     title: `${post.title} – SonuPix Blog`,
     description: post.excerpt,
-    keywords: `SonuPix, ${post.category}, ${post.title}`,
+    keywords: [relatedTool?.n.toLowerCase(), relatedTool ? `free ${relatedTool.n.toLowerCase()} online` : '', post.category.toLowerCase(), 'sonupix'].filter(Boolean).join(', '),
     canonicalUrl: postUrl,
     ogType: 'article',
     image: postImage,
     schema: {
       '@context': 'https://schema.org',
-      '@type': 'BlogPosting',
-      headline: post.title,
-      description: post.excerpt,
-      image: postImage,
-      url: postUrl,
-      datePublished: post.date,
-      author: { '@type': 'Person', name: post.author },
-      publisher: {
-        '@type': 'Organization',
-        name: 'SonuPix',
-        logo: { '@type': 'ImageObject', url: `${BASE_URL}/assets/aistudio/SonuPix_Camera_Wordmark_Logo_cec453f3.png` },
-      },
-      mainEntityOfPage: { '@type': 'WebPage', '@id': postUrl },
+      '@graph': [
+        {
+          '@type': 'BlogPosting',
+          headline: post.title,
+          description: post.excerpt,
+          image: postImage,
+          url: postUrl,
+          articleSection: post.category,
+          wordCount,
+          datePublished: isoDate,
+          dateModified: isoDate,
+          author: { '@type': 'Organization', name: post.author, url: `${BASE_URL}/about` },
+          publisher: {
+            '@type': 'Organization',
+            name: 'SonuPix',
+            logo: { '@type': 'ImageObject', url: `${BASE_URL}/logo.png?v=2` },
+          },
+          mainEntityOfPage: { '@type': 'WebPage', '@id': postUrl },
+          ...(relatedTool
+            ? {
+                mentions: {
+                  '@type': 'SoftwareApplication',
+                  name: relatedTool.n,
+                  url: `${BASE_URL}/${relatedTool.id}`,
+                  applicationCategory: 'BrowserApplication',
+                  operatingSystem: 'All',
+                  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+                },
+              }
+            : {}),
+        },
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: `${BASE_URL}/` },
+            { '@type': 'ListItem', position: 2, name: 'Blog', item: `${BASE_URL}/blog` },
+            { '@type': 'ListItem', position: 3, name: post.title, item: postUrl },
+          ],
+        },
+      ],
     },
     rootHtml: renderShell({
       heading: post.title,
@@ -653,12 +639,8 @@ for (const post of blogPosts) {
         { label: post.title },
       ],
       categoriesList: categories,
-      totalCount: tools.length,
-      bodyHtml: `<article class="sp-ssr-box"><div>${post.content}</div>${
-        relatedTool
-          ? `<p>Related Tool: <a href="/${relatedTool.id}">${escapeHtml(relatedTool.n)}</a></p>`
-          : ''
-      }</article>`,
+      showCategoryBar: false,
+      bodyHtml: `${toolCtaHtml}<article class="spx-ssr-seo"><div>${post.content}</div></article>${toolCtaHtml}${moreToolsHtml}`,
     }),
   });
   writeRouteHtml(path.join('blog', `${post.id}.html`), html);
@@ -679,8 +661,7 @@ for (const post of blogPosts) {
       heading: 'Page Not Found',
       intro: 'The requested page could not be found. Browse our free online tools from the homepage.',
       categoriesList: categories,
-      totalCount: tools.length,
-      bodyHtml: `<section class="sp-ssr-box"><p><a href="/">Return to SonuPix Home</a></p></section>`,
+      bodyHtml: `<p><a href="/">Return to SonuPix Home</a></p>`,
     }),
   });
   writeRouteHtml('404.html', notFoundHtml);

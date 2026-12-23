@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo, Suspense } from 'react';
 import { Link, Outlet, useLocation, useSearchParams } from 'react-router-dom';
-import { Search, Moon, Sun, Menu, X, History, Trash2, ArrowUpRight } from 'lucide-react';
+import { Search, Moon, Sun, Menu, X, Heart, Wrench, History, Trash2, ArrowUpRight } from 'lucide-react';
 import { Helmet } from 'react-helmet-async';
 import { categories, tools } from '../data/tools';
 import { useFocusMode } from '../contexts/FocusModeContext';
@@ -11,7 +11,21 @@ import {
   subscribeRecentTools,
   type RecentToolItem,
 } from '../utils/recentTools';
+import { prefetchToolChunk } from '../utils/toolPrefetch';
 import LanguageSelector from './LanguageSelector';
+
+const CATEGORY_ID_SET = new Set(categories.map((c) => c.id));
+const CATEGORY_NAME_MAP = new Map(categories.map((c) => [c.id, c.name]));
+
+const RouteSkeleton = () => (
+  <div className="max-w-[1380px] mx-auto px-2.5 sm:px-6 lg:px-8 py-6">
+    <div className="bg-surface border border-border rounded-xl p-6 space-y-4 animate-pulse">
+      <div className="h-6 w-48 bg-bg-secondary rounded-lg" />
+      <div className="h-4 w-80 max-w-full bg-bg-secondary rounded-lg" />
+      <div className="h-48 w-full bg-bg-secondary/70 rounded-xl mt-4" />
+    </div>
+  </div>
+);
 
 export default function Layout() {
   const [isDark, setIsDark] = useState(false);
@@ -24,11 +38,10 @@ export default function Layout() {
   const desktopRecentRef = useRef<HTMLDivElement>(null);
   const location = useLocation();
   const [searchParams] = useSearchParams();
-  const categoryIds = categories.map(c => c.id);
   const pathSlug = location.pathname.replace(/^\//, '').replace(/\/$/, '').toLowerCase();
   const resolvedSlug = pathSlug.startsWith('tool/') ? pathSlug.slice(5) : pathSlug;
   const categorySlug = pathSlug.endsWith('-tools') ? pathSlug.slice(0, -6) : pathSlug;
-  const isCategoryPath = categoryIds.includes(categorySlug);
+  const isCategoryPath = CATEGORY_ID_SET.has(categorySlug);
   const currentTool = tools.find(t => t.id.toLowerCase() === (resolvedSlug === 'pdf-to-text' ? 'pdf-to-word' : resolvedSlug));
   const activeCategory = isCategoryPath ? categorySlug : currentTool ? currentTool.c : (searchParams.get('c') || 'all');
   const { isFocusMode } = useFocusMode();
@@ -39,7 +52,7 @@ export default function Layout() {
 
   useEffect(() => {
     try {
-      const savedTheme = localStorage.getItem('lyt-dk');
+      const savedTheme = localStorage.getItem('sonupix-dk');
       if (savedTheme === 'true' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
         setIsDark(true);
         document.documentElement.classList.add('dark');
@@ -91,16 +104,19 @@ export default function Layout() {
     setIsDark(nextDark);
     document.documentElement.classList.toggle('dark');
     try {
-      localStorage.setItem('lyt-dk', nextDark.toString());
+      localStorage.setItem('sonupix-dk', nextDark.toString());
     } catch {
       // Ignore storage access errors
     }
   };
 
-  const filteredTools = tools.filter(t => 
-    t.n.toLowerCase().includes(searchQuery.toLowerCase()) || 
-    t.d.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredTools = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return [];
+    return tools.filter(
+      (t) => t.n.toLowerCase().includes(q) || t.d.toLowerCase().includes(q)
+    );
+  }, [searchQuery]);
 
   const organizationSchema = {
     "@context": "https://schema.org",
@@ -109,13 +125,11 @@ export default function Layout() {
     "alternateName": [
       "SonuPix",
       "SonuPix Tools",
-      "SonuPix Image and PDF Tools",
-      "sonupix.com"
+      "www.sonupix.com"
     ],
     "url": "https://www.sonupix.com/",
     "email": "support@sonupix.com",
     "logo": "https://www.sonupix.com/assets/aistudio/SonuPix_Camera_Wordmark_Logo_cec453f3.png",
-    "description": "SonuPix Multi Tool Hub provides 156+ free online Image, PDF, SEO, Text, Developer, Social, Generator, and Calculator tools directly in your browser.",
     "sameAs": []
   };
 
@@ -165,6 +179,8 @@ export default function Layout() {
                         <Link
                           key={tool.id}
                           to={`/${tool.id}`}
+                          onPointerEnter={() => prefetchToolChunk(tool.id, tool.c)}
+                          onTouchStart={() => prefetchToolChunk(tool.id, tool.c)}
                           onClick={() => setSearchQuery('')}
                           className="flex items-center gap-3 p-3 hover:bg-bg-secondary transition-colors border-b border-border last:border-0"
                         >
@@ -227,11 +243,13 @@ export default function Layout() {
                     <div className="max-h-80 overflow-y-auto divide-y divide-border/70">
                       {recentTools.length > 0 ? (
                         recentTools.map(rt => {
-                          const catName = categories.find(c => c.id === rt.c)?.name || rt.c;
+                          const catName = CATEGORY_NAME_MAP.get(rt.c) || rt.c;
                           return (
                             <Link
                               key={rt.id}
                               to={`/${rt.id}`}
+                              onPointerEnter={() => prefetchToolChunk(rt.id, rt.c)}
+                              onTouchStart={() => prefetchToolChunk(rt.id, rt.c)}
                               onClick={() => setIsRecentOpen(false)}
                               className="flex items-center gap-2.5 p-2.5 hover:bg-bg-secondary/70 transition-colors group"
                             >
@@ -512,7 +530,9 @@ export default function Layout() {
 
       {/* Main Content */}
       <main className={`flex-1 ${isFocusMode || isStandaloneToolView ? 'flex flex-col' : ''}`}>
-        <Outlet />
+        <Suspense fallback={<RouteSkeleton />}>
+          <Outlet />
+        </Suspense>
       </main>
 
       {/* Footer */}
@@ -525,15 +545,15 @@ export default function Layout() {
                   <img
                     src="/logo-header.webp"
                     alt="SonuPix"
-                    width={132}
-                    height={44}
+                    width={144}
+                    height={48}
                     loading="lazy"
                     decoding="async"
                     className="h-9 sm:h-11 w-auto object-contain select-none transition-transform duration-200 group-hover:scale-[1.02]"
                   />
                 </Link>
                 <p className="text-text-muted text-xs sm:text-sm mb-2 sm:mb-4">
-                  SonuPix Multi Tool Hub — 156+ free online Image, PDF, SEO, Text, Developer &amp; Calculator tools right in your browser. Zero signup.
+                  Professional Multi-Tools Hub to Simplify Your Digital Tasks – Fast, Smart & Reliable. No signup required.
                 </p>
               </div>
               <div>

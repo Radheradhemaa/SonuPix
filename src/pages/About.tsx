@@ -6,8 +6,8 @@ export default function About() {
   return (
     <div className="max-w-4xl mx-auto px-4 py-16">
       <SEO 
-        title="About Us – SonuPix Multi Tool Hub" 
-        description="Learn about SonuPix Multi Tool Hub, our mission, and why we build 156+ fast, privacy-first free online Image, PDF, SEO, Text, and Calculator tools."
+        title="About Us – SonuPix" 
+        description="Learn more about SonuPix, our mission, and why we build 100+ fast, privacy-first free online tools for everyone."
         url="https://www.sonupix.com/about"
       />
       
@@ -15,12 +15,12 @@ export default function About() {
         <ArrowLeft className="w-4 h-4" /> Back to Home
       </Link>
 
-      <h1 className="text-4xl font-extrabold mb-8">About SonuPix Multi Tool Hub</h1>
+      <h1 className="text-4xl font-extrabold mb-8">About SonuPix</h1>
       <div className="prose prose-lg dark:prose-invert max-w-none space-y-6 text-text-secondary">
         <p>
-          Welcome to <strong>SonuPix Multi Tool Hub</strong>, your all-in-one destination for free, fast, and secure online Image, PDF, SEO, Text, Developer, and Calculator tools. 
-          Our mission is simple: to provide high-quality digital utilities that help creators, students, developers, and everyday users 
-          get their work done cleanly in the browser.
+          Welcome to <strong>SonuPix</strong>, your ultimate destination for free, fast, and secure online tools. 
+          Our mission is simple: to provide high-quality digital utilities that help developers, creators, and everyday users 
+          get their work done more efficiently.
         </p>
         
         <h2 className="text-2xl font-bold text-text-primary mt-12 mb-4">Why We Build This</h2>

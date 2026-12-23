@@ -58,7 +58,7 @@ interface InvoiceState {
   notes: string;
 }
 
-const STORAGE_KEY = 'lyt_pdf_invoice_draft_v1';
+const STORAGE_KEY = 'sonupix_pdf_invoice_draft_v1';
 
 const CURRENCY_META: Record<CurrencyCode, { symbol: string; pdfPrefix: string; locale: string }> = {
   INR: { symbol: '₹', pdfPrefix: 'Rs. ', locale: 'en-IN' },

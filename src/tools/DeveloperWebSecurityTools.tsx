@@ -783,7 +783,7 @@ function CronExpressionBuilderTool() {
 
 /* ---------------- 4. UPGRADED REGEX TESTER ---------------- */
 const REGEX_PRESETS = [
-  { label: 'Email', pattern: '[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}', sample: 'Reach support@sonupix.com or admin@acme-corp.org today.' },
+  { label: 'Email', pattern: '[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}', sample: 'Reach support@www.sonupix.com or admin@acme-corp.org today.' },
   { label: 'URL', pattern: 'https?://[\\w.-]+(?:/[\\w./?%&=-]*)?', sample: 'Visit https://www.sonupix.com/tools or http://example.com/docs?v=2.' },
   { label: 'IPv4', pattern: '\\b(?:25[0-5]|2[0-4]\\d|[01]?\\d\\d?)(?:\\.(?:25[0-5]|2[0-4]\\d|[01]?\\d\\d?)){3}\\b', sample: 'Server IPs: 192.168.1.1, 10.0.0.42, invalid 999.1.1.1' },
   { label: 'Date (YYYY-MM-DD)', pattern: '\\b(\\d{4})-(\\d{2})-(\\d{2})\\b', sample: 'Launch dates: 2026-04-15 and 2026-12-31.' },

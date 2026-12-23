@@ -1,11 +1,11 @@
 {
   "name": "SonuPix Multi Tool Hub",
   "short_name": "SonuPix",
-  "description": "SonuPix Multi Tool Hub offers 156+ free online Image, PDF, SEO, Text, Developer, Social, Generator, and Calculator tools in your browser.",
+  "description": "SonuPix offers 150+ free online tools for PDF editing, AI background removal, passport photos, internet speed test, resume making, text humanizing, and calculators.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#FF4B4B",
+  "theme_color": "#E8621A",
   "icons": [
     {
       "src": "/favicon.png",

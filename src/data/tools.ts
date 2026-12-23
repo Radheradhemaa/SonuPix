@@ -14,6 +14,10 @@ export const tools = [
   // IMAGE TOOLS (bg: #fff0eb)
   { id: 'background-remover', c: 'image', n: 'AI Background Remover', d: 'Remove image backgrounds instantly with professional precision using MediaPipe AI.', i: '🪄', b: '#fff0eb', popular: true },
   { id: 'passport-photo-maker', c: 'image', n: 'Passport Photo Maker', d: 'Create professional passport photos with background removal and auto-print layouts.', i: '👤', b: '#fff0eb', popular: true },
+  { id: 'a4-photo-sheet-maker', c: 'image', n: 'A4 Photo Sheet Maker', d: 'Arrange multiple photos on A4 Portrait or Landscape sheets in 2, 4, 6, 8, 10, or 35×45mm passport layouts at 300 DPI.', i: '🗂️', b: '#fff0eb', popular: true },
+  { id: 'aadhaar-card-print-layout', c: 'image', n: 'Aadhaar Card Print Layout', d: 'Arrange Aadhaar front and back at exact CR80 size (85.6×54mm) on A4 or 4×6 paper with cut marks and 300 DPI PDF export.', i: '🪪', b: '#fff0eb', popular: true },
+  { id: 'pan-card-print-maker', c: 'image', n: 'PAN Card Print Maker', d: 'Arrange PAN card front and back for crisp A4 or 4×6 printing with duplex fold guides, borders, and 300 DPI PDF/JPG/PNG export.', i: '💳', b: '#fff0eb', popular: true },
+  { id: 'government-form-photo-checker', c: 'image', n: 'Government Form Photo Checker', d: 'Check photo, signature, and document scans for SSC, UPSC, NEET/JEE, IBPS, RRB, PAN, and Passport KB/size rules with 1-click Auto-Fix.', i: '✅', b: '#fff0eb', popular: true },
   { id: 'image-compressor', c: 'image', n: 'Image Compressor', d: 'Compress images without losing quality.', i: '🗜️', b: '#fff0eb', popular: true },
   { id: 'image-to-text', c: 'image', n: 'Image to Text (OCR)', d: 'Extract editable text from images, screenshots, receipts, and scanned documents with 20+ languages.', i: '📝', b: '#fff0eb', popular: true },
   { id: 'photo-sign-resizer', c: 'image', n: 'Photo & Sign Resizer', d: 'Resize photo and signature to exact KB and pixels.', i: '🖼️', b: '#fff0eb', popular: true },
@@ -30,7 +34,8 @@ export const tools = [
   { id: 'svg-to-png', c: 'image', n: 'SVG to PNG Converter', d: 'Convert SVG files to PNG with custom resolution and background.', i: '🔄', b: '#fff0eb' },
   { id: 'photo-collage-maker', c: 'image', n: 'Photo Collage Maker', d: 'Create custom grid photo collages with drag-to-pan slots, aspect ratios, frames, and captions.', i: '🧩', b: '#fff0eb', popular: true },
   { id: 'image-border-frame-maker', c: 'image', n: 'Image Border & Frame Maker', d: 'Add Polaroid, wood, gold luxury, neon glow, 35mm film, and gallery mat frames to photos.', i: '🖼️', b: '#fff0eb', popular: true },
-  { id: 'photo-mosaic-maker', c: 'image', n: 'Photo Mosaic Maker', d: 'Build artistic pixel mosaics or true multi-photo tile mosaics with custom shapes and grout.', i: '🎨', b: '#fff0eb' },
+  { id: 'photo-mosaic-maker', c: 'image', n: 'Photo Mosaic Maker', d: 'Build multi-photo tile mosaics (up to 300 photos), self-slice mosaics, or honeycomb hex & diamond mosaics with zoom inspect and 4K/PDF export.', i: '🎨', b: '#fff0eb', popular: true },
+  { id: 'sticker-sheet-maker', c: 'image', n: 'Sticker Sheet Maker', d: 'Create printable die-cut vinyl sticker sheets with auto-pack & freeform drag, BG removal, kiss-cut borders, Cricut marks, and 300 DPI PDF/PNG/JPG/SVG cut-line export.', i: '🏷️', b: '#fff0eb', popular: true },
   { id: 'image-to-ascii-art', c: 'image', n: 'Image to ASCII Art', d: 'Convert any photo into monochrome, matrix green, or full-color ASCII art (.TXT, .HTML, .PNG).', i: '⌨️', b: '#fff0eb' },
   { id: 'image-watermark-remover', c: 'image', n: 'Image Watermark Remover', d: 'Remove text watermarks, logos, and blemishes with edge-aware inpainting, texture cloning, and clone stamp.', i: '🪄', b: '#fff0eb', popular: true },
 
@@ -103,6 +108,7 @@ export const tools = [
   { id: 'seo-description-generator', c: 'seo', n: 'SEO Description Generator', d: 'Generate meta descriptions.', i: '📋', b: '#d1fae5' },
 
   // TEXT TOOLS (bg: #ede9fe)
+  { id: 'docs-editor', c: 'text', n: 'Docs & Word Editor', d: 'Full-featured online Word & document editor with .docx/PDF import & export, templates, tables, signatures, headers/footers, find & replace, and voice typing.', i: '📄', b: '#ede9fe', popular: true },
   { id: 'ai-text-humanizer', c: 'text', n: 'AI Text Humanizer', d: 'Transform stiff AI-generated text into natural, human-sounding content with customizable tone, bypass metrics, and zero AI or APIs.', i: '✍️', b: '#ede9fe', popular: true },
   { id: 'resume-maker', c: 'text', n: 'Resume Maker', d: 'Build professional, ATS-friendly resumes with live preview, multiple templates, score checker, and instant PDF download without AI or API.', i: '📄', b: '#ede9fe', popular: true },
   { id: 'word-counter', c: 'text', n: 'Word Counter', d: 'Count words, characters, and more.', i: '📊', b: '#ede9fe', popular: true },

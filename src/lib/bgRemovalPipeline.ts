@@ -190,8 +190,7 @@ export function fuseSegmentationSignals(
   h: number,
   objectStrictness: number,
   severTouchingObjects = true,
-  workPixels: Uint8ClampedArray | null = null,
-  isolateMainSubject = true
+  workPixels: Uint8ClampedArray | null = null
 ): {
   alpha: Float32Array;
   hairProb: Float32Array | null;
@@ -201,16 +200,6 @@ export function fuseSegmentationSignals(
   bgProb?: Float32Array | null;
   faceProb?: Float32Array | null;
   sameColorProb?: Float32Array | null;
-  earZone?: {
-    minX: number;
-    maxX: number;
-    minY: number;
-    maxY: number;
-    faceCenterX: number;
-    faceWidthPx: number;
-    faceTopY: number;
-    faceBotY: number;
-  } | null;
   hasHuman: boolean;
 } {
   const total = w * h;
@@ -809,10 +798,6 @@ export function fuseSegmentationSignals(
     ? Math.max(w * 0.12, (mpFaceMaxXNorm - mpFaceMinXNorm) * w)
     : w * 0.25;
   const maxTorsoHalfW = Math.max(w * 0.44, faceWidthPx * 2.4);
-  const earZoneMinX = hasFaceRegion ? Math.max(0, Math.floor((mpFaceMinXNorm - (mpFaceMaxXNorm - mpFaceMinXNorm) * 0.46) * w)) : 0;
-  const earZoneMaxX = hasFaceRegion ? Math.min(w - 1, Math.ceil((mpFaceMaxXNorm + (mpFaceMaxXNorm - mpFaceMinXNorm) * 0.46) * w)) : -1;
-  const earZoneMinY = hasFaceRegion ? Math.max(0, Math.floor((mpFaceTopNorm - (mpFaceBotNorm - mpFaceTopNorm) * 0.14) * h)) : 0;
-  const earZoneMaxY = hasFaceRegion ? Math.min(h - 1, Math.ceil((mpFaceBotNorm + (mpFaceBotNorm - mpFaceTopNorm) * 0.32) * h)) : -1;
 
   // Detect per-side clothing-to-background color similarity so same-color shoulders
   // (e.g. white shirt on white wall, black coat on black backdrop, blue on blue) stay 100% intact.
@@ -1033,13 +1018,6 @@ export function fuseSegmentationSignals(
         const highM = r > m ? r : m;
         const avgM = (r + m) * 0.5;
 
-        const inEarZone =
-          hasFaceRegion &&
-          x >= earZoneMinX &&
-          x <= earZoneMaxX &&
-          y >= earZoneMinY &&
-          y <= earZoneMaxY;
-
         const pBg = bgProb ? bgProb[i] : 0;
         const mpHumanPart = Math.max(pC, pH, pF, pFaceEnc, pTemple);
         const mpClearBg =
@@ -1047,80 +1025,8 @@ export function fuseSegmentationSignals(
           (1 - smoothRamp(mpHumanPart, 0.26, 0.44)) *
           smoothRamp(pBg - mpHumanPart, 0.14, 0.34);
 
-        let isBgColoredShadow = false;
-        if (hasSideBg && hasRgba && pBg >= 0.40) {
-          const bR = x < faceCenterX ? sideBgR_L : sideBgR_R;
-          const bG = x < faceCenterX ? sideBgG_L : sideBgG_R;
-          const bB = x < faceCenterX ? sideBgB_L : sideBgB_R;
-          const pIdx = i * 4;
-          const pr = workPixels![pIdx], pg = workPixels![pIdx + 1], pb = workPixels![pIdx + 2];
-          const dr = pr - bR, dg = pg - bG, db = pb - bB;
-          const distSq = dr * dr + dg * dg + db * db;
-          const maxPairSpread = Math.max(Math.abs(dr - dg), Math.abs(dg - db), Math.abs(dr - db));
-          if (distSq < 48 * 48 && maxPairSpread < 24) {
-            isBgColoredShadow = true;
-          } else {
-            const bLuma = bR * 0.299 + bG * 0.587 + bB * 0.114;
-            const pLuma = pr * 0.299 + pg * 0.587 + pb * 0.114;
-            if (bLuma >= 45 && pLuma >= bLuma * 0.42 && pLuma <= bLuma * 1.15) {
-              const lumScale = bLuma / Math.max(20, pLuma);
-              const sr = pr * lumScale - bR;
-              const sg = pg * lumScale - bG;
-              const sb = pb * lumScale - bB;
-              const scaledDiffSq = sr * sr + sg * sg + sb * sb;
-              if (scaledDiffSq < 28 * 28 && maxPairSpread < 28) {
-                isBgColoredShadow = true;
-              }
-            }
-          }
-        }
-
-        const inHeadwearZone =
-          hasFaceRegion &&
-          y <= mpFaceTopNorm * h + faceWidthPx * 0.18 &&
-          Math.abs(x - faceCenterX) <= faceWidthPx * 1.15;
-
-        let rSoloSupport: number;
-        if (mpClearBg >= 0.25 && m < 0.16) {
-          if (inHeadwearZone) {
-            rSoloSupport = isBgColoredShadow
-              ? 0
-              : smoothRamp(r, 0.68, 0.84) * (1 - smoothRamp(pOth, 0.38, 0.56));
-          } else if (inEarZone) {
-            rSoloSupport = isBgColoredShadow ? 0 : smoothRamp(r, 0.88, 0.96);
-          } else if (isBgColoredShadow) {
-            rSoloSupport = 0;
-          } else {
-            const multiOrAttached = !isolateMainSubject || nearH >= 0.36 || m >= 0.10;
-            const propSafety = severTouchingObjects ? 1 - smoothRamp(pOth, 0.42, 0.64) : 1;
-            rSoloSupport = multiOrAttached ? smoothRamp(r, 0.84, 0.94) * propSafety : 0;
-          }
-        } else {
-          rSoloSupport =
-            smoothRamp(r, 0.60, 0.80) *
-            (1 - smoothRamp(pOth, 0.38, 0.58)) *
-            (inEarZone && m < 0.24 ? smoothRamp(r, 0.80, 0.92) : 1);
-        }
-        const inClearEarBg =
-          inEarZone &&
-          pBg >= 0.42 &&
-          mpHumanPart < 0.24 &&
-          (isBgColoredShadow || pBg - mpHumanPart >= 0.24);
-        const lowMFgShield = inClearEarBg
-          ? smoothRamp(lowM, 0.58, 0.82)
-          : smoothRamp(lowM, 0.40, 0.62);
-        const effectiveMpClearBg = mpClearBg * (1 - lowMFgShield) * (1 - rSoloSupport);
-
-        const inEarBgHole =
-          inEarZone &&
-          pBg >= 0.30 &&
-          pC < 0.38 &&
-          pH < 0.36 &&
-          pFaceEnc < 0.24 &&
-          pTemple < 0.24 &&
-          pBg >= Math.max(pC, pF) - 0.12;
         const inTorsoCorridor =
-          inTorsoY && Math.abs(x - faceCenterX) <= maxTorsoHalfW && !inEarBgHole;
+          inTorsoY && Math.abs(x - faceCenterX) <= maxTorsoHalfW;
         const propGate =
           (1 - smoothRamp(pOth, 0.58, 0.76)) *
           (1 - smoothRamp(pOth, 0.30, 0.56) * (1 - smoothRamp(m, 0.54, 0.76)));
@@ -1128,20 +1034,19 @@ export function fuseSegmentationSignals(
           smoothRamp(r, 0.62, 0.86) * smoothRamp(m, 0.32, 0.58),
           smoothRamp(m, 0.68, 0.88) * (r >= 0.20 ? 1 : smoothRamp(r, 0.08, 0.22))
         );
-        const wTorsoRmbg = inTorsoCorridor ? torsoFgConf * propGate * (1 - effectiveMpClearBg) : 0;
+        const wTorsoRmbg = inTorsoCorridor ? torsoFgConf * propGate * (1 - mpClearBg) : 0;
 
-        // Require strong dual-model agreement on bare pockets while preserving full subject parts (hats, hands, clothes, secondary subjects)
+        // Require strong dual-model agreement on bare pockets while prioritizing full subject shoulders/body
         const agreeFg = smoothRamp(lowM, 0.50, 0.80);
         const rStrong = Math.max(
           smoothRamp(r, 0.52, 0.78) * smoothRamp(m, 0.16, 0.38),
-          rSoloSupport,
           wTorsoRmbg
         );
         const mStrong =
           smoothRamp(m, 0.54, 0.80) *
           smoothRamp(r, 0.20, 0.42) *
           Math.max(smoothRamp(pF, 0.24, 0.54), smoothRamp(pC, 0.26, 0.54)) *
-          (1 - effectiveMpClearBg);
+          (1 - mpClearBg);
 
         const contourAgree =
           r * 0.62 + lowM * 0.38 + Math.max(0, m - r) * 0.24 * smoothRamp(r, 0.42, 0.76);
@@ -1160,8 +1065,8 @@ export function fuseSegmentationSignals(
         // Protect natural ear/jaw/cheek/shoulder contours when both RMBG & MODNet agree
         const tightBlend = r < m ? lowM * 0.58 + r * 0.42 : lowM * 0.46 + avgM * 0.54;
         const wClothProtect = Math.max(
-          smoothRamp(pC, 0.14, 0.42) * (1 - effectiveMpClearBg),
-          smoothRamp(pCEnv, 0.24, 0.54) * 0.76 * (1 - effectiveMpClearBg * 0.94),
+          smoothRamp(pC, 0.14, 0.42) * (1 - mpClearBg),
+          smoothRamp(pCEnv, 0.24, 0.54) * 0.76 * (1 - mpClearBg * 0.94),
           wTorsoRmbg
         );
         const hazeKeep = smoothRamp(tightBlend, hazeFloor * 0.62, hazeFloor * 1.32);
@@ -1172,8 +1077,8 @@ export function fuseSegmentationSignals(
         if (rStrong > 0) generalVal = generalVal * (1 - rStrong) + Math.max(generalVal, singleRVal) * rStrong;
         if (mStrong > 0) generalVal = generalVal * (1 - mStrong) + Math.max(generalVal, singleMVal) * mStrong;
 
-        const wHair = smoothRamp(pH, 0.14, 0.42);
-        const wCloth = smoothRamp(pC, 0.16, 0.44) * (1 - effectiveMpClearBg);
+        const wHair = smoothRamp(pH, 0.08, 0.28);
+        const wCloth = smoothRamp(pC, 0.16, 0.44) * (1 - mpClearBg);
         const wFaceEnc = smoothRamp(pFaceEnc, 0.24, 0.52);
         let templeBrightDamp = 1;
         if (hasRgba && pTemple > 0.05 && maxLum >= 130) {
@@ -1186,20 +1091,14 @@ export function fuseSegmentationSignals(
         const outsideBodyShield =
           inTorsoCorridor && pH < 0.18 && pF < 0.22
             ? Math.max(
-                smoothRamp(pCEnv, 0.22, 0.50) * (1 - effectiveMpClearBg * 0.92),
-                smoothRamp(lowM, 0.52, 0.76),
-                rSoloSupport
+                smoothRamp(pCEnv, 0.22, 0.50) * (1 - mpClearBg * 0.92),
+                smoothRamp(lowM, 0.82, 0.95) * (1 - smoothRamp(pBg, 0.34, 0.58))
               )
             : 1;
-        const dualFgPreserved = Math.max(
-          smoothRamp(lowM, 0.36, 0.62) * smoothRamp(nearH, 0.20, 0.52),
-          smoothRamp(lowM, 0.54, 0.78) * (1 - smoothRamp(pOth, 0.42, 0.62)),
-          rSoloSupport
-        );
         const dualNearHumanEdge =
-          dualFgPreserved * propGate * outsideBodyShield * (1 - effectiveMpClearBg * 0.92);
+          smoothRamp(lowM, 0.36, 0.62) * smoothRamp(nearH, 0.20, 0.52) * propGate * outsideBodyShield * (1 - mpClearBg * 0.92);
         const wHumanCore = Math.max(
-          smoothRamp(pTot, 0.14, 0.40) * (1 - effectiveMpClearBg * 0.92),
+          smoothRamp(pTot, 0.14, 0.40) * (1 - mpClearBg * 0.92),
           smoothRamp(pF, 0.14, 0.40),
           wFaceEdgeProtect,
           wHair,
@@ -1210,10 +1109,20 @@ export function fuseSegmentationSignals(
           wTemple
         );
 
-        // Hair: trust high-res RMBG + dual consensus on outer wisps so fine strands stay & halos vanish
-        const hairCoreAgree = smoothRamp(lowM, 0.44, 0.72);
-        const hairOuter = lowM * 0.44 + r * 0.56;
-        const hairCore = r * 0.65 + lowM * 0.35 + Math.max(0, m - r) * 0.22 * smoothRamp(r, 0.42, 0.76);
+        // Hair: preserve both dense curls and thin/sparse crown hair over light walls while clearing outer halos
+        const hairCoreAgree = smoothRamp(lowM, 0.34, 0.66);
+        const sparseHairBgGate = 1 - smoothRamp(pBg - pH * 1.4, 0.46, 0.76);
+        const sparseHairSupport =
+          smoothRamp(pH, 0.09, 0.30) * smoothRamp(highM, 0.18, 0.48) * sparseHairBgGate;
+        const hairOuter = Math.max(
+          lowM * 0.34 + r * 0.66,
+          (r * 0.55 + m * 0.45) * sparseHairSupport,
+          highM * 0.92 * sparseHairSupport
+        );
+        const hairCore = Math.max(
+          r * 0.62 + lowM * 0.38 + Math.max(0, m - r) * 0.26 * smoothRamp(r, 0.34, 0.70),
+          highM * 0.92 * smoothRamp(pH, 0.18, 0.48)
+        );
         const hairVal = hairOuter * (1 - hairCoreAgree) + hairCore * hairCoreAgree;
         let val = generalVal * (1 - wHair) + hairVal * wHair;
 
@@ -1232,7 +1141,7 @@ export function fuseSegmentationSignals(
             const scNeuralBoost = sc * smoothRamp(pC, 0.18, 0.44) * smoothRamp(highM, 0.14, 0.42) * scBgGate * 0.95;
             const scVal = Math.max(scClothFloor, scNeuralBoost);
             if (scVal > val) val = scVal;
-            if (scVal >= 0.42 && effectiveMpClearBg < 0.20) {
+            if (scVal >= 0.42 && mpClearBg < 0.20) {
               clothesProb[i] = Math.max(clothesProb[i], Math.min(0.88, scVal * 0.86));
             }
           }
@@ -1240,46 +1149,39 @@ export function fuseSegmentationSignals(
         if (wTorsoRmbg > 0.01) {
           const torsoTarget = Math.max(r, m * smoothRamp(m, 0.62, 0.84));
           val = Math.max(val, torsoTarget * wTorsoRmbg);
-          if (wTorsoRmbg > 0.05 && effectiveMpClearBg < 0.20 && !inEarBgHole) {
+          if (wTorsoRmbg > 0.05 && mpClearBg < 0.20) {
             clothesProb[i] = Math.max(clothesProb[i], wTorsoRmbg * 0.90);
           }
         }
 
-        // Smooth touching background & ear-gap / under-ear / upper-ear halo suppression strictly inside the ear/neck zone
-        const isEarBgShadowOrMatch = isBgColoredShadow && inEarZone;
+        // Smooth touching background & ear-gap / under-ear halo suppression strictly inside ear band (never erasing crown/thin hair!)
+        const faceSpanH = hasFaceRegion ? Math.max(0.08, mpFaceBotNorm - mpFaceTopNorm) : 0.3;
+        const inEarVerticalBand =
+          !hasFaceRegion ||
+          (y >= (mpFaceTopNorm + faceSpanH * 0.12) * h && y <= (mpFaceBotNorm + faceSpanH * 0.15) * h);
         const isLightEarHairSlot =
-          pBg >= 0.16 &&
-          pH < 0.44 &&
-          (!hasRgba || maxLum >= 90 || isEarBgShadowOrMatch) &&
-          (pBg >= 0.24 || maxLum >= 115 || isEarBgShadowOrMatch);
+          inEarVerticalBand && pBg >= 0.18 && pH < 0.22 && (!hasRgba || maxLum >= 120);
         const hasConfidentFaceEdge =
-          pBg < 0.28 &&
-          !(isEarBgShadowOrMatch && pBg >= 0.20 && !(lowM >= 0.62 && pF >= 0.32)) &&
+          pBg < 0.36 &&
           ((lowM >= 0.38 && pF >= 0.16) || (r >= 0.50 && pF >= 0.18) || (m >= 0.54 && pF >= 0.20));
-        const maxEarClothLeak = pBg >= 0.20 && (pBg >= 0.30 || isEarBgShadowOrMatch) ? 0.28 : 0.18;
         const isEarGapOrHalo =
-          inEarZone &&
+          inEarVerticalBand &&
           !hasConfidentFaceEdge &&
-          pTot < 0.56 &&
-          pC < maxEarClothLeak &&
-          (pH < 0.18 || isLightEarHairSlot) &&
+          pTot < 0.54 &&
+          pC < 0.18 &&
+          (pH < 0.16 || isLightEarHairSlot) &&
           pF < 0.42 &&
           pFaceEnc < 0.25 &&
-          pTemple < 0.20 &&
-          lowM < 0.62;
-        const gapGate =
-          r < 0.56 ||
-          (isLightEarHairSlot && pBg >= 0.28 && pF < 0.24 && r < 0.72) ||
-          (isEarBgShadowOrMatch && pBg >= 0.22 && pF < 0.28 && r < 0.72);
+          pTemple < 0.20;
+        const gapGate = r < 0.48 || (isLightEarHairSlot && pBg >= 0.32 && pF < 0.22);
         const wHumanEffective =
           isEarGapOrHalo && gapGate
-            ? wHumanCore * (1 - smoothRamp(Math.max(0.56 - r, pBg - 0.12), 0.04, 0.24) * (1 - smoothRamp(pTot, 0.34, 0.56)))
+            ? wHumanCore * (1 - smoothRamp(Math.max(0.48 - r, pBg - 0.14), 0.04, 0.24) * (1 - smoothRamp(pTot, 0.32, 0.54)))
             : wHumanCore;
         const wBgZone = 1 - wHumanEffective;
         if (wBgZone > 0.005) {
-          if (isEarGapOrHalo && gapGate) {
-            const bgClearFactor = isEarBgShadowOrMatch || pBg >= 0.26 ? 1 - smoothRamp(pBg, 0.18, 0.38) : 1;
-            const gapKeep = r * smoothRamp(r, 0.32, 0.62) * bgClearFactor;
+          if (isEarGapOrHalo && r < 0.48) {
+            const gapKeep = r * smoothRamp(r, 0.16, 0.48);
             val = val * (1 - wBgZone) + Math.min(val, gapKeep) * wBgZone;
           } else {
             const seamAgree = smoothRamp(lowM, 0.26, 0.52);
@@ -1287,13 +1189,9 @@ export function fuseSegmentationSignals(
             const suppressedFar = lowM * (strictNorm >= 0.65 ? 0 : 0.12);
             const suppressedNear = lowM * (0.38 + 0.42 * smoothRamp(lowM, 0.26, 0.54));
             let bgTarget = (suppressedFar * (1 - nearEnv) + suppressedNear * nearEnv) * (1 - seamAgree) + lowM * seamAgree;
-            bgTarget = Math.max(bgTarget, r * rSoloSupport);
-            if (effectiveMpClearBg > 0.02) {
-              const wallKill = smoothRamp(pBg, 0.48, 0.72) * effectiveMpClearBg * (1 - smoothRamp(pOth, 0.22, 0.46));
-              bgTarget *= 1 - wallKill * 0.99;
-              if (lowM < 0.32 && effectiveMpClearBg > 0.15) {
-                bgTarget *= 1 - smoothRamp(effectiveMpClearBg, 0.15, 0.52) * (1 - smoothRamp(lowM, 0.14, 0.32)) * 0.94;
-              }
+            if (mpClearBg > 0.02) {
+              const wallKill = smoothRamp(pBg, 0.50, 0.74) * mpClearBg * (1 - smoothRamp(pOth, 0.22, 0.46));
+              bgTarget *= 1 - wallKill * 0.96;
             }
             val = val * (1 - wBgZone) + bgTarget * wBgZone;
           }
@@ -1302,10 +1200,9 @@ export function fuseSegmentationSignals(
         // Suppress touching non-human props/furniture ONLY when MODNet rejects them AND humanProb doesn't already clear mpBg
         if (severTouchingObjects && othersProb && m < 0.45 && pTot < 0.55 && wTorsoRmbg < 0.25) {
           if (pOth > 0.38) {
-            const propSup = smoothRamp(pOth, 0.38, 0.66) * (1 - smoothRamp(m, 0.20, 0.45)) * (1 - Math.max(wHair, wCloth, wFaceEnc, wTemple));
+            const propSup = smoothRamp(pOth, 0.38, 0.68) * (1 - smoothRamp(m, 0.22, 0.45)) * (1 - Math.max(wHair, wCloth, wFaceEnc, wTemple));
             if (propSup > 0.01) {
-              const supStrength = m < 0.18 && pOth >= 0.48 ? 0.97 : 0.90;
-              val *= 1 - propSup * supStrength;
+              val *= 1 - propSup * 0.88;
             }
           }
         }
@@ -1339,9 +1236,15 @@ export function fuseSegmentationSignals(
       }
 
       // Independent smooth C1 semantic floors (deep interior only — never pushes outer boundary into background):
-      // 1. Hair interior only
-      if (pH >= 0.68 && ((r >= 0.34 && m >= 0.24) || r >= 0.50)) {
-        const hairTarget = smoothRamp(pH, 0.66, 0.92) * (pH >= 0.88 ? 0.96 : 0.88);
+      // 1. Hair interior & thin/sparse crown hair protection (requires neural support so plain walls stay clean)
+      if (
+        (pH >= 0.62 && ((r >= 0.24 && m >= 0.18) || r >= 0.38 || m >= 0.38)) ||
+        (pH >= 0.15 && highM >= 0.24 && pBg - pH * 1.4 < 0.56)
+      ) {
+        const hairTarget =
+          pH >= 0.62
+            ? smoothRamp(pH, 0.60, 0.90) * (pH >= 0.86 ? 0.96 : 0.90)
+            : Math.min(0.92, highM * (0.85 + 0.15 * smoothRamp(pH, 0.15, 0.48)));
         if (hairTarget > val) val = hairTarget;
       }
 
@@ -1378,31 +1281,16 @@ export function fuseSegmentationSignals(
       }
     }
   } else if (rmbg && modnet) {
-    let modFgCnt = 0;
-    for (let i = 0; i < total; i += 4) {
-      if (modnet[i] >= 0.55) modFgCnt++;
-    }
-    const isPortraitNoMp = total > 0 && (modFgCnt * 4) / total >= 0.03;
     for (let i = 0; i < total; i++) {
       const r = rmbg[i];
       const m = modnet[i];
       const lowM = r < m ? r : m;
-      if (isPortraitNoMp && m < 0.14 && r < 0.78) {
-        // Suppress wall shadows & clutter when MODNet strongly marks background on unassisted portrait
-        const weakR = r * smoothRamp(r, 0.52, 0.78);
-        fused[i] = lowM * 0.55 + weakR * 0.45;
-      } else {
-        const avgBlend = Math.max(r, r * 0.72 + m * 0.28);
-        const hiBlend = Math.max(r, m * 0.95);
-        const wLo = smoothRamp(lowM, 0.16, 0.36);
-        const wHi = smoothRamp(r, 0.64, 0.88);
-        const loVal = lowM * 0.45 + r * 0.55;
-        let outVal = (loVal * (1 - wLo) + avgBlend * wLo) * (1 - wHi) + hiBlend * wHi;
-        if (outVal < 0.36) {
-          outVal *= smoothRamp(outVal, 0.14, 0.36);
-        }
-        fused[i] = outVal;
-      }
+      const avgBlend = Math.max(r, r * 0.72 + m * 0.28);
+      const hiBlend = Math.max(r, m * 0.95);
+      const wLo = smoothRamp(lowM, 0.16, 0.36);
+      const wHi = smoothRamp(r, 0.64, 0.88);
+      const loVal = r < 0.14 && m < 0.45 ? lowM * 0.25 + r * 0.75 : lowM * 0.45 + r * 0.55;
+      fused[i] = (loVal * (1 - wLo) + avgBlend * wLo) * (1 - wHi) + hiBlend * wHi;
     }
   } else if (rmbg) {
     if (hasHuman && hairProb && clothesProb && faceProb && humanProb) {
@@ -1422,44 +1310,26 @@ export function fuseSegmentationSignals(
           const pTemple = glassesTempleProb ? glassesTempleProb[i] : 0;
           const nearH = nearHumanProb ? nearHumanProb[i] : 1;
 
-          const inEarZoneR =
-            hasFaceRegion &&
-            x >= earZoneMinX &&
-            x <= earZoneMaxX &&
-            y >= earZoneMinY &&
-            y <= earZoneMaxY;
           const pBgR = bgProb ? bgProb[i] : 0;
           const mpHumanPartR = Math.max(pC, pH, pF, pFaceEnc, pTemple);
-          const inEarBgHoleR =
-            inEarZoneR &&
-            pBgR >= 0.30 &&
-            pC < 0.38 &&
-            pH < 0.36 &&
-            pFaceEnc < 0.24 &&
-            pTemple < 0.24 &&
-            pBgR >= Math.max(pC, pF) - 0.12;
           const mpClearBgR =
             smoothRamp(pBgR, 0.48, 0.68) *
             (1 - smoothRamp(mpHumanPartR, 0.26, 0.44)) *
             smoothRamp(pBgR - mpHumanPartR, 0.14, 0.34);
-          const rFgShield =
-            (inEarBgHoleR ? smoothRamp(r, 0.78, 0.94) : smoothRamp(r, 0.58, 0.78)) *
-            (1 - smoothRamp(pOth, 0.36, 0.56));
-          const effectiveMpClearBgR = mpClearBgR * (1 - rFgShield);
 
           const inTorsoCorridor =
-            inTorsoY && Math.abs(x - faceCenterX) <= maxTorsoHalfW && !inEarBgHoleR;
+            inTorsoY && Math.abs(x - faceCenterX) <= maxTorsoHalfW;
           const propGate =
             (1 - smoothRamp(pOth, 0.56, 0.72)) *
             (1 - smoothRamp(pOth, 0.30, 0.54) * (1 - smoothRamp(r, 0.68, 0.90)));
           const wTorsoRmbgOnly =
             inTorsoCorridor && r >= 0.64
-              ? smoothRamp(r, 0.64, 0.86) * propGate * (1 - effectiveMpClearBgR)
+              ? smoothRamp(r, 0.64, 0.86) * propGate * (1 - mpClearBgR)
               : 0;
 
-          const wHair = smoothRamp(pH, 0.14, 0.40);
-          const wCloth = smoothRamp(pC, 0.12, 0.34) * (1 - effectiveMpClearBgR);
-          const wClothEnv = smoothRamp(pCEnv, 0.22, 0.54) * (1 - effectiveMpClearBgR * 0.94);
+          const wHair = smoothRamp(pH, 0.08, 0.28);
+          const wCloth = smoothRamp(pC, 0.12, 0.34) * (1 - mpClearBgR);
+          const wClothEnv = smoothRamp(pCEnv, 0.22, 0.54) * (1 - mpClearBgR * 0.94);
           const wFaceEnc = smoothRamp(pFaceEnc, 0.24, 0.52);
           const maxLumR = hasRgba
             ? Math.max(workPixels![i * 4], workPixels![i * 4 + 1], workPixels![i * 4 + 2])
@@ -1478,37 +1348,33 @@ export function fuseSegmentationSignals(
             (1 - smoothRamp(pBgR, 0.22, 0.40)) *
             (1 - smoothRamp(pOth, 0.24, 0.44));
           const wHumanCore = Math.max(
-            smoothRamp(pTot, 0.14, 0.38) * (1 - effectiveMpClearBgR * 0.92),
+            smoothRamp(pTot, 0.14, 0.38) * (1 - mpClearBgR * 0.92),
             smoothRamp(pF, 0.14, 0.38),
             wFaceEdgeR,
             wHair,
             wCloth,
             wClothEnv * 0.88,
             wTorsoRmbgOnly,
-            rFgShield * propGate,
             wFaceEnc,
             wTemple
           );
 
           const mpSupport =
-            0.26 + 0.74 * Math.max(smoothRamp(pTot, 0.16, 0.54) * (1 - effectiveMpClearBgR * 0.92), wClothEnv * 0.85, wTorsoRmbgOnly, rFgShield * propGate, wFaceEdgeR);
+            0.26 + 0.74 * Math.max(smoothRamp(pTot, 0.16, 0.54) * (1 - mpClearBgR * 0.92), wClothEnv * 0.85, wTorsoRmbgOnly, wFaceEdgeR);
           let val =
             r *
             (mpSupport +
               (1 - mpSupport) *
-                Math.max(wHair, wCloth, wClothEnv * 0.85, wTorsoRmbgOnly, rFgShield * propGate, smoothRamp(pF, 0.16, 0.42)));
+                Math.max(wHair, wCloth, wClothEnv * 0.85, wTorsoRmbgOnly, smoothRamp(pF, 0.16, 0.42)));
 
           const wBgZone = 1 - wHumanCore;
           if (wBgZone > 0.005) {
             const nearEnv = severTouchingObjects ? smoothRamp(nearH, 0.06, 0.56) : 1;
             const seamKeep = smoothRamp(r, 0.76, 0.90);
-            let bgSuppressed = Math.max(nearEnv * (r * (0.20 + 0.24 * seamKeep)), r * rFgShield * propGate);
-            if (effectiveMpClearBgR > 0.02) {
-              const wallKill = smoothRamp(pBgR, 0.48, 0.72) * effectiveMpClearBgR * (1 - smoothRamp(pOth, 0.22, 0.46));
-              bgSuppressed *= 1 - wallKill * 0.99;
-              if (r < 0.34 && effectiveMpClearBgR > 0.15) {
-                bgSuppressed *= 1 - smoothRamp(effectiveMpClearBgR, 0.15, 0.52) * (1 - smoothRamp(r, 0.16, 0.34)) * 0.94;
-              }
+            let bgSuppressed = nearEnv * (r * (0.20 + 0.24 * seamKeep));
+            if (mpClearBgR > 0.02) {
+              const wallKill = smoothRamp(pBgR, 0.50, 0.74) * mpClearBgR * (1 - smoothRamp(pOth, 0.22, 0.46));
+              bgSuppressed *= 1 - wallKill * 0.96;
             }
             val = val * (1 - wBgZone) + bgSuppressed * wBgZone;
           }
@@ -1521,14 +1387,14 @@ export function fuseSegmentationSignals(
               const scNeuralBoost = sc * smoothRamp(pC, 0.18, 0.44) * smoothRamp(r, 0.14, 0.42) * scBgGate * 0.95;
               const scVal = Math.max(scClothFloor, scNeuralBoost);
               if (scVal > val) val = scVal;
-              if (scVal >= 0.42 && effectiveMpClearBgR < 0.20) {
+              if (scVal >= 0.42 && mpClearBgR < 0.20) {
                 clothesProb[i] = Math.max(clothesProb[i], Math.min(0.88, scVal * 0.86));
               }
             }
           }
           if (wTorsoRmbgOnly > 0.01) {
             val = Math.max(val, r * wTorsoRmbgOnly);
-            if (wTorsoRmbgOnly > 0.05 && effectiveMpClearBgR < 0.20 && !inEarBgHoleR) {
+            if (wTorsoRmbgOnly > 0.05 && mpClearBgR < 0.20) {
               clothesProb[i] = Math.max(clothesProb[i], wTorsoRmbgOnly * 0.90);
             }
           }
@@ -1555,8 +1421,9 @@ export function fuseSegmentationSignals(
             val = val * (1 - wFaceEnc) + encVal * wFaceEnc;
           }
 
-          if (pH >= 0.68 && r >= 0.34) {
-            val = Math.max(val, smoothRamp(pH, 0.66, 0.92) * 0.94);
+          if (pH >= 0.26 && r >= 0.24 && pBgR - pH * 1.4 < 0.58) {
+            const sparseR = Math.min(0.94, r * (0.88 + 0.12 * smoothRamp(pH, 0.26, 0.66)));
+            val = Math.max(val, pH >= 0.64 ? smoothRamp(pH, 0.62, 0.90) * 0.94 : sparseR);
           }
           const scAssistR = sameColorProb ? sameColorProb[i] * smoothRamp(pC, 0.36, 0.58) * (1 - smoothRamp(pBgR - pC * 0.45, 0.40, 0.66)) : 0;
           if (pC >= 0.56 && (r >= 0.14 || pC >= 0.86 || scAssistR >= 0.25)) {
@@ -1582,10 +1449,7 @@ export function fuseSegmentationSignals(
         }
       }
     } else {
-      for (let i = 0; i < total; i++) {
-        const r = rmbg[i];
-        fused[i] = r < 0.36 ? r * smoothRamp(r, 0.14, 0.36) : r;
-      }
+      fused.set(rmbg);
     }
   } else if (modnet) {
     if (hasHuman && hairProb && clothesProb && faceProb && humanProb) {
@@ -1605,48 +1469,26 @@ export function fuseSegmentationSignals(
           const pTemple = glassesTempleProb ? glassesTempleProb[i] : 0;
           const nearH = nearHumanProb ? nearHumanProb[i] : 1;
 
-          const inEarZoneM =
-            hasFaceRegion &&
-            x >= earZoneMinX &&
-            x <= earZoneMaxX &&
-            y >= earZoneMinY &&
-            y <= earZoneMaxY;
-
           const pBg = bgProb ? bgProb[i] : 0;
           const mpHumanPart = Math.max(pC, pH, pF, pFaceEnc, pTemple);
           const mpClearBg =
             smoothRamp(pBg, 0.48, 0.68) *
             (1 - smoothRamp(mpHumanPart, 0.26, 0.44)) *
             smoothRamp(pBg - mpHumanPart, 0.14, 0.34);
-          const mShieldLo = 0.48 + mpClearBg * 0.10;
-          const mShieldHi = 0.68 + mpClearBg * 0.10;
-          const mFgShield =
-            smoothRamp(m, mShieldLo, mShieldHi) *
-            (1 - smoothRamp(pOth, 0.36, 0.56)) *
-            (inEarZoneM && m < 0.72 && pBg >= 0.32 && pF < 0.22 ? 0 : 1);
-          const effectiveMpClearBg = mpClearBg * (1 - mFgShield);
 
-          const inEarBgHoleM =
-            inEarZoneM &&
-            pBg >= 0.30 &&
-            pC < 0.38 &&
-            pH < 0.36 &&
-            pFaceEnc < 0.24 &&
-            pTemple < 0.24 &&
-            pBg >= Math.max(pC, pF) - 0.12;
           const inTorsoCorridor =
-            inTorsoY && Math.abs(x - faceCenterX) <= maxTorsoHalfW && !inEarBgHoleM;
+            inTorsoY && Math.abs(x - faceCenterX) <= maxTorsoHalfW;
           const propGate =
             (1 - smoothRamp(pOth, 0.58, 0.76)) *
             (1 - smoothRamp(pOth, 0.30, 0.56) * (1 - smoothRamp(m, 0.64, 0.84)));
           const wTorsoMod =
             inTorsoCorridor && m >= 0.62
-              ? smoothRamp(m, 0.62, 0.84) * propGate * (1 - effectiveMpClearBg)
+              ? smoothRamp(m, 0.62, 0.84) * propGate * (1 - mpClearBg)
               : 0;
 
-          const wHair = smoothRamp(pH, 0.14, 0.40);
-          const wCloth = smoothRamp(pC, 0.14, 0.42) * (1 - effectiveMpClearBg);
-          const wClothEnv = smoothRamp(pCEnv, 0.22, 0.52) * (1 - effectiveMpClearBg * 0.94);
+          const wHair = smoothRamp(pH, 0.08, 0.28);
+          const wCloth = smoothRamp(pC, 0.14, 0.42) * (1 - mpClearBg);
+          const wClothEnv = smoothRamp(pCEnv, 0.22, 0.52) * (1 - mpClearBg * 0.94);
           const wFaceEnc = smoothRamp(pFaceEnc, 0.24, 0.52);
           const maxLum = hasRgba
             ? Math.max(workPixels![i * 4], workPixels![i * 4 + 1], workPixels![i * 4 + 2])
@@ -1659,53 +1501,23 @@ export function fuseSegmentationSignals(
             templeBrightDamp = 1 - brightBgGate * (1 - neuralSupport * 0.72);
           }
           const wTemple = smoothRamp(pTemple, 0.18, 0.44) * templeBrightDamp;
-          let isEarBgShadowOrMatchM = false;
-          if (inEarZoneM && hasSideBg && hasRgba && pBg >= 0.20) {
-            const bR = x < faceCenterX ? sideBgR_L : sideBgR_R;
-            const bG = x < faceCenterX ? sideBgG_L : sideBgG_R;
-            const bB = x < faceCenterX ? sideBgB_L : sideBgB_R;
-            const pIdx = i * 4;
-            const pr = workPixels![pIdx], pg = workPixels![pIdx + 1], pb = workPixels![pIdx + 2];
-            const dr = pr - bR, dg = pg - bG, db = pb - bB;
-            const distSq = dr * dr + dg * dg + db * db;
-            const maxPairSpread = Math.max(Math.abs(dr - dg), Math.abs(dg - db), Math.abs(dr - db));
-            if (distSq < 46 * 46 && maxPairSpread < 24) {
-              isEarBgShadowOrMatchM = true;
-            } else {
-              const bLuma = bR * 0.299 + bG * 0.587 + bB * 0.114;
-              const pLuma = pr * 0.299 + pg * 0.587 + pb * 0.114;
-              if (bLuma >= 45 && pLuma >= bLuma * 0.42 && pLuma <= bLuma * 1.15) {
-                const lumScale = bLuma / Math.max(20, pLuma);
-                const sr = pr * lumScale - bR;
-                const sg = pg * lumScale - bG;
-                const sb = pb * lumScale - bB;
-                if (sr * sr + sg * sg + sb * sb < 28 * 28 && maxPairSpread < 28) {
-                  isEarBgShadowOrMatchM = true;
-                }
-              }
-            }
-          }
+          const faceSpanHM = hasFaceRegion ? Math.max(0.08, mpFaceBotNorm - mpFaceTopNorm) : 0.3;
+          const inEarVerticalBandM =
+            !hasFaceRegion ||
+            (y >= (mpFaceTopNorm + faceSpanHM * 0.12) * h && y <= (mpFaceBotNorm + faceSpanHM * 0.15) * h);
           const isLightEarHairSlot =
-            pBg >= 0.16 &&
-            pH < 0.44 &&
-            (!hasRgba || maxLum >= 90 || isEarBgShadowOrMatchM) &&
-            (pBg >= 0.24 || maxLum >= 115 || isEarBgShadowOrMatchM);
-          const hasConfidentFaceEdgeM =
-            pBg < 0.28 &&
-            !(isEarBgShadowOrMatchM && pBg >= 0.20 && !(m >= 0.66 && pF >= 0.32)) &&
-            m >= 0.44 &&
-            pF >= 0.18;
-          const maxEarClothLeakM = pBg >= 0.20 && (pBg >= 0.30 || isEarBgShadowOrMatchM) ? 0.28 : 0.18;
+            inEarVerticalBandM && pBg >= 0.18 && pH < 0.22 && (!hasRgba || maxLum >= 120);
+          const hasConfidentFaceEdgeM = pBg < 0.36 && m >= 0.44 && pF >= 0.18;
           const isEarGapOrHalo =
-            inEarZoneM &&
+            inEarVerticalBandM &&
             !hasConfidentFaceEdgeM &&
-            pTot < 0.54 &&
-            pC < maxEarClothLeakM &&
-            ((pH < 0.18 && (pBg >= 0.14 || m < 0.44)) || isLightEarHairSlot) &&
+            pTot < 0.50 &&
+            pC < 0.18 &&
+            ((pH < 0.16 && (pBg >= 0.14 || m < 0.42)) || isLightEarHairSlot) &&
             pF < 0.42 &&
             pFaceEnc < 0.25 &&
             pTemple < 0.20 &&
-            (m < 0.66 || ((pBg >= 0.28 || isEarBgShadowOrMatchM) && pF < 0.24 && m < 0.76));
+            (m < 0.72 || (pBg >= 0.32 && pF < 0.22));
           const wFaceEdgeM =
             smoothRamp(pF, 0.16, 0.42) *
             smoothRamp(m, 0.40, 0.66) *
@@ -1714,18 +1526,15 @@ export function fuseSegmentationSignals(
           const outsideBodyShield =
             inTorsoCorridor && pH < 0.18 && pF < 0.22
               ? Math.max(
-                  smoothRamp(pCEnv, 0.22, 0.50) * (1 - effectiveMpClearBg * 0.92),
-                  mFgShield
+                  smoothRamp(pCEnv, 0.22, 0.50) * (1 - mpClearBg * 0.92),
+                  smoothRamp(m, 0.82, 0.95) * (1 - smoothRamp(pBg, 0.34, 0.58))
                 )
               : 1;
           const modNearHumanEdge = isEarGapOrHalo
             ? 0
-            : Math.max(
-                smoothRamp(m, 0.38, 0.64) * smoothRamp(nearH, 0.20, 0.52),
-                mFgShield
-              ) * propGate * outsideBodyShield * (1 - effectiveMpClearBg * 0.92);
+            : smoothRamp(m, 0.38, 0.64) * smoothRamp(nearH, 0.20, 0.52) * propGate * outsideBodyShield * (1 - mpClearBg * 0.92);
           const baseHumanCore = Math.max(
-            smoothRamp(pTot, 0.14, 0.40) * (1 - effectiveMpClearBg * 0.92),
+            smoothRamp(pTot, 0.14, 0.40) * (1 - mpClearBg * 0.92),
             smoothRamp(pF, 0.14, 0.40),
             wFaceEdgeM,
             wHair,
@@ -1737,58 +1546,80 @@ export function fuseSegmentationSignals(
             wTemple
           );
           const wHumanCore = isEarGapOrHalo
-            ? baseHumanCore * smoothRamp(m, 0.60, 0.76) * smoothRamp(pF, 0.32, 0.46)
+            ? baseHumanCore * smoothRamp(m, 0.58, 0.74) * smoothRamp(pF, 0.30, 0.46)
             : baseHumanCore;
 
           const mpSupport =
-            0.34 + 0.66 * Math.max(smoothRamp(pTot, 0.14, 0.48) * (1 - effectiveMpClearBg * 0.92), wClothEnv * 0.88, wTorsoMod, modNearHumanEdge, mFgShield * propGate, wFaceEdgeM);
+            0.34 + 0.66 * Math.max(smoothRamp(pTot, 0.14, 0.48) * (1 - mpClearBg * 0.92), wClothEnv * 0.88, wTorsoMod, modNearHumanEdge, wFaceEdgeM);
           let val =
             m *
             (mpSupport +
               (1 - mpSupport) *
-                Math.max(wHair, wCloth, wClothEnv * 0.90, wTorsoMod, mFgShield * propGate, smoothRamp(pF, 0.14, 0.40), wFaceEdgeM));
+                Math.max(wHair, wCloth, wClothEnv * 0.90, wTorsoMod, smoothRamp(pF, 0.14, 0.40), wFaceEdgeM));
 
-          // Suppress background gaps strictly in ear zone, same-color wall bleed, & weak outer haze while preserving strong neural foreground
+          // Suppress background gaps (ear-to-head & under-ear pockets), same-color wall bleed, & outer halos (0-halo edge)
           const wBgZone = 1 - wHumanCore;
           if (wBgZone > 0.005) {
-            const seamKeep = isEarGapOrHalo ? smoothRamp(m, 0.64, 0.84) : smoothRamp(m, 0.30, 0.54);
-            const nearEnv = severTouchingObjects ? smoothRamp(nearH, 0.06, 0.54) : 1;
-            const clearGapZero = isEarGapOrHalo && (pBg >= 0.24 || isEarBgShadowOrMatchM);
-            const baseScale = clearGapZero ? 0 : isEarGapOrHalo ? 0.03 : 0.12;
-            let bgSuppressed = Math.max(nearEnv * (m * (baseScale + (0.84 - baseScale) * seamKeep)), m * mFgShield * propGate * (clearGapZero ? 0 : 1));
-            if (effectiveMpClearBg > 0.02) {
-              const wallKill = smoothRamp(pBg, 0.48, 0.72) * effectiveMpClearBg * (1 - smoothRamp(pOth, 0.22, 0.46));
-              bgSuppressed *= 1 - wallKill * 0.99;
-              if (m < 0.34 && effectiveMpClearBg > 0.15) {
-                bgSuppressed *= 1 - smoothRamp(effectiveMpClearBg, 0.15, 0.52) * (1 - smoothRamp(m, 0.16, 0.34)) * 0.94;
-              }
+            const seamKeep = isEarGapOrHalo ? smoothRamp(m, 0.72, 0.88) : smoothRamp(m, 0.44, 0.68);
+            const nearEnv = severTouchingObjects ? smoothRamp(nearH, 0.08, 0.56) : 1;
+            const baseScale = isEarGapOrHalo
+              ? 0.0
+              : pBg >= 0.40 && mpHumanPart < 0.24
+                ? 0.03
+                : 0.14;
+            const capScale = pBg >= 0.46 && mpHumanPart < 0.22 ? 0.26 : 0.68;
+            let bgSuppressed = nearEnv * (m * (baseScale + (capScale - baseScale) * seamKeep));
+            if (mpClearBg > 0.02) {
+              const wallKill = smoothRamp(pBg, 0.42, 0.66) * mpClearBg * (1 - smoothRamp(pOth, 0.22, 0.46));
+              bgSuppressed *= 1 - wallKill * 0.995;
             }
             val = val * (1 - wBgZone) + bgSuppressed * wBgZone;
           }
 
-          // Reinforce both side shoulder contours whenever MediaPipe clothes/bodySkin + MODNet align (even on weak same-color MODNet)
-          if (wCloth > 0.01 && m >= 0.14) {
-            const semClothSupport = smoothRamp(pC, 0.38, 0.66) * smoothRamp(m, 0.14, 0.32);
-            const clothEdgeBoost = Math.max(val, m * (0.92 + 0.08 * wCloth), semClothSupport);
-            val = val * (1 - wCloth * 0.66) + clothEdgeBoost * (wCloth * 0.66);
+          // Suppress touching non-human props/furniture/clutter on complex backgrounds
+          if (severTouchingObjects && othersProb && m < 0.52 && pTot < 0.52 && wTorsoMod < 0.25) {
+            if (pOth > 0.36) {
+              const propSup =
+                smoothRamp(pOth, 0.36, 0.64) *
+                (1 - smoothRamp(m, 0.24, 0.52)) *
+                (1 - Math.max(wHair, wCloth, wFaceEnc, wTemple));
+              if (propSup > 0.01) {
+                val *= 1 - propSup * 0.94;
+              }
+            }
+          }
+
+          // Reinforce BOTH left & right shoulder/clothes contours firmly with MediaPipe semantic mask
+          // (so matching/light shirts never get chewed out while edges remain cleanly gated by pBg)
+          if (wCloth > 0.01 && pOth < 0.52) {
+            const shoulderBgClear = 1 - smoothRamp(pBg - pC * 0.40, 0.28, 0.50);
+            const semClothSupport = smoothRamp(pC, 0.32, 0.60) * shoulderBgClear;
+            const neuralEdge = smoothRamp(m, 0.08, 0.28);
+            const clothEdgeBoost = Math.max(
+              val,
+              m * (0.94 + 0.06 * wCloth),
+              semClothSupport * (pC >= 0.48 ? 1 : Math.max(neuralEdge, 0.72 * shoulderBgClear))
+            );
+            const blendAmt = Math.min(0.92, wCloth * (0.78 + 0.16 * shoulderBgClear));
+            val = val * (1 - blendAmt) + clothEdgeBoost * blendAmt;
           }
           if (sameColorProb) {
             const sc = sameColorProb[i];
             if (sc > 0.05 && pH < 0.34 && pOth < 0.45) {
-              const scBgGate = 1 - smoothRamp(pBg - pC * 0.45, 0.40, 0.66);
-              const scClothFloor = sc * smoothRamp(pC, 0.26, 0.54) * scBgGate * 0.97;
-              const scNeuralBoost = sc * smoothRamp(pC, 0.18, 0.44) * smoothRamp(m, 0.14, 0.42) * scBgGate * 0.95;
+              const scBgGate = 1 - smoothRamp(pBg - pC * 0.45, 0.36, 0.62);
+              const scClothFloor = sc * smoothRamp(pC, 0.22, 0.50) * scBgGate * 0.98;
+              const scNeuralBoost = sc * smoothRamp(pC, 0.16, 0.40) * smoothRamp(m, 0.10, 0.38) * scBgGate * 0.96;
               const scVal = Math.max(scClothFloor, scNeuralBoost);
               if (scVal > val) val = scVal;
-              if (scVal >= 0.42 && effectiveMpClearBg < 0.20) {
-                clothesProb[i] = Math.max(clothesProb[i], Math.min(0.88, scVal * 0.86));
+              if (scVal >= 0.40 && mpClearBg < 0.20) {
+                clothesProb[i] = Math.max(clothesProb[i], Math.min(0.92, scVal * 0.90));
               }
             }
           }
           if (wTorsoMod > 0.01) {
             val = Math.max(val, m * wTorsoMod);
-            if (wTorsoMod > 0.05 && effectiveMpClearBg < 0.20 && !inEarBgHoleM) {
-              clothesProb[i] = Math.max(clothesProb[i], wTorsoMod * 0.90);
+            if (wTorsoMod > 0.05 && mpClearBg < 0.20) {
+              clothesProb[i] = Math.max(clothesProb[i], wTorsoMod * 0.92);
             }
           }
 
@@ -1814,13 +1645,17 @@ export function fuseSegmentationSignals(
             val = val * (1 - wFaceEnc) + encVal * wFaceEnc;
           }
 
-          if (pH >= 0.68 && m >= 0.32) {
-            val = Math.max(val, smoothRamp(pH, 0.66, 0.92) * 0.94);
+          // Hair refinement: let MODNet carve fine hair strands cleanly while keeping dense hair solid
+          if (pH >= 0.22 && m >= 0.20 && pBg - pH * 1.4 < 0.52) {
+            const sparseM = Math.min(0.95, m * (0.90 + 0.10 * smoothRamp(pH, 0.22, 0.62)));
+            val = Math.max(val, pH >= 0.66 ? smoothRamp(pH, 0.62, 0.88) * 0.95 : sparseM);
           }
-          const scAssistM = sameColorProb ? sameColorProb[i] * smoothRamp(pC, 0.36, 0.58) * (1 - smoothRamp(pBg - pC * 0.45, 0.40, 0.66)) : 0;
-          if (pC >= 0.50 && (m >= 0.10 || pC >= 0.80 || scAssistM >= 0.25)) {
-            const edgeGate = pC >= 0.74 ? 1 : Math.max(smoothRamp(m, 0.06, 0.20), scAssistM);
-            const clothFloor = (0.86 + smoothRamp(pC, 0.50, 0.80) * 0.14) * edgeGate;
+
+          // Solid left & right shoulder/clothes floor anchored on MediaPipe (prevents missing/uneven shoulders)
+          const scAssistM = sameColorProb ? sameColorProb[i] * smoothRamp(pC, 0.30, 0.54) * (1 - smoothRamp(pBg - pC * 0.45, 0.36, 0.62)) : 0;
+          if (pC >= 0.40 && pOth < 0.48 && (pBg < 0.42 || m >= 0.22 || scAssistM >= 0.22)) {
+            const bgGate = 1 - smoothRamp(pBg - pC * 0.35, 0.28, 0.48);
+            const clothFloor = (0.88 + smoothRamp(pC, 0.40, 0.72) * 0.12) * Math.max(bgGate, smoothRamp(m, 0.32, 0.58));
             if (clothFloor > val) val = clothFloor;
           }
           if (pFaceEnc >= 0.32 && (pOth >= 0.12 || pTot >= 0.42 || m >= 0.26)) {
@@ -1830,12 +1665,17 @@ export function fuseSegmentationSignals(
                 : smoothRamp(pFaceEnc, 0.28, 0.54) * 0.98;
             if (encFloor > val) val = encFloor;
           }
-          if (pF >= 0.78 && (m >= 0.34 || (pF >= 0.94 && m >= 0.16))) {
-            val = Math.max(val, smoothRamp(pF, 0.76, 0.94) * 0.96);
+          if (pF >= 0.76 && (m >= 0.26 || (pF >= 0.92 && m >= 0.12))) {
+            val = Math.max(val, smoothRamp(pF, 0.74, 0.92) * 0.97);
           }
-          if (pTot >= 0.72 && m >= 0.32) {
-            const totFloor = smoothRamp(pTot, 0.70, 0.90) * 0.92;
+          if (pTot >= 0.68 && m >= 0.26 && pBg < 0.36) {
+            const totFloor = smoothRamp(pTot, 0.66, 0.88) * 0.94;
             if (totFloor > val) val = totFloor;
+          }
+
+          // Final zero-halo crush on unambiguous background fringe pixels
+          if (pBg >= 0.62 && mpHumanPart < 0.16 && m < 0.60) {
+            val *= 0.08 * (1 - smoothRamp(pBg, 0.62, 0.80));
           }
           fused[i] = val;
         }
@@ -2413,20 +2253,7 @@ export function fuseSegmentationSignals(
     }
   }
 
-  const earZone = hasFaceRegion
-    ? {
-        minX: earZoneMinX,
-        maxX: earZoneMaxX,
-        minY: earZoneMinY,
-        maxY: earZoneMaxY,
-        faceCenterX,
-        faceWidthPx,
-        faceTopY: mpFaceTopNorm * h,
-        faceBotY: mpFaceBotNorm * h,
-      }
-    : null;
-
-  return { alpha: fused, hairProb, bodyPartProb: clothesProb, humanProb, faceProtectProb, bgProb, faceProb, sameColorProb, earZone, hasHuman };
+  return { alpha: fused, hairProb, bodyPartProb: clothesProb, humanProb, faceProtectProb, bgProb, faceProb, sameColorProb, hasHuman };
 }
 
 /**
@@ -2774,7 +2601,7 @@ function snapWorkMatteToRgbBoundary(
       if (pBody >= 0.85 && m >= 0.90) continue;
       const pHair = hairProb ? hairProb[idx] : 0;
       const pBg = bgProb ? bgProb[idx] : 0;
-      const inClearBgSlot = pBg >= 0.22 && pBody < 0.26 && pHair < 0.45 && m < 0.64;
+      const inClearBgSlot = pBg >= 0.18 && pBody < 0.26 && pHair < 0.14 && (m < 0.84 || pBg >= 0.30);
       const hasTransNbr =
         snapSrc[idx - 1] < 0.78 ||
         snapSrc[idx + 1] < 0.78 ||
@@ -2850,7 +2677,7 @@ function snapWorkMatteToRgbBoundary(
       if (!useThinFb && !nearDeepFg && fbW > 0 && fgW > 0) {
         const fgLuma = (fgR * 0.299 + fgG * 0.587 + fgB * 0.114) / fgW;
         const fbLuma = (fbR * 0.299 + fbG * 0.587 + fbB * 0.114) / fbW;
-        if ((fbLuma <= 115 && fgLuma - fbLuma >= 38) || minFbDistSq < minFgDistSq * 0.45) {
+        if (fbLuma <= 115 && fgLuma - fbLuma >= 38) {
           useThinFb = true;
         }
       }
@@ -2884,7 +2711,7 @@ function snapWorkMatteToRgbBoundary(
           (r - projR) * (r - projR) + (g - projG) * (g - projG) + (b - projB) * (b - projB);
 
         const bodyAtten = pBody >= 0.32 ? 1 - smoothRamp(pBody, 0.32, 0.58) : 1;
-        const hairAtten = pHair >= 0.34 ? 1 - smoothRamp(pHair, 0.34, 0.52) : 1;
+        const hairAtten = pHair >= 0.12 ? 1 - smoothRamp(pHair, 0.12, 0.30) : 1;
         const pFaceSkin = faceProb ? faceProb[idx] : 0;
         const wCheekSkin =
           smoothRamp(pFaceSkin, 0.22, 0.52) *
@@ -2896,7 +2723,7 @@ function snapWorkMatteToRgbBoundary(
         const isCheekProtected = wCheekSkin >= 0.25;
         const isClearBgGap =
           pBody < 0.28 &&
-          m < 0.64 &&
+          (m < 0.86 || inClearBgSlot) &&
           tLeak > (isCheekProtected ? 0.86 : isDarkThinFg ? 0.70 : 0.76) &&
           orthoSq < Math.max(640, dLenSq * 0.28) &&
           bgDistSq < fgDistSq * (isCheekProtected ? 0.09 : isDarkThinFg ? 0.24 : 0.20) &&
@@ -2904,13 +2731,15 @@ function snapWorkMatteToRgbBoundary(
         const isHighContrastShoulderWobble =
           pBody < 0.44 &&
           dLenSq > 4200 &&
-          tLeak > 0.82 &&
+          tLeak > 0.80 &&
           orthoSq < Math.max(480, dLenSq * 0.20) &&
-          bgDistSq < minFgDistSq * 0.14 &&
-          bgDistSq < fgDistSq * 0.12 &&
-          m < 0.68;
+          bgDistSq < minFgDistSq * 0.16 &&
+          bgDistSq < fgDistSq * 0.14 &&
+          (m < 0.86 || (dLenSq > 5400 && tLeak > 0.84 && bgDistSq < minFgDistSq * 0.10));
         if (isClearBgGap) {
-          const gapConf = 1 - smoothRamp(m, 0.38, 0.64);
+          const gapConf = inClearBgSlot
+            ? Math.max(1 - smoothRamp(m, 0.68, 0.86), smoothRamp(pBg, 0.18, 0.32))
+            : 1 - smoothRamp(m, 0.68, 0.86);
           const pull =
             smoothRamp(tLeak, isDarkThinFg ? 0.70 : 0.76, isDarkThinFg ? 0.88 : 0.92) *
             gapConf *
@@ -2928,14 +2757,14 @@ function snapWorkMatteToRgbBoundary(
             cheekAtten;
           matte[idx] = m * (1 - pull);
         } else if (m < 0.36 && tLeak > 0.78 && orthoSq < Math.max(600, dLenSq * 0.28) && bgDistSq < fgDistSq * 0.16) {
-          const pull = smoothRamp(tLeak, 0.78, 0.92) * (1 - smoothRamp(m, 0.20, 0.36)) * bodyAtten * cheekAtten;
+          const pull = smoothRamp(tLeak, 0.78, 0.92) * (1 - smoothRamp(m, 0.20, 0.36)) * bodyAtten * hairAtten * cheekAtten;
           matte[idx] = m * (1 - pull);
         } else if (m < 0.32 && bgDistSq < fgDistSq * 0.14 && tLeak > 0.74) {
           const ratio = bgDistSq / Math.max(1, fgDistSq);
-          const pull = (1 - smoothRamp(ratio, 0.04, 0.14)) * (1 - smoothRamp(m, 0.16, 0.32)) * bodyAtten * cheekAtten;
+          const pull = (1 - smoothRamp(ratio, 0.04, 0.14)) * (1 - smoothRamp(m, 0.16, 0.32)) * bodyAtten * hairAtten * cheekAtten;
           matte[idx] = m * (1 - pull);
-        } else if (tLeak < 0.22 && orthoSq < Math.max(680, dLenSq * 0.32) && fgDistSq < bgDistSq * 0.34 && m >= 0.30) {
-          const boost = (1 - smoothRamp(tLeak, 0.02, 0.22)) * smoothRamp(m, 0.30, 0.64);
+        } else if (tLeak < 0.22 && orthoSq < Math.max(680, dLenSq * 0.32) && fgDistSq < bgDistSq * 0.34 && m >= (pHair >= 0.12 ? 0.18 : 0.30)) {
+          const boost = (1 - smoothRamp(tLeak, 0.02, 0.22)) * smoothRamp(m, pHair >= 0.12 ? 0.18 : 0.30, 0.64);
           matte[idx] = m + (1 - m) * boost * 0.80;
         }
       }
@@ -3157,7 +2986,7 @@ export function applyFastRgbBoundaryGuidedFilter(
         const q = ar * rCh[i] + ag * gCh[i] + ab * bCh[i] + bc;
         const clampedQ = q < 0 ? 0 : q > 1 ? 1 : q;
 
-        const wHair = hairProb !== null ? smoothRamp(hairProb[i], 0.14, 0.38) : 0;
+        const wHair = hairProb !== null ? smoothRamp(hairProb[i], 0.08, 0.32) : 0;
         const pCloth = bodyPartProb !== null ? bodyPartProb[i] : 0;
         const pFaceProt = faceProtectProb !== null ? faceProtectProb[i] : 0;
         const pFaceRaw = faceProb !== null ? faceProb[i] : 0;
@@ -3170,9 +2999,10 @@ export function applyFastRgbBoundaryGuidedFilter(
         const wFaceProt = smoothRamp(pFaceProt, 0.16, 0.44);
         const wFaceRim = smoothRamp(pFaceRaw, 0.20, 0.50) * (1 - smoothRamp(pBgRaw, 0.24, 0.44)) * (1 - wHair);
 
-        // Strong RGB edge snapping on hair & non-clothing ear/head pockets; gentle edge preservation on clothing/shoulders/cheeks & strict lock on eyewear/face
+        // Strong RGB edge snapping on non-clothing ear/head pockets; protect thin/sparse hair strands when
+        // the guided filter tries to erase them against a bright wall showing through sparse hair.
         let guideWeight = 0.50;
-        if (pCloth < 0.22 && pFaceProt < 0.20 && wFaceRim < 0.18 && raw < 0.60 && clampedQ < raw - 0.12) {
+        if (pCloth < 0.22 && pFaceProt < 0.20 && wFaceRim < 0.18 && wHair < 0.12 && raw < 0.60 && clampedQ < raw - 0.12) {
           guideWeight = 0.74;
         }
         guideWeight = guideWeight * (1 - wFaceRim * 0.65) + 0.32 * (wFaceRim * 0.65);
@@ -3182,11 +3012,12 @@ export function applyFastRgbBoundaryGuidedFilter(
           guideWeight *= 1 - pSameCol * 0.55;
         }
         guideWeight = guideWeight * (1 - wFaceProt) + (pFaceProt >= 0.55 ? 0.04 : 0.14) * wFaceProt;
-        guideWeight = guideWeight * (1 - wHair) + 0.78 * wHair;
+        const hairGuideWt = clampedQ < raw ? 0.22 : 0.68;
+        guideWeight = guideWeight * (1 - wHair) + hairGuideWt * wHair;
 
         let out = clampedQ * guideWeight + raw * (1 - guideWeight);
 
-        // Trim soft outer neural haze & ear-head gap bridges outside protected body/face rims
+        // Trim soft outer neural haze & ear-head gap bridges outside protected body/face/hair rims
         const bodyShield = Math.max(wClothDeep, wClothRim * 0.90, wFaceRim * 0.85, pSameCol * smoothRamp(pCloth, 0.22, 0.48));
         const protectionMask = (1 - bodyShield) * (1 - wFaceProt);
         if (protectionMask > 0.05 && raw < 0.54 && clampedQ < raw) {
@@ -3194,23 +3025,25 @@ export function applyFastRgbBoundaryGuidedFilter(
             smoothRamp(raw - clampedQ, 0.04, 0.18) *
             (1 - smoothRamp(raw, 0.30, 0.54)) *
             protectionMask *
-            (1 - wHair * 0.15);
+            (1 - wHair * 0.92);
           const haloSnapped = clampedQ * 0.90 + raw * 0.10;
           out = out * (1 - dropMask) + haloSnapped * dropMask;
         }
 
-        // Preserve confident shoulder/collar/cheek/solid boundaries against low-contrast RGB illusions without protecting clear background gap bridges
-        if (raw >= 0.36 && out < raw) {
+        // Preserve confident shoulder/collar/cheek/hair boundaries against low-contrast RGB illusions
+        if (raw >= 0.24 && out < raw) {
           const edgeKeepStrength =
-            smoothRamp(raw, 0.36, 0.70) *
-            Math.max(wClothRim, wFaceRim * 0.92, smoothRamp(raw, 0.66, 0.88) * smoothRamp(clampedQ, 0.24, 0.54)) *
-            (1 - wHair * 0.65);
+            Math.max(
+              smoothRamp(raw, 0.36, 0.70) *
+                Math.max(wClothRim, wFaceRim * 0.92, smoothRamp(raw, 0.66, 0.88) * smoothRamp(clampedQ, 0.24, 0.54)),
+              wHair * smoothRamp(raw, 0.22, 0.54) * 0.90
+            );
           const minBoundary = raw * (0.84 + 0.14 * smoothRamp(raw, 0.55, 0.90));
           out = out * (1 - edgeKeepStrength) + Math.max(out, minBoundary) * edgeKeepStrength;
         }
 
-        // Smooth protection floors (subject-first priority along body/shoulders, cheek contours & solid interior)
-        const solidProtect = smoothRamp(raw, 0.70, 0.92) * (1 - wHair);
+        // Smooth protection floors (subject-first priority along body/shoulders, cheek contours, hair & solid interior)
+        const solidProtect = smoothRamp(raw, 0.68, 0.92) * (1 - wHair * 0.20);
         if (solidProtect > 0.01) {
           const keepRaw = raw * (0.94 + 0.06 * smoothRamp(raw, 0.78, 0.92));
           out = Math.max(out, keepRaw * solidProtect);
@@ -3590,15 +3423,15 @@ function refineLowContrastShoulderContours(
         const sharpSemantic = smoothRamp(m, 0.34, 0.66);
         targetM = targetFromRgb * rgbPeakConf + sharpSemantic * (1 - rgbPeakConf);
       } else {
-        // True zero-contrast same-color region: trim only weak outer haze (< 0.42) and lift weak dips cleanly
+        // True zero-contrast same-color region: preserve 256px MediaPipe shoulder taper and lift weak dips cleanly
         let anchorM = m;
-        if (pC < 0.12 && m < 0.42) {
+        if (pC < 0.12 && m < 0.72) {
           const lowContrastGate = 1 - smoothRamp(bestScore, 5, 11);
           const overshootPull =
             (1 - smoothRamp(pC, 0.04, 0.12)) *
-            (1 - smoothRamp(m, 0.28, 0.42)) *
+            (1 - smoothRamp(m, 0.60, 0.72)) *
             Math.max(0.50, lowContrastGate);
-          const pullWt = overshootPull * 0.72;
+          const pullWt = overshootPull * 0.76;
           anchorM = m * (1 - pullWt) + pC * pullWt;
         } else if (pC >= 0.36 && m < 0.82) {
           const dipLift = smoothRamp(pC, 0.36, 0.64) * (1 - smoothRamp(m, 0.45, 0.82));
@@ -3633,8 +3466,6 @@ export function removeTinyBackgroundSpecksFloat(
     pixels: Int32Array;
     size: number;
     humanHits: number;
-    maxMatte: number;
-    sumMatte: number;
     minX: number;
     maxX: number;
     minY: number;
@@ -3647,17 +3478,12 @@ export function removeTinyBackgroundSpecksFloat(
       let head = 0;
       let tail = 0;
       let humanHits = 0;
-      let maxMatte = 0;
-      let sumMatte = 0;
       let minX = w, maxX = -1, minY = h, maxY = -1;
       queue[tail++] = i;
       visited[i] = 1;
 
       while (head < tail) {
         const curr = queue[head++];
-        const mv = matte[curr];
-        if (mv > maxMatte) maxMatte = mv;
-        sumMatte += mv;
         if (
           (humanProb && humanProb[curr] >= 0.40) ||
           (bodyPartProb && bodyPartProb[curr] >= 0.36)
@@ -3702,7 +3528,7 @@ export function removeTinyBackgroundSpecksFloat(
       }
 
       if (tail > maxSize) maxSize = tail;
-      components.push({ pixels: queue.slice(0, tail), size: tail, humanHits, maxMatte, sumMatte, minX, maxX, minY, maxY });
+      components.push({ pixels: queue.slice(0, tail), size: tail, humanHits, minX, maxX, minY, maxY });
     }
   }
 
@@ -3718,38 +3544,34 @@ export function removeTinyBackgroundSpecksFloat(
     }
   }
   const maxHumanCompSize = mainHuman ? mainHuman.size : 0;
-  const hasHumanScene = maxHumanCompSize >= Math.max(40, total * 0.005);
+  const hasHumanScene = maxHumanCompSize >= Math.max(120, total * 0.015);
   const refSize = hasHumanScene ? maxHumanCompSize : maxSize;
-  const minKeepSize = Math.max(36, Math.floor(refSize * (isolateMainSubject ? 0.004 : 0.002)));
+  const minKeepSize = Math.max(48, Math.floor(refSize * (isolateMainSubject ? 0.008 : 0.004)));
 
-  const hPad = Math.round(w * 0.05);
-  const vPad = Math.round(h * 0.05);
+  const hPad = Math.round(w * 0.04);
+  const vPad = Math.round(h * 0.04);
 
   for (const comp of components) {
-    const meanMatte = comp.sumMatte / Math.max(1, comp.size);
-    const isLowConfHaze = comp.maxMatte < 0.62 && meanMatte < 0.36;
-    const isTinySpeck = comp.size < minKeepSize || (isLowConfHaze && comp.size < refSize * 0.02);
+    const isTinySpeck = comp.size < minKeepSize;
     const overlapsBodyBox =
       mainHuman !== null &&
       comp.maxX >= mainHuman.minX - hPad &&
       comp.minX <= mainHuman.maxX + hPad &&
-      comp.maxY >= mainHuman.minY - vPad &&
+      comp.maxY >= mainHuman.minY - Math.round(vPad * 1.6) &&
       comp.minY <= mainHuman.maxY + vPad;
-    const isProtectedSubjectPart =
-      (overlapsBodyBox && (comp.humanHits >= Math.max(8, comp.size * 0.14) || (comp.maxMatte >= 0.74 && meanMatte >= 0.48))) ||
-      (comp.maxMatte >= 0.78 && meanMatte >= 0.52 && comp.size >= Math.max(96, Math.floor(refSize * 0.02)));
+    const isProtectedBodyPart =
+      overlapsBodyBox && comp.humanHits >= Math.max(6, comp.size * 0.12);
 
     const isNonHumanBackgroundObj =
       isolateMainSubject &&
       hasHumanScene &&
       humanProb !== null &&
-      !isProtectedSubjectPart &&
-      comp.humanHits < Math.max(16, comp.size * 0.18);
+      !isProtectedBodyPart &&
+      comp.humanHits < Math.max(20, comp.size * 0.26);
     const isSecondaryClutter =
       isolateMainSubject &&
       !hasHumanScene &&
-      !isProtectedSubjectPart &&
-      comp.size < maxSize * 0.015;
+      comp.size < maxSize * 0.04;
 
     if (isTinySpeck || isNonHumanBackgroundObj || isSecondaryClutter) {
       const pts = comp.pixels;
@@ -3758,430 +3580,6 @@ export function removeTinyBackgroundSpecksFloat(
       }
     }
   }
-}
-
-/**
- * Cleans semi-transparent exterior haze & trapped background wall clouds (> maxDist px from any
- * confident foreground core pixel, or enclosed clear-bg pockets >= 2px outside core) while keeping
- * fine wispy hair strands and 1-4px crisp boundary transitions completely intact.
- */
-export function cleanExteriorBackgroundHaze(
-  matte: Float32Array,
-  hairProb: Float32Array | null,
-  bodyPartProb: Float32Array | null,
-  faceProtectProb: Float32Array | null,
-  bgProb: Float32Array | null,
-  w: number,
-  h: number
-): void {
-  const total = w * h;
-  if (w < 8 || h < 8) return;
-
-  const maxDist = Math.max(4, Math.min(7, Math.round(Math.min(w, h) * 0.012)));
-  const dist = new Uint8Array(total);
-  dist.fill(255);
-  const queue = new Int32Array(total);
-  let head = 0;
-  let tail = 0;
-
-  for (let i = 0; i < total; i++) {
-    const m = matte[i];
-    if (m <= 0.04) continue;
-    const pH = hairProb ? hairProb[i] : 0;
-    const pF = faceProtectProb ? faceProtectProb[i] : 0;
-    const pB = bodyPartProb ? bodyPartProb[i] : 0;
-    if (
-      m >= 0.56 ||
-      pF >= 0.28 ||
-      (pH >= 0.22 && m >= 0.16) ||
-      (pB >= 0.56 && m >= 0.22)
-    ) {
-      dist[i] = 0;
-      queue[tail++] = i;
-    }
-  }
-
-  if (tail === 0) return;
-
-  while (head < tail) {
-    const curr = queue[head++];
-    const d = dist[curr];
-    if (d >= maxDist) continue;
-    const nd = d + 1;
-    const cy = (curr / w) | 0;
-    const cx = curr - cy * w;
-
-    if (cy > 0) {
-      const up = curr - w;
-      if (dist[up] > nd) {
-        dist[up] = nd;
-        queue[tail++] = up;
-      }
-    }
-    if (cy < h - 1) {
-      const dn = curr + w;
-      if (dist[dn] > nd) {
-        dist[dn] = nd;
-        queue[tail++] = dn;
-      }
-    }
-    if (cx > 0) {
-      const lf = curr - 1;
-      if (dist[lf] > nd) {
-        dist[lf] = nd;
-        queue[tail++] = lf;
-      }
-    }
-    if (cx < w - 1) {
-      const rt = curr + 1;
-      if (dist[rt] > nd) {
-        dist[rt] = nd;
-        queue[tail++] = rt;
-      }
-    }
-  }
-
-  for (let i = 0; i < total; i++) {
-    const m = matte[i];
-    if (m <= 0) continue;
-    const d = dist[i];
-    const pH = hairProb ? hairProb[i] : 0;
-    if (pH >= 0.18 && m >= 0.16) continue;
-
-    if (d === 255) {
-      if (m < 0.38) {
-        matte[i] = 0;
-      } else if (m < 0.50) {
-        matte[i] = m * smoothRamp(m, 0.38, 0.50);
-      }
-    } else if (d >= 2 && m < 0.36) {
-      const pBg = bgProb ? bgProb[i] : 0;
-      const pB = bodyPartProb ? bodyPartProb[i] : 0;
-      const pF = faceProtectProb ? faceProtectProb[i] : 0;
-      if (pBg >= 0.46 && pB < 0.20 && pF < 0.20) {
-        matte[i] = m * smoothRamp(m, 0.22, 0.38);
-      } else if (d >= 4 && m < 0.20 && pF < 0.20) {
-        matte[i] = m * smoothRamp(m, 0.12, 0.22);
-      }
-    }
-  }
-}
-
-/**
- * Surgically removes faint background halos, cast-shadow haze, and small concave gap bridges
- * strictly in the upper-ear (helix-hair/temple) and lower-ear (earlobe-neck/jaw) gaps after
- * guided filtering, without touching solid ears, hair strands, glasses, or shoulders.
- */
-function cleanEarGapAndNeckHalos(
-  pixels: Uint8ClampedArray,
-  matte: Float32Array,
-  hairProb: Float32Array | null,
-  bodyPartProb: Float32Array | null,
-  faceProtectProb: Float32Array | null,
-  bgProb: Float32Array | null,
-  faceProb: Float32Array | null,
-  earZone: {
-    minX: number;
-    maxX: number;
-    minY: number;
-    maxY: number;
-    faceCenterX: number;
-    faceWidthPx: number;
-    faceTopY: number;
-    faceBotY: number;
-  } | null,
-  w: number,
-  h: number
-): void {
-  if (!earZone || !bgProb || w < 16 || h < 16 || pixels.length < w * h * 4) return;
-  const { minX, maxX, minY, maxY, faceCenterX, faceWidthPx, faceTopY, faceBotY } = earZone;
-  if (maxX <= minX || maxY <= minY) return;
-
-  // Sample true background color separately on left and right side inside the ear/neck vertical band
-  let bgLR = 0, bgLG = 0, bgLB = 0, bgLCnt = 0;
-  let bgRR = 0, bgRG = 0, bgRB = 0, bgRCnt = 0;
-  let bgAllR = 0, bgAllG = 0, bgAllB = 0, bgAllCnt = 0;
-  const sampleMinY = Math.max(0, minY - Math.round((faceBotY - faceTopY) * 0.10));
-  const sampleMaxY = Math.min(h - 1, maxY + Math.round((faceBotY - faceTopY) * 0.10));
-  for (let y = sampleMinY; y <= sampleMaxY; y += 2) {
-    const row = y * w;
-    for (let x = 0; x < w; x += 2) {
-      const i = row + x;
-      if (matte[i] <= 0.04 && bgProb[i] >= 0.62) {
-        const p = i * 4;
-        const r = pixels[p], g = pixels[p + 1], b = pixels[p + 2];
-        bgAllR += r; bgAllG += g; bgAllB += b; bgAllCnt++;
-        if (x < faceCenterX) {
-          bgLR += r; bgLG += g; bgLB += b; bgLCnt++;
-        } else {
-          bgRR += r; bgRG += g; bgRB += b; bgRCnt++;
-        }
-      }
-    }
-  }
-  const hasGlobalBg = bgAllCnt >= 10;
-  const gR = hasGlobalBg ? bgAllR / bgAllCnt : 0;
-  const gG = hasGlobalBg ? bgAllG / bgAllCnt : 0;
-  const gB = hasGlobalBg ? bgAllB / bgAllCnt : 0;
-  const lR = bgLCnt >= 8 ? bgLR / bgLCnt : gR;
-  const lG = bgLCnt >= 8 ? bgLG / bgLCnt : gG;
-  const lB = bgLCnt >= 8 ? bgLB / bgLCnt : gB;
-  const rR = bgRCnt >= 8 ? bgRR / bgRCnt : gR;
-  const rG = bgRCnt >= 8 ? bgRG / bgRCnt : gG;
-  const rB = bgRCnt >= 8 ? bgRB / bgRCnt : gB;
-
-  const rw = maxX - minX + 1;
-  const rh = maxY - minY + 1;
-  const rTotal = rw * rh;
-  const maxBgDist = Math.max(8, Math.min(18, Math.round(faceWidthPx * 0.22)));
-
-  // BFS distance from clear background (matte <= 0.05) strictly inside the ear zone
-  const bgDist = new Uint8Array(rTotal);
-  bgDist.fill(255);
-  const queue = new Int32Array(rTotal);
-  let head = 0;
-  let tail = 0;
-  for (let ly = 0; ly < rh; ly++) {
-    const gy = minY + ly;
-    const gRow = gy * w;
-    const lRow = ly * rw;
-    for (let lx = 0; lx < rw; lx++) {
-      const gx = minX + lx;
-      if (matte[gRow + gx] <= 0.05) {
-        const li = lRow + lx;
-        bgDist[li] = 0;
-        queue[tail++] = li;
-      }
-    }
-  }
-  while (head < tail) {
-    const li = queue[head++];
-    const d = bgDist[li];
-    if (d >= maxBgDist) continue;
-    const nd = d + 1;
-    const ly = (li / rw) | 0;
-    const lx = li - ly * rw;
-    if (ly > 0 && bgDist[li - rw] > nd) { bgDist[li - rw] = nd; queue[tail++] = li - rw; }
-    if (ly < rh - 1 && bgDist[li + rw] > nd) { bgDist[li + rw] = nd; queue[tail++] = li + rw; }
-    if (lx > 0 && bgDist[li - 1] > nd) { bgDist[li - 1] = nd; queue[tail++] = li - 1; }
-    if (lx < rw - 1 && bgDist[li + 1] > nd) { bgDist[li + 1] = nd; queue[tail++] = li + 1; }
-  }
-
-  const out = new Float32Array(matte);
-  const dirX = [-1, 1, 0, 0, -1, 1, -1, 1];
-  const dirY = [0, 0, -1, 1, -1, -1, 1, 1];
-  const fgRadii = [2, 3, 5, 8];
-  const localBgRadii = [2, 4, 7, 11, 16, 22];
-
-  for (let ly = 1; ly < rh - 1; ly++) {
-    const gy = minY + ly;
-    const gRow = gy * w;
-    const lRow = ly * rw;
-    const inUpperOrLowerEarBand =
-      gy <= faceTopY + (faceBotY - faceTopY) * 0.34 ||
-      gy >= faceTopY + (faceBotY - faceTopY) * 0.56;
-    const isLowerEarGap = gy >= faceTopY + (faceBotY - faceTopY) * 0.58;
-    for (let lx = 1; lx < rw - 1; lx++) {
-      const li = lRow + lx;
-      const d = bgDist[li];
-      if (d === 0) continue;
-
-      const gx = minX + lx;
-      const i = gRow + gx;
-      const m = matte[i];
-      if (m <= 0.005) continue;
-
-      const pProt = faceProtectProb ? faceProtectProb[i] : 0;
-      if (pProt >= 0.32) continue;
-      const pC = bodyPartProb ? bodyPartProb[i] : 0;
-      const pBg = bgProb[i];
-      const pH = hairProb ? hairProb[i] : 0;
-      const pF = faceProb ? faceProb[i] : 0;
-
-      // Allow enclosed/bridged pockets (d > maxBgDist) when MediaPipe sees background near or above fg classes
-      const isBridgedBgPocket = d > maxBgDist && pBg >= 0.32 && pBg >= Math.max(pF, pC, pH) - 0.10;
-      if (d > maxBgDist && !isBridgedBgPocket) continue;
-
-      // Skip high-alpha pixels unless MediaPipe sees background or pixel is strictly closer to bg
-      const mpDominantBg = pBg >= 0.30 && pBg >= Math.max(pF, pC) - 0.10;
-      if (m >= 0.80 && !mpDominantBg && !isBridgedBgPocket) continue;
-      if (pC >= 0.46 && pBg < 0.28) continue;
-      if (pH >= 0.50 && m >= 0.28 && pBg < 0.34) continue;
-
-      const p = i * 4;
-      const pr = pixels[p], pg = pixels[p + 1], pb = pixels[p + 2];
-      const maxLum = Math.max(pr, pg, pb);
-
-      // Prefer local open background samples right around the ear gap to handle gradients & wall shadows
-      let locBgR = 0, locBgG = 0, locBgB = 0, locBgW = 0, locBgCnt = 0;
-      for (let ri = 0; ri < localBgRadii.length && locBgCnt < 4; ri++) {
-        const rad = localBgRadii[ri];
-        const wt = 1 / rad;
-        for (let di = 0; di < 8; di++) {
-          const nx = gx + dirX[di] * rad;
-          const ny = gy + dirY[di] * rad;
-          if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
-          const nIdx = ny * w + nx;
-          if (matte[nIdx] <= 0.04) {
-            const np = nIdx * 4;
-            locBgR += pixels[np] * wt;
-            locBgG += pixels[np + 1] * wt;
-            locBgB += pixels[np + 2] * wt;
-            locBgW += wt;
-            locBgCnt++;
-          }
-        }
-      }
-
-      const useBg = locBgW > 0 || hasGlobalBg;
-      let bR = 0, bG = 0, bB = 0;
-      if (locBgW > 0) {
-        bR = locBgR / locBgW;
-        bG = locBgG / locBgW;
-        bB = locBgB / locBgW;
-      } else if (hasGlobalBg) {
-        bR = gx < faceCenterX ? lR : rR;
-        bG = gx < faceCenterX ? lG : rG;
-        bB = gx < faceCenterX ? lB : rB;
-      }
-
-      let matchesBg = false;
-      let bgDistSq = Infinity;
-      const checkBgColor = (cr: number, cg: number, cb: number): [boolean, number] => {
-        const dr = pr - cr, dg = pg - cg, db = pb - cb;
-        const dSq = dr * dr + dg * dg + db * db;
-        const spread = Math.max(Math.abs(dr - dg), Math.abs(dg - db), Math.abs(dr - db));
-        if (dSq < 46 * 46 && spread < 26) return [true, dSq];
-        const bLuma = cr * 0.299 + cg * 0.587 + cb * 0.114;
-        const pLuma = pr * 0.299 + pg * 0.587 + pb * 0.114;
-        if (bLuma >= 40 && pLuma >= bLuma * 0.36 && pLuma <= bLuma * 1.18) {
-          const lumScale = bLuma / Math.max(18, pLuma);
-          const sr = pr * lumScale - cr;
-          const sg = pg * lumScale - cg;
-          const sb = pb * lumScale - cb;
-          if (sr * sr + sg * sg + sb * sb < 28 * 28 && spread < 30) return [true, dSq];
-        }
-        return [false, dSq];
-      };
-
-      if (useBg) {
-        const [m1, d1] = checkBgColor(bR, bG, bB);
-        matchesBg = m1;
-        bgDistSq = d1;
-        if (!matchesBg && locBgW > 0 && hasGlobalBg) {
-          const sR = gx < faceCenterX ? lR : rR;
-          const sG = gx < faceCenterX ? lG : rG;
-          const sB = gx < faceCenterX ? lB : rB;
-          const [m2, d2] = checkBgColor(sR, sG, sB);
-          if (m2 && d2 < bgDistSq) {
-            matchesBg = true;
-            bgDistSq = d2;
-            bR = sR; bG = sG; bB = sB;
-          }
-        }
-      }
-
-      // Check local foreground color so genuine ear rim skin matching nearby solid ear stays intact
-      let fgR = 0, fgG = 0, fgB = 0, fgW = 0, fgCnt = 0;
-      let minFgDistSq = Infinity;
-      for (let ri = 0; ri < fgRadii.length && fgCnt < 4; ri++) {
-        const rad = fgRadii[ri];
-        for (let di = 0; di < 8; di++) {
-          const nx = gx + dirX[di] * rad;
-          const ny = gy + dirY[di] * rad;
-          if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
-          const nIdx = ny * w + nx;
-          const nIsTrueFg =
-            matte[nIdx] >= 0.86 &&
-            bgProb[nIdx] < 0.24 &&
-            ((faceProtectProb ? faceProtectProb[nIdx] : 0) >= 0.24 ||
-              (faceProb ? faceProb[nIdx] : 0) >= 0.48 ||
-              (bodyPartProb ? bodyPartProb[nIdx] : 0) >= 0.48 ||
-              (hairProb ? hairProb[nIdx] : 0) >= 0.48);
-          if (nIsTrueFg) {
-            const np = nIdx * 4;
-            const nr = pixels[np], ng = pixels[np + 1], nb = pixels[np + 2];
-            const dSq = (nr - pr) * (nr - pr) + (ng - pg) * (ng - pg) + (nb - pb) * (nb - pb);
-            if (dSq < minFgDistSq) minFgDistSq = dSq;
-            const wt = 1 / rad;
-            fgR += nr * wt; fgG += ng * wt; fgB += nb * wt; fgW += wt; fgCnt++;
-          }
-        }
-      }
-
-      const hasFg = fgW > 0;
-      if (hasFg) { fgR /= fgW; fgG /= fgW; fgB /= fgW; }
-      const fgDistSq = hasFg ? (pr - fgR) * (pr - fgR) + (pg - fgG) * (pg - fgG) + (pb - fgB) * (pb - fgB) : Infinity;
-
-      // Never erase pixels matching solid ear skin identically unless MediaPipe strongly marks background
-      if (minFgDistSq < 120 && m >= 0.55 && pBg < 0.42) continue;
-      // Preserve dark hair strands near upper ear when they match foreground better than background
-      if (pH >= 0.36 && maxLum < 95 && hasFg && fgDistSq <= bgDistSq) continue;
-
-      let tLeak = 0;
-      if (useBg && hasFg) {
-        const dR = bR - fgR, dG = bG - fgG, dB = bB - fgB;
-        const dLenSq = dR * dR + dG * dG + dB * dB;
-        if (dLenSq > 200) {
-          tLeak = ((pr - fgR) * dR + (pg - fgG) * dG + (pb - fgB) * dB) / dLenSq;
-        }
-      }
-
-      const bgDominatesMp = pBg >= 0.26 && pBg >= Math.max(pF, pC) - 0.12;
-      const clearBgGapColor =
-        useBg &&
-        (matchesBg || (tLeak >= 0.56 && bgDistSq < fgDistSq * 0.65)) &&
-        (pBg >= 0.14 || d <= 3 || inUpperOrLowerEarBand) &&
-        (bgDominatesMp || (pF < 0.44 && pC < 0.38)) &&
-        (pH < 0.28 || (pBg >= 0.20 && maxLum >= 85 && pH < 0.48)) &&
-        (!hasFg || fgDistSq > 140 || pBg >= 0.34);
-
-      const bridgedBgKill =
-        (mpDominantBg || isBridgedBgPocket) &&
-        useBg &&
-        (matchesBg || (hasFg && bgDistSq < fgDistSq * 0.45 && fgDistSq > 260) || tLeak >= 0.62);
-
-      const faintEarGapHaze =
-        m < 0.48 &&
-        (pBg >= 0.20 || (isLowerEarGap && d <= 3 && tLeak >= 0.50 && bgDistSq < fgDistSq * 0.72)) &&
-        (bgDominatesMp || (pF < 0.36 && pC < 0.34)) &&
-        (pH < 0.24 || (maxLum >= 90 && pH < 0.46 && pBg >= 0.22));
-
-      if (bridgedBgKill) {
-        const pull = matchesBg && bgDominatesMp
-          ? 1
-          : Math.max(
-              smoothRamp(pBg, 0.30, 0.52),
-              matchesBg ? 0.96 : 0,
-              smoothRamp(tLeak, 0.54, 0.80)
-            );
-        const nextVal = m * (1 - pull);
-        out[i] = nextVal < 0.06 ? 0 : nextVal;
-      } else if (clearBgGapColor) {
-        const strongMatch = matchesBg && bgDominatesMp;
-        const bgWeight = Math.max(
-          matchesBg ? 0.98 : 0,
-          smoothRamp(tLeak, 0.52, 0.78),
-          smoothRamp(pBg, 0.16, 0.36)
-        );
-        const alphaFade = strongMatch ? 1 : 1 - smoothRamp(m, 0.66, 0.86);
-        const pull = strongMatch
-          ? 1
-          : Math.min(1, bgWeight * (0.88 + 0.12 * (inUpperOrLowerEarBand ? 1 : 0)) * (m < 0.66 ? 1 : alphaFade));
-        const nextVal = m * (1 - pull);
-        out[i] = nextVal < 0.06 ? 0 : nextVal;
-      } else if (faintEarGapHaze) {
-        const drop = Math.max(
-          smoothRamp(pBg, 0.18, 0.34),
-          isLowerEarGap && tLeak >= 0.50 ? smoothRamp(tLeak, 0.46, 0.72) : 0
-        ) * (1 - smoothRamp(m, 0.28, 0.48));
-        const nextVal = m * (1 - drop);
-        out[i] = nextVal < 0.06 ? 0 : nextVal;
-      }
-    }
-  }
-
-  matte.set(out);
 }
 
 export function removeTinyBackgroundSpecks(
@@ -4194,7 +3592,7 @@ export function removeTinyBackgroundSpecks(
   const total = w * h;
   const visited = new Uint8Array(total);
   const queue = new Int32Array(total);
-  const components: { pixels: Int32Array; size: number; humanHits: number; maxAlpha: number; sumAlpha: number }[] = [];
+  const components: { pixels: Int32Array; size: number; humanHits: number }[] = [];
   let maxSize = 0;
 
   for (let i = 0; i < total; i++) {
@@ -4202,16 +3600,11 @@ export function removeTinyBackgroundSpecks(
       let head = 0;
       let tail = 0;
       let humanHits = 0;
-      let maxAlpha = 0;
-      let sumAlpha = 0;
       queue[tail++] = i;
       visited[i] = 1;
 
       while (head < tail) {
         const curr = queue[head++];
-        const av = alphaBytes[curr];
-        if (av > maxAlpha) maxAlpha = av;
-        sumAlpha += av;
         if (humanProb && humanProb[curr] >= 0.50) humanHits++;
         const cy = (curr / w) | 0;
         const cx = curr - cy * w;
@@ -4247,21 +3640,18 @@ export function removeTinyBackgroundSpecks(
       }
 
       if (tail > maxSize) maxSize = tail;
-      components.push({ pixels: queue.slice(0, tail), size: tail, humanHits, maxAlpha, sumAlpha });
+      components.push({ pixels: queue.slice(0, tail), size: tail, humanHits });
     }
   }
 
   if (components.length <= 1 || maxSize === 0) return;
 
-  const minKeepSize = Math.max(36, Math.floor(maxSize * (isolateMainSubject ? 0.004 : 0.002)));
+  const minKeepSize = Math.max(48, Math.floor(maxSize * (isolateMainSubject ? 0.008 : 0.004)));
   for (const comp of components) {
-    const meanAlpha = comp.sumAlpha / Math.max(1, comp.size);
     const isTinySpeck = comp.size < minKeepSize;
-    const isStrongSolidComp = comp.maxAlpha >= 200 && meanAlpha >= 132 && comp.size >= Math.max(80, Math.floor(maxSize * 0.015));
     const isUnrelatedFragment =
       isolateMainSubject &&
-      !isStrongSolidComp &&
-      comp.size < maxSize * 0.08 &&
+      comp.size < maxSize * 0.12 &&
       humanProb !== null &&
       comp.humanHits < Math.max(12, comp.size * 0.15);
 
@@ -4645,8 +4035,8 @@ function transferMatteToAlphaBytes(
   const solidEdgeLut = new Uint8ClampedArray(1025);
 
   const invHairRange = 1 / Math.max(0.01, highCut - lowCut);
-  const solidLow = Math.max(0.20, lowCut + 0.115);
-  const solidHigh = Math.max(solidLow + 0.22, Math.min(highCut, 0.78));
+  const solidLow = Math.max(0.115, lowCut + 0.032);
+  const solidHigh = Math.max(solidLow + 0.22, Math.min(highCut, 0.84));
   const invSolidRange = 1 / (solidHigh - solidLow);
 
   for (let k = 0; k <= 1024; k++) {
@@ -4668,7 +4058,7 @@ function transferMatteToAlphaBytes(
     } else {
       const t = (a - solidLow) * invSolidRange;
       const smooth = t * t * (3 - 2 * t);
-      solidEdgeLut[k] = Math.round((t * 0.28 + smooth * 0.72) * 255);
+      solidEdgeLut[k] = Math.round((t * 0.42 + smooth * 0.58) * 255);
     }
   }
 
@@ -4701,8 +4091,13 @@ function transferMatteToAlphaBytes(
       } else if (a >= highCut) {
         alphaBytes[i] = 255;
       } else {
-        const idx = (a * 1024 + 0.5) | 0;
-        const wHair = smoothRamp(hairProb[hRow + mapX[x]], 0.10, 0.32);
+        const wHair = smoothRamp(hairProb[hRow + mapX[x]], 0.08, 0.30);
+        // Gently preserve mid/low alpha wispy sparse hair strands without shifting plain background pixels
+        const boostedA =
+          wHair > 0.01 && a > lowCut + 0.04
+            ? Math.min(highCut, a + wHair * Math.pow(a, 0.72) * (1 - a) * 0.36)
+            : a;
+        const idx = Math.min(1024, (boostedA * 1024 + 0.5) | 0);
         if (wHair <= 0.01) {
           alphaBytes[i] = solidEdgeLut[idx];
         } else if (wHair >= 0.99) {
@@ -4806,9 +4201,9 @@ function refineFullResBoundaryEdge(
           (1 - smoothRamp(pBg, 0.26, 0.44)) *
           (1 - smoothRamp(pHair, 0.24, 0.44));
         if (pass === 1 && wCheekSkin >= 0.25) continue;
-        const inClearBgPocket = pBg >= 0.18 && pBody < 0.34 && pHair < 0.42 && a < 210;
-        if (!inClearBgPocket && (a >= 210 || pHair >= 0.22)) continue;
-        if (pHair >= 0.42) continue;
+        const inClearBgPocket = pBg >= 0.18 && pBody < 0.26 && pHair < 0.14 && (a < 228 || pBg >= 0.30);
+        if (!inClearBgPocket && (a >= 238 || pHair >= 0.14)) continue;
+        if (pHair >= 0.24) continue;
 
         const p = i * 4;
         const r = fullPixels[p];
@@ -4868,7 +4263,7 @@ function refineFullResBoundaryEdge(
         if (!useThinFb && !nearDeepFg && fbW > 0 && fgW > 0) {
           const fgLuma = (fgR * 0.299 + fgG * 0.587 + fgB * 0.114) / fgW;
           const fbLuma = (fbR * 0.299 + fbG * 0.587 + fbB * 0.114) / fbW;
-          if ((fbLuma <= 115 && fgLuma - fbLuma >= 38) || minFbDistSq < minFgDistSq * 0.45) {
+          if (fbLuma <= 115 && fgLuma - fbLuma >= 38) {
             useThinFb = true;
           }
         }
@@ -4904,25 +4299,26 @@ function refineFullResBoundaryEdge(
         // Clear empty background skirts, cheek-ear gaps, under-ear pockets, thin-rim white halos & high-contrast outer shoulder wobbles
         const isCheekProtected = wCheekSkin >= 0.25;
         const isGapHalo =
-          pBody < 0.36 &&
-          a < 210 &&
-          tLeak > (isCheekProtected ? 0.86 : isDarkThinFg ? 0.66 : 0.66) &&
-          bgDistSq < fgDistSq * (isCheekProtected ? 0.09 : isDarkThinFg ? 0.28 : 0.32) &&
-          bgDistSq < minFgDistSq * (isCheekProtected ? 0.11 : isDarkThinFg ? 0.32 : 0.36) &&
-          fgDistSq > 280;
+          pBody < 0.28 &&
+          (a < 236 || inClearBgPocket) &&
+          tLeak > (isCheekProtected ? 0.86 : isDarkThinFg ? 0.68 : 0.76) &&
+          bgDistSq < fgDistSq * (isCheekProtected ? 0.09 : isDarkThinFg ? 0.26 : 0.20) &&
+          bgDistSq < minFgDistSq * (isCheekProtected ? 0.11 : isDarkThinFg ? 0.30 : 0.24) &&
+          fgDistSq > 360;
         const isHighContrastShoulderHalo =
           pBody < 0.44 && a < 220 && dLenSq > 4200 && tLeak > 0.80 && bgDistSq < minFgDistSq * 0.16 && bgDistSq < fgDistSq * 0.14 && fgDistSq > 480;
         const isShoulderHalo =
           isHighContrastShoulderHalo ||
-          (a < 195 && pBody < 0.38 && dLenSq > 2400 && tLeak > 0.80 && bgDistSq < fgDistSq * 0.18 && fgDistSq > 400);
+          (a < 185 && pBody < 0.38 && dLenSq > 2400 && tLeak > 0.82 && bgDistSq < fgDistSq * 0.16 && fgDistSq > 420);
         if (!isDarkDetail && (isGapHalo || isShoulderHalo)) {
+          const hairDropAtten = pHair >= 0.12 ? 1 - smoothRamp(pHair, 0.12, 0.26) : 1;
           const drop = (isGapHalo
-            ? smoothRamp(tLeak, isDarkThinFg ? 0.64 : 0.64, isDarkThinFg ? 0.84 : 0.86) * (pHair >= 0.24 ? 1 - smoothRamp(pHair, 0.24, 0.42) : 1)
-            : smoothRamp(tLeak, 0.78, 0.92)) * (1 - wCheekSkin * 0.85);
+            ? smoothRamp(tLeak, isDarkThinFg ? 0.68 : 0.76, isDarkThinFg ? 0.86 : 0.92)
+            : smoothRamp(tLeak, 0.80, 0.94)) * hairDropAtten * (1 - wCheekSkin * 0.85);
           const nextA = Math.round(a * (1 - drop));
           if (nextA !== a) { out[i] = nextA; changed++; }
-        } else if (tLeak < 0.28 && fgDistSq < bgDistSq * 0.36 && bgDistSq > 240 && a >= 52 && bgDistSq >= fgDistSq * 0.6) {
-          const lift = (1 - smoothRamp(tLeak, 0.04, 0.28)) * smoothRamp(a, 52, 165);
+        } else if (tLeak < 0.28 && fgDistSq < bgDistSq * 0.36 && bgDistSq > 240 && a >= 44) {
+          const lift = (1 - smoothRamp(tLeak, 0.04, 0.28)) * smoothRamp(a, 44, 155);
           const nextA = Math.round(a + (255 - a) * lift);
           if (nextA !== a) { out[i] = nextA; changed++; }
         }
@@ -5060,15 +4456,15 @@ function smoothFullResContourAlpha(
 
   for (let i = 0; i < total; i++) {
     const a = alphaBytes[i];
-    if (a <= 5) {
+    if (a <= 4) {
       alphaBytes[i] = 0;
-    } else if (a <= 18 && hairProb) {
+    } else if (a <= 14 && hairProb) {
       const y = (i / w) | 0;
       const x = i - y * w;
       if (hairProb[mapY[y] + mapX[x]] < 0.14) {
         alphaBytes[i] = 0;
       }
-    } else if (a <= 16 && !hairProb) {
+    } else if (a <= 12 && !hairProb) {
       alphaBytes[i] = 0;
     }
   }
@@ -5102,7 +4498,7 @@ export function processMattePipeline(params: PipelineProcessParams): Uint8Clampe
     ? bicubicUpscaleMatte(modnetRes.data, modnetRes.width, modnetRes.height, workW, workH)
     : null;
 
-  const { alpha: fusedWork, hairProb, bodyPartProb, humanProb, faceProtectProb, bgProb, faceProb, sameColorProb, earZone } = fuseSegmentationSignals(
+  const { alpha: fusedWork, hairProb, bodyPartProb, humanProb, faceProtectProb, bgProb, faceProb, sameColorProb } = fuseSegmentationSignals(
     rmbgWork,
     modnetWork,
     mpRes,
@@ -5110,8 +4506,7 @@ export function processMattePipeline(params: PipelineProcessParams): Uint8Clampe
     workH,
     objectStrictness,
     severTouchingObjects,
-    workPixels,
-    isolateMainSubject
+    workPixels
   );
 
   const guidedRadius = Math.max(2, Math.min(4, Math.round(Math.max(workW, workH) / 220)));
@@ -5130,29 +4525,6 @@ export function processMattePipeline(params: PipelineProcessParams): Uint8Clampe
     sameColorProb ?? null
   );
 
-  cleanExteriorBackgroundHaze(
-    refinedWork,
-    hairProb,
-    bodyPartProb,
-    faceProtectProb ?? null,
-    bgProb ?? null,
-    workW,
-    workH
-  );
-
-  cleanEarGapAndNeckHalos(
-    workPixels,
-    refinedWork,
-    hairProb,
-    bodyPartProb,
-    faceProtectProb ?? null,
-    bgProb ?? null,
-    faceProb ?? null,
-    earZone ?? null,
-    workW,
-    workH
-  );
-
   if (removeBackgroundNoise) {
     removeTinyBackgroundSpecksFloat(
       refinedWork,
@@ -5165,8 +4537,8 @@ export function processMattePipeline(params: PipelineProcessParams): Uint8Clampe
   }
 
   const strictNorm = Math.max(0, Math.min(100, objectStrictness)) / 100;
-  const lowCut = 0.048 + strictNorm * 0.042;
-  const highCut = 0.955;
+  const lowCut = 0.085 + strictNorm * 0.065;
+  const highCut = 0.935;
   const alphaBytes = transferMatteToAlphaBytes(
     refinedWork,
     workW,

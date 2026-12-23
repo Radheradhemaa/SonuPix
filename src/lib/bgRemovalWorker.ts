@@ -55,14 +55,13 @@ let offscreen: OffscreenCanvas | null = null;
 let offCtx: OffscreenCanvasRenderingContext2D | null = null;
 
 async function detectHardwareWebGpu(isMobile: boolean): Promise<"webgpu" | "wasm"> {
-  if (gpuDisabled) return "wasm";
+  if (gpuDisabled || isMobile) return "wasm";
   try {
     const gpu = (self as any).navigator?.gpu;
     if (!gpu || typeof gpu.requestAdapter !== "function") return "wasm";
     const adapter = await gpu.requestAdapter({ powerPreference: "high-performance" });
     if (!adapter || (adapter as any).isFallbackAdapter) return "wasm";
     webGpuSupportsF16 = Boolean(adapter.features?.has?.("shader-f16"));
-    if (isMobile && !webGpuSupportsF16) return "wasm";
     return "webgpu";
   } catch {
     return "wasm";

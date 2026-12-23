@@ -8,8 +8,10 @@ import SEO from '../components/SEO';
 import { useFocusMode } from '../contexts/FocusModeContext';
 
 import ToolSeoContent from '../components/ToolSeoContent';
-import PdfEditorSeo from '../components/seo/PdfEditorSeo';
 import { getToolSeoProfile } from '../utils/seoCopy.js';
+import { prefetchToolChunk } from '../utils/toolPrefetch';
+
+const PdfEditorSeo = lazyWithRetry(() => import('../components/seo/PdfEditorSeo'));
 
 // Lazy load helper with automatic retry & stale-chunk recovery
 function lazyWithRetry<T extends ComponentType<any>>(
@@ -52,6 +54,9 @@ const BarcodeGenerator = lazyWithRetry(() => import('../tools/BarcodeGenerator')
 const ImageCompressor = lazyWithRetry(() => import('../tools/ImageCompressor'));
 const BackgroundRemover = lazyWithRetry(() => import('../tools/BackgroundRemover'));
 const PassportPhotoMaker = lazyWithRetry(() => import('../tools/PassportPhotoMaker'));
+const A4PhotoSheetMaker = lazyWithRetry(() => import('../tools/A4PhotoSheetMaker'));
+const IdCardPrintStudio = lazyWithRetry(() => import('../tools/IdCardPrintStudio'));
+const GovernmentFormPhotoChecker = lazyWithRetry(() => import('../tools/GovernmentFormPhotoChecker'));
 const GenericTool = lazyWithRetry(() => import('../tools/GenericTool'));
 const TextTools = lazyWithRetry(() => import('../tools/TextTools'));
 const DeveloperTools = lazyWithRetry(() => import('../tools/DeveloperTools'));
@@ -85,10 +90,12 @@ const PregnancyConceptionCalculator = lazyWithRetry(() => import('../tools/Pregn
 const ConceptionCalculator = lazyWithRetry(() => import('../tools/ConceptionCalculator'));
 const SalaryCalculator = lazyWithRetry(() => import('../tools/SalaryCalculator'));
 const AiTextHumanizer = lazyWithRetry(() => import('../tools/AiTextHumanizer'));
+const DocsEditor = lazyWithRetry(() => import('../tools/DocsEditor'));
 const ResumeMaker = lazyWithRetry(() => import('../tools/ResumeMaker'));
 const PhotoCollageMaker = lazyWithRetry(() => import('../tools/PhotoCollageMaker'));
 const ImageBorderFrameMaker = lazyWithRetry(() => import('../tools/ImageBorderFrameMaker'));
 const PhotoMosaicMaker = lazyWithRetry(() => import('../tools/PhotoMosaicMaker'));
+const StickerSheetMaker = lazyWithRetry(() => import('../tools/StickerSheetMaker'));
 const ImageToAsciiArt = lazyWithRetry(() => import('../tools/ImageToAsciiArt'));
 const ImageWatermarkRemover = lazyWithRetry(() => import('../tools/ImageWatermarkRemover'));
 const PdfMetadataEditor = lazyWithRetry(() => import('../tools/PdfMetadataEditor'));
@@ -111,9 +118,10 @@ const DataSpreadsheetTools = lazyWithRetry(() => import('../tools/DataSpreadshee
 const TextDiffTool = lazyWithRetry(() => import('../tools/TextDiffTool'));
 
 const ToolLoader = () => (
-  <div className="flex flex-col items-center justify-center py-20 animate-pulse">
-    <div className="w-12 h-12 border-4 border-accent border-t-transparent rounded-full animate-spin mb-4"></div>
-    <p className="text-text-muted font-medium">Loading tool...</p>
+  <div className="space-y-4 py-4 animate-pulse" aria-busy="true" aria-label="Preparing tool workspace">
+    <div className="h-6 w-48 bg-bg-secondary rounded-lg" />
+    <div className="h-4 w-72 max-w-full bg-bg-secondary rounded-lg" />
+    <div className="h-44 w-full bg-bg-secondary/70 rounded-xl border border-border/50" />
   </div>
 );
 
@@ -123,7 +131,7 @@ export default function ToolPage() {
   const resolvedId = cleanId === 'pdf-to-text' ? 'pdf-to-word' : cleanId;
   const tool = tools.find(t => t.id.toLowerCase() === resolvedId);
   const [copied, setCopied] = useState(false);
-  const [blogPost, setBlogPost] = useState<BlogPost | undefined>(undefined);
+  const [blogPost, setBlogPost] = useState<BlogPost | null>(null);
   const toolRef = useRef<HTMLDivElement>(null);
   const { isFocusMode } = useFocusMode();
 
@@ -132,20 +140,17 @@ export default function ToolPage() {
   }, [id, tool]);
 
   useEffect(() => {
-    let active = true;
     if (!tool?.id) {
-      setBlogPost(undefined);
+      setBlogPost(null);
       return;
     }
+    let active = true;
     import('../data/blog')
       .then((mod) => {
-        if (active) {
-          setBlogPost(mod.blogPosts.find((p) => p.toolId === tool.id));
-        }
+        if (!active) return;
+        setBlogPost(mod.blogPosts.find((p) => p.toolId === tool.id) || null);
       })
-      .catch(() => {
-        if (active) setBlogPost(undefined);
-      });
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -179,6 +184,7 @@ export default function ToolPage() {
   // Render specific tool component based on ID or Category
   const renderTool = () => {
     // Specific overrides
+    if (tool.id === 'docs-editor') return <DocsEditor />;
     if (tool.id === 'ai-text-humanizer') return <AiTextHumanizer />;
     if (tool.id === 'resume-maker') return <ResumeMaker />;
     if (tool.id === 'word-counter') return <WordCounter />;
@@ -188,6 +194,10 @@ export default function ToolPage() {
     if (tool.id === 'barcode-generator') return <BarcodeGenerator />;
     if (tool.id === 'background-remover') return <BackgroundRemover />;
     if (tool.id === 'passport-photo-maker') return <PassportPhotoMaker />;
+    if (tool.id === 'a4-photo-sheet-maker') return <A4PhotoSheetMaker />;
+    if (tool.id === 'aadhaar-card-print-layout') return <IdCardPrintStudio key="aadhaar" variant="aadhaar" />;
+    if (tool.id === 'pan-card-print-maker') return <IdCardPrintStudio key="pan" variant="pan" />;
+    if (tool.id === 'government-form-photo-checker') return <GovernmentFormPhotoChecker />;
     if (tool.id === 'image-compressor') return <ImageCompressor />;
     if (tool.id === 'photo-sign-resizer') return <PhotoSignResizer />;
     if (tool.id === 'pdf-editor') return <AdvancedPdfEditor />;
@@ -214,6 +224,7 @@ export default function ToolPage() {
     if (tool.id === 'photo-collage-maker') return <PhotoCollageMaker />;
     if (tool.id === 'image-border-frame-maker') return <ImageBorderFrameMaker />;
     if (tool.id === 'photo-mosaic-maker') return <PhotoMosaicMaker />;
+    if (tool.id === 'sticker-sheet-maker') return <StickerSheetMaker />;
     if (tool.id === 'image-to-ascii-art') return <ImageToAsciiArt />;
     if (tool.id === 'image-watermark-remover') return <ImageWatermarkRemover />;
     if (tool.id === 'watermark-adder') return <WatermarkAdder />;
@@ -379,89 +390,10 @@ export default function ToolPage() {
     instagram: `https://www.instagram.com/`, // Instagram doesn't support direct URL sharing via web links
   };
 
-  let pageTitle = seoProfile.title;
-  let pageDesc = seoProfile.description;
-  let pageKeywords = seoProfile.keywords;
-
-  let pageFaqSchema = faqSchema;
-
-  if (tool.id === 'pdf-editor') {
-    pageTitle = "Free Online PDF Editor Without Watermark | Edit PDF Text Fast";
-    pageDesc = "Edit PDF text online free with no signup required. Modify PDF text directly, change fonts easily. Free online PDF editor without watermark.";
-    pageKeywords = "free online pdf editor without watermark, edit pdf text online free no signup, modify pdf text, browser based pdf editor, edit pdf document, online pdf editor";
-    pageFaqSchema = {
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      "mainEntity": [
-        {
-          "@type": "Question",
-          "name": "How can I edit PDF text online for free without a watermark?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Simply upload your document to our editor, click the text you wish to modify, delete or type your new content, and click export. We guarantee that zero watermarks will be added to your final downloaded file."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Will anyone else be able to see my uploaded PDF?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "No. Your PDF file is processed entirely inside your web browser. No data is sent to our servers, ensuring your sensitive information remains 100% private and secure."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Does this tool preserve the original formatting?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. Our engine attempts to match the original font family, size, exact color, and weight. We seamlessly 'white out' the old text and place the new text in the exact same baseline coordinate."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Do I need to sign up or create an account?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Not at all. You can edit your PDF text online for free with absolutely no signup, no credit card, and no email registration required."
-          }
-        }
-      ]
-    };
-  } else if (tool.id === 'passport-photo-maker') {
-    pageTitle = "Instant Passport Size Photo Maker | Auto Crop & HD Background Edit";
-    pageDesc = "Create instant passport size photos online for free. HD background remover, auto crop passport photo 35x45mm, India specs, US Visa specs.";
-    pageKeywords = "instant passport size photo maker india, create passport photo online free, background remover online HD free, auto crop passport photo, passport photo 35x45mm";
-    pageFaqSchema = {
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      "mainEntity": [
-        {
-          "@type": "Question",
-          "name": "Is this passport photo maker truly free?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Yes. Our tool is 100% free with no hidden charges. We do not require payment to remove watermarks or to download high-resolution HD printable files."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "Does the HD background remover cost money?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "No. Our embedded AI background remover is completely free. We process the image using modern web APIs to isolate your person and replace the original background with a clean white or blue background natively."
-          }
-        },
-        {
-          "@type": "Question",
-          "name": "How do I print the photos at a local pharmacy?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Once you finish cropping, select the option to export as a 4x6 inch printable sheet (or A4). Download the JPG, send it to your local CVS, Walgreens, or Walmart photo center, and pay pennies for a standard 4x6 print instead of $15+ for their passport service."
-          }
-        }
-      ]
-    };
-  }
+  const pageTitle = seoProfile.title;
+  const pageDesc = seoProfile.description;
+  const pageKeywords = seoProfile.keywords;
+  const pageFaqSchema = faqSchema;
 
   if (tool.id === 'passport-photo-maker') {
     return (
@@ -596,7 +528,9 @@ export default function ToolPage() {
           {!isFocusMode && (
             <>
               {tool.id === 'pdf-editor' ? (
-                <PdfEditorSeo tool={tool} categoryName={category?.name} relatedTools={relatedTools} />
+                <Suspense fallback={null}>
+                  <PdfEditorSeo tool={tool} categoryName={category?.name} relatedTools={relatedTools} />
+                </Suspense>
               ) : (
                 <ToolSeoContent tool={tool} categoryName={category?.name} relatedTools={relatedTools} />
               )}
@@ -604,11 +538,19 @@ export default function ToolPage() {
               {/* SEO Blog Content */}
               {blogPost && (
                 <section className="bg-surface border border-border rounded-xl sm:rounded-[14px] p-4 sm:p-8 mt-6 sm:mt-12">
-                  <div className="flex items-center gap-2.5 sm:gap-3 mb-4 sm:mb-6">
-                    <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-accent/10 flex items-center justify-center text-accent shrink-0">
-                      <BookOpen className="w-4 h-4 sm:w-5 sm:h-5" />
+                  <div className="flex flex-wrap items-center justify-between gap-3 mb-4 sm:mb-6">
+                    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                      <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-accent/10 flex items-center justify-center text-accent shrink-0">
+                        <BookOpen className="w-4 h-4 sm:w-5 sm:h-5" />
+                      </div>
+                      <h2 className="text-lg sm:text-2xl font-bold">{blogPost.title}</h2>
                     </div>
-                    <h2 className="text-lg sm:text-2xl font-bold">{blogPost.title}</h2>
+                    <Link
+                      to={`/blog/${blogPost.id}`}
+                      className="text-xs sm:text-sm font-semibold text-accent hover:underline whitespace-nowrap shrink-0"
+                    >
+                      Read full guide →
+                    </Link>
                   </div>
                   <div 
                     className="prose prose-sm sm:prose-base dark:prose-invert max-w-none text-text-secondary
@@ -640,6 +582,8 @@ export default function ToolPage() {
                     <Link 
                       key={rt.id} 
                       to={`/${rt.id}`}
+                      onPointerEnter={() => prefetchToolChunk(rt.id, rt.c)}
+                      onTouchStart={() => prefetchToolChunk(rt.id, rt.c)}
                       className="flex items-center gap-2.5 group min-w-0"
                     >
                       <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center text-base sm:text-lg shrink-0" style={{ backgroundColor: rt.b }}>

@@ -178,7 +178,7 @@ export default function DeveloperTools({ toolId }: { toolId: string }) {
   // Regex Tester State
   const [regexPattern, setRegexPattern] = useState('[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}');
   const [regexFlags, setRegexFlags] = useState({ g: true, i: true, m: false, s: false });
-  const [regexText, setRegexText] = useState('Contact us at support@sonupix.com or feedback@example.com for inquiries.');
+  const [regexText, setRegexText] = useState('Contact us at support@www.sonupix.com or feedback@example.com for inquiries.');
   const [regexMatches, setRegexMatches] = useState<any[]>([]);
   const [regexError, setRegexError] = useState<string | null>(null);
 
@@ -310,7 +310,7 @@ export default function DeveloperTools({ toolId }: { toolId: string }) {
   const generateUuids = () => {
     const list: string[] = [];
     for (let i = 0; i < uuidCount; i++) {
-      let id = crypto.randomUUID();
+      let id: string = crypto.randomUUID();
       if (!uuidHyphens) id = id.replace(/-/g, '');
       if (uuidUppercase) id = id.toUpperCase();
       if (uuidBraces) id = `{${id}}`;

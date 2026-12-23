@@ -41,23 +41,23 @@ export default function SEO({
   description,
   keywords,
   url,
-  image = '/assets/aistudio/SonuPix_Camera_Wordmark_Logo_cec453f3.png',
+  image = '/social-preview/og-image.png?v=2',
   type = 'website',
   schema,
   noindex = false,
 }: SEOProps) {
-  const siteName = 'SonuPix Multi Tool Hub';
+  const siteName = 'SonuPix';
   const trimmedTitle = title.trim();
   const fullTitle = /sonupix/i.test(trimmedTitle)
     ? trimmedTitle
-    : `${trimmedTitle.replace(/\s*[-–|]\s*Love.*$/i, '').trim()} – SonuPix`;
+    : `${trimmedTitle.replace(/\s*[-–|]\s*LoveTools.*$/i, '').trim()} – SonuPix`;
 
   const canonicalUrl = toCleanCanonicalUrl(url);
   const absoluteImage = toAbsoluteUrl(image);
 
   const finalKeywords = keywords
-    ? `SonuPix Multi Tool Hub, SonuPix, sonupix tools, ${keywords}`
-    : 'SonuPix Multi Tool Hub, SonuPix, free online image tools, free pdf tools, online multi tool hub';
+    ? `SonuPix, SonuPix, sonupix in, ${keywords}`
+    : 'SonuPix, SonuPix, sonupix in, free online tools, online utilities';
 
   const schemaArray = schema ? (Array.isArray(schema) ? schema : [schema]) : [];
   const robotsContent = noindex
@@ -78,8 +78,6 @@ export default function SEO({
       <meta property="og:title" content={fullTitle} />
       <meta property="og:description" content={description} />
       <meta property="og:image" content={absoluteImage} />
-      <meta property="og:image:secure_url" content={absoluteImage} />
-      <meta property="og:image:alt" content={fullTitle} />
       <meta property="og:site_name" content={siteName} />
       <meta property="og:locale" content="en_US" />
 
