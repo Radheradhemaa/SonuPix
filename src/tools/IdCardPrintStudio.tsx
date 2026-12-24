@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useToolWindowMode } from '../contexts/FocusModeContext';
+import PreviewZoomBar from '../components/tool-system/PreviewZoomBar';
 import { jsPDF } from 'jspdf';
 import JSZip from 'jszip';
 import {
@@ -101,6 +103,7 @@ const ARRANGEMENTS: Array<{ id: ArrangementMode; label: string; desc: string }> 
 export default function IdCardPrintStudio({ variant }: IdCardPrintStudioProps) {
   const meta = VARIANT_META[variant];
   const [cards, setCards] = useState<IdCardPair[]>(() => [makeEmptyCard(1)]);
+  useToolWindowMode(cards.some((c) => Boolean(c.front || c.back)));
   const [activeCardId, setActiveCardId] = useState<string>(() => '');
   const [settings, setSettings] = useState<IdCardPrintSettings>(() => ({
     ...DEFAULT_ID_SETTINGS,
@@ -129,6 +132,7 @@ export default function IdCardPrintStudio({ variant }: IdCardPrintStudioProps) {
   const [infoNotice, setInfoNotice] = useState<string | null>(null);
   const [showPrintModal, setShowPrintModal] = useState(false);
   const [printPageUrls, setPrintPageUrls] = useState<string[]>([]);
+  const [previewZoom, setPreviewZoom] = useState(1);
 
   const frontInputRef = useRef<HTMLInputElement>(null);
   const backInputRef = useRef<HTMLInputElement>(null);
@@ -862,9 +866,9 @@ export default function IdCardPrintStudio({ variant }: IdCardPrintStudioProps) {
         </div>
       )}
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-        {/* Left column: Batch Card Manager & Sheet Settings */}
-        <div className="xl:col-span-5 space-y-4">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+        {/* Right column: Batch Card Manager & Sheet Settings (Scrollable) */}
+        <div className="xl:col-span-5 space-y-4 order-2 xl:order-2 settings-scroll-pane">
           {/* Batch / Multiple Cards Manager */}
           <div className="rounded-2xl border border-border bg-surface p-4 space-y-3 shadow-xs">
             <input
@@ -1286,8 +1290,8 @@ export default function IdCardPrintStudio({ variant }: IdCardPrintStudioProps) {
           </div>
         </div>
 
-        {/* Right column: Interactive Live Print Sheet Preview & Multi-Page Exports */}
-        <div className="xl:col-span-7 space-y-4">
+        {/* Left column: Interactive Live Print Sheet Preview & Multi-Page Exports (Pinned) */}
+        <div className="xl:col-span-7 space-y-4 order-1 xl:order-1 preview-sticky-pane">
           <div className="rounded-2xl border border-border bg-surface p-4 shadow-xs space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -1326,21 +1330,30 @@ export default function IdCardPrintStudio({ variant }: IdCardPrintStudioProps) {
               )}
             </div>
 
-            <InteractiveSheetPreview
-              page={activePage}
-              settings={settings}
-              meta={meta}
-              selectedKey={selectedBoxKey}
-              hasAnyOverride={hasAnyOverride}
-              onSelectBox={setSelectedBoxKey}
-              onChangeOverrides={setOverrides}
-              onResetAllOverrides={() => { setOverrides({}); setSelectedBoxKey(null); }}
-              onToggleDragMode={(mode) => updateSetting('dragMode', mode)}
-              onToggleSnap={(snap) => updateSetting('snapToGuides', snap)}
-              onDropFileOnBox={(cardId, side, file) => void handleSmartImportFile(cardId, file, side)}
-              onCropBox={(cardId, side, tab) => setEditingTarget({ cardId, side, tab: tab ?? 'frame' })}
-              onUpdateCardImage={handleUpdateCardImage}
-            />
+            <PreviewZoomBar zoom={previewZoom} onZoomChange={setPreviewZoom} />
+
+            <div className="overflow-auto max-h-[68vh] rounded-xl">
+              <div
+                className="transition-transform duration-150"
+                style={{ transform: `scale(${previewZoom})`, transformOrigin: 'top center' }}
+              >
+                <InteractiveSheetPreview
+                  page={activePage}
+                  settings={settings}
+                  meta={meta}
+                  selectedKey={selectedBoxKey}
+                  hasAnyOverride={hasAnyOverride}
+                  onSelectBox={setSelectedBoxKey}
+                  onChangeOverrides={setOverrides}
+                  onResetAllOverrides={() => { setOverrides({}); setSelectedBoxKey(null); }}
+                  onToggleDragMode={(mode) => updateSetting('dragMode', mode)}
+                  onToggleSnap={(snap) => updateSetting('snapToGuides', snap)}
+                  onDropFileOnBox={(cardId, side, file) => void handleSmartImportFile(cardId, file, side)}
+                  onCropBox={(cardId, side, tab) => setEditingTarget({ cardId, side, tab: tab ?? 'frame' })}
+                  onUpdateCardImage={handleUpdateCardImage}
+                />
+              </div>
+            </div>
 
             {/* Export Actions */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
@@ -1523,7 +1536,7 @@ export default function IdCardPrintStudio({ variant }: IdCardPrintStudioProps) {
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="flex-1 min-h-0 overflow-auto bg-bg-secondary p-4 sm:p-6 space-y-6 flex flex-col items-center">
+            <div className="flex-1 min-h-0 overflow-auto bg-bg-secondary p-2.5 sm:p-4 space-y-3 flex flex-col items-center">
               {printPageUrls.map((url, idx) => (
                 <div key={idx} className="space-y-1.5 flex flex-col items-center">
                   {printPageUrls.length > 1 && (
@@ -1534,7 +1547,7 @@ export default function IdCardPrintStudio({ variant }: IdCardPrintStudioProps) {
                   <img
                     src={url}
                     alt={`Print preview sheet ${idx + 1}`}
-                    className="max-h-[65dvh] w-auto max-w-full bg-white shadow-2xl rounded-xs border border-border"
+                    className="max-h-[58dvh] w-auto max-w-full bg-white shadow-xl rounded-xs border border-border"
                   />
                 </div>
               ))}

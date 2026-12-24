@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Upload, Droplet, Copy, CheckCircle2, Trash2, Image as ImageIcon, Plus, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import ToolLayout from '../components/tool-system/ToolLayout';
+import PreviewZoomBar from '../components/tool-system/PreviewZoomBar';
 
 interface ProcessedImage {
   file: File;
@@ -13,6 +14,7 @@ export default function ImageColorPicker() {
   const [color, setColor] = useState<string | null>(null);
   const [rgb, setRgb] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [previewZoom, setPreviewZoom] = useState(1);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
 
@@ -145,20 +147,20 @@ export default function ImageColorPicker() {
         if (images.length === 0) return null;
 
         return (
-          <div className="max-w-[1200px] mx-auto w-full p-4 lg:p-6 flex flex-col gap-5 h-full">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 flex-1 min-h-0">
-              {/* Left Controls (Sidebar) */}
-              <aside className="bg-surface border border-border rounded-2xl flex flex-col shadow-sm order-2 lg:order-1 overflow-hidden h-auto lg:h-full">
-                <div className="p-5 space-y-6 overflow-y-auto scrollbar-hide flex-1">
+          <div className="max-w-[1200px] mx-auto w-full p-2 sm:p-3 flex flex-col gap-3 h-full">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1 min-h-0 h-full overflow-hidden">
+              {/* Right Settings Panel (Scrollable) */}
+              <aside className="lg:col-span-4 xl:col-span-3 bg-surface border border-border rounded-xl flex flex-col shadow-sm order-2 lg:order-2 overflow-hidden min-h-0 h-auto lg:h-full">
+                <div className="p-3 space-y-3 overflow-y-auto overscroll-contain flex-1 min-h-0">
                   <div className="space-y-4">
                     <h3 className="font-bold text-lg flex items-center gap-2 text-text-primary">
                       <Droplet className="w-5 h-5 text-accent" /> Picked Color
                     </h3>
 
                     {color ? (
-                      <div className="space-y-6">
+                      <div className="space-y-3">
                         <div 
-                          className="w-32 h-32 mx-auto rounded-full shadow-lg border-4 border-white"
+                          className="w-20 h-20 mx-auto rounded-full shadow-md border-4 border-white"
                           style={{ backgroundColor: color }}
                         ></div>
                         
@@ -182,7 +184,7 @@ export default function ImageColorPicker() {
                         <p className="text-sm text-text-muted mt-4 text-center">Hover over the image to pick a color, click the image to copy HEX.</p>
                       </div>
                     ) : (
-                      <div className="py-12 text-text-muted text-center border-2 border-dashed border-border rounded-xl">
+                      <div className="py-6 text-text-muted text-center border-2 border-dashed border-border rounded-xl">
                         Hover over the image to pick a color
                       </div>
                     )}
@@ -196,7 +198,8 @@ export default function ImageColorPicker() {
               </aside>
 
               {/* Right Preview */}
-              <main className="bg-surface border border-border rounded-2xl flex flex-col shadow-sm order-1 lg:order-2 overflow-hidden min-h-[400px] lg:min-h-0 h-auto lg:h-full relative p-4 gap-4">
+              {/* Left Preview Area */}
+              <main className="lg:col-span-8 xl:col-span-9 bg-surface border border-border rounded-xl flex flex-col shadow-sm order-1 lg:order-1 overflow-hidden min-h-[260px] lg:min-h-0 h-auto lg:h-full relative p-2.5 gap-2">
                 {/* Thumbnail Strip */}
                 <div className="flex items-center gap-2 bg-bg-secondary/50 p-2 rounded-xl border border-border shadow-sm overflow-hidden shrink-0">
                   <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide flex-1">
@@ -252,10 +255,13 @@ export default function ImageColorPicker() {
                   </div>
                 </div>
 
+                {/* Zoom Controls Above Preview */}
+                <PreviewZoomBar zoom={previewZoom} onZoomChange={setPreviewZoom} />
+
                 {/* Main Working Area */}
-                <div className="flex-1 relative bg-bg-secondary/30 rounded-xl overflow-hidden border border-border flex flex-col items-center justify-center p-4 shadow-inner">
+                <div className="flex-1 min-h-0 relative bg-bg-secondary/30 rounded-xl overflow-auto border border-border flex items-start justify-center p-2.5 shadow-inner">
                   {currentImage && (
-                    <div className="w-full h-full max-h-[60vh] lg:max-h-none flex items-center justify-center overflow-auto scrollbar-hide cursor-crosshair touch-none">
+                    <div className="min-w-full min-h-full flex items-center justify-center cursor-crosshair touch-none">
                       <img 
                         ref={imgRef}
                         src={currentImage.preview} 
@@ -265,7 +271,11 @@ export default function ImageColorPicker() {
                         onTouchMove={handleTouchMove}
                         onTouchStart={handleTouchMove}
                         onClick={() => color && copyToClipboard(color)}
-                        className="max-w-full max-h-full object-contain shadow-sm rounded-lg" 
+                        style={{
+                          transform: `scale(${previewZoom})`,
+                          transformOrigin: 'top center',
+                        }}
+                        className="max-w-full max-h-[65vh] object-contain shadow-sm rounded-lg transition-transform duration-150" 
                       />
                       <canvas ref={canvasRef} className="hidden" />
                     </div>

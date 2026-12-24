@@ -2,53 +2,52 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- Favicon Configuration (Optimized for Google Search & Browsers) -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- Favicon & PWA Icons -->
     <link rel="icon" href="/favicon.ico" sizes="any">
     <link rel="icon" type="image/png" href="/favicon.png">
     <link rel="icon" type="image/png" sizes="64x64" href="/favicon/favicon-64x64.png?v=6">
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon/favicon-48x48.png?v=6">
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon/favicon-32x32.png?v=6">
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon/favicon-16x16.png?v=6">
-    <link rel="apple-touch-icon" href="/favicon.png">
-    <link rel="manifest" href="/manifest.json?v=6">
-    
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="SonuPix" />
+    <meta name="application-name" content="SonuPix" />
+    <meta name="theme-color" content="#e8501a" />
+
     <!-- Canonical & SEO Meta Tags -->
     <link rel="canonical" href="https://www.sonupix.com/" data-rh="true" />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" data-rh="true" />
-    <title data-rh="true">SonuPix – Free Online Tools Hub | 150+ Free Web Tools</title>
-    <meta name="description" content="SonuPix offers 150+ 100% free online tools for PDF editing, AI background removal, passport photos, internet speed test, financial calculators, developer utilities, and resume building with zero signup." data-rh="true" />
-    <meta name="keywords" content="SonuPix, SonuPix Tools, free online tools, background remover, passport photo maker, pdf editor, merge pdf, compress pdf, ai text humanizer, resume maker, image compressor, internet speed test, gst calculator india, fd calculator, json to excel, jwt decoder" data-rh="true" />
+    <title data-rh="true">SonuPix – Image Tools Studio App</title>
+    <meta name="description" content="SonuPix is a fast, private image tools studio app with 26 free tools: AI background remover, passport photo maker, A4 & ID card print layouts, compressor, cropper, OCR, watermarks, mosaics, stickers, and more." data-rh="true" />
+    <meta name="keywords" content="SonuPix, image tools studio, ai background remover, passport photo maker, image compressor, image resizer, image cropper, photo collage maker, sticker sheet maker, image to text ocr, watermark remover" data-rh="true" />
     <meta name="author" content="SonuPix" />
     <meta name="publisher" content="SonuPix" />
-    <meta name="application-name" content="SonuPix" />
-    <meta name="apple-mobile-web-app-title" content="SonuPix" />
-    <meta name="geo.region" content="IN" />
-    <meta name="geo.placename" content="India" />
 
-    <!-- Open Graph / Facebook / WhatsApp Meta Tags -->
+    <!-- Open Graph / Social -->
     <meta property="og:type" content="website" data-rh="true" />
     <meta property="og:url" content="https://www.sonupix.com/" data-rh="true" />
     <meta property="og:site_name" content="SonuPix" data-rh="true" />
-    <meta property="og:title" content="SonuPix – Free Online Tools Hub | 150+ Free Web Tools" data-rh="true" />
-    <meta property="og:description" content="SonuPix offers 150+ free online tools for PDF editing, AI background removal, passport photos, image compression, internet speed test, AI text humanizer, resume maker, calculators & developer utilities." data-rh="true" />
+    <meta property="og:title" content="SonuPix – Image Tools Studio App" data-rh="true" />
+    <meta property="og:description" content="Fast, private image tools studio app with 26 tools including AI background remover, passport photo maker, print layouts, compressor, OCR, watermarks, and more." data-rh="true" />
     <meta property="og:image" content="https://www.sonupix.com/assets/aistudio/SonuPix_Camera_Wordmark_Logo_cec453f3.png" data-rh="true" />
     <meta property="og:image:secure_url" content="https://www.sonupix.com/assets/aistudio/SonuPix_Camera_Wordmark_Logo_cec453f3.png" data-rh="true" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="SonuPix - Free Online Tools Hub" />
+    <meta property="og:image:alt" content="SonuPix Image Tools Studio" />
     <meta property="og:locale" content="en_US" data-rh="true" />
 
     <!-- Twitter / X Cards -->
     <meta name="twitter:card" content="summary_large_image" data-rh="true" />
     <meta name="twitter:url" content="https://www.sonupix.com/" data-rh="true" />
-    <meta name="twitter:title" content="SonuPix – Free Online Tools Hub | 150+ Free Web Tools" data-rh="true" />
-    <meta name="twitter:description" content="SonuPix offers 150+ free online tools for PDF editing, AI background removal, passport photos, image compression, internet speed test, AI text humanizer, resume maker, calculators & developer utilities." data-rh="true" />
+    <meta name="twitter:title" content="SonuPix – Image Tools Studio App" data-rh="true" />
+    <meta name="twitter:description" content="Fast, private image tools studio app with 26 tools including AI background remover, passport photo maker, print layouts, compressor, OCR, watermarks, and more." data-rh="true" />
     <meta name="twitter:image" content="https://www.sonupix.com/assets/aistudio/SonuPix_Camera_Wordmark_Logo_cec453f3.png" data-rh="true" />
 
-    <meta name="theme-color" content="#E8621A" />
-
-    <!-- Schema.org Structured Data (JSON-LD) for Google Search Engine Optimization & Sitelinks -->
+    <!-- Schema.org Structured Data -->
     <script type="application/ld+json" data-rh="true">
     {
       "@context": "https://schema.org",
@@ -58,35 +57,14 @@
           "@id": "https://www.sonupix.com/#website",
           "url": "https://www.sonupix.com/",
           "name": "SonuPix",
-          "alternateName": [
-            "SonuPix",
-            "www.sonupix.com",
-            "sonupix",
-            "sonupix"
-          ],
-          "description": "SonuPix is India's premier 100% free online multi-tool platform offering 150+ privacy-friendly browser utilities for image editing, PDF management, resume building, AI humanizing, calculators, and developers.",
+          "description": "Fast, private image tools studio app with 26 browser-based image utilities.",
           "inLanguage": "en-US",
-          "publisher": {
-            "@id": "https://www.sonupix.com/#organization"
-          },
-          "potentialAction": {
-            "@type": "SearchAction",
-            "target": {
-              "@type": "EntryPoint",
-              "urlTemplate": "https://www.sonupix.com/?search={search_term_string}"
-            },
-            "query-input": "required name=search_term_string"
-          }
+          "publisher": { "@id": "https://www.sonupix.com/#organization" }
         },
         {
           "@type": "Organization",
           "@id": "https://www.sonupix.com/#organization",
           "name": "SonuPix",
-          "alternateName": [
-            "SonuPix",
-            "sonupix",
-            "SonuPix India"
-          ],
           "url": "https://www.sonupix.com/",
           "logo": {
             "@type": "ImageObject",
@@ -94,83 +72,57 @@
             "width": 512,
             "height": 512,
             "caption": "SonuPix Logo"
-          },
-          "image": "https://www.sonupix.com/assets/aistudio/SonuPix_Camera_Wordmark_Logo_cec453f3.png",
-          "description": "SonuPix is a comprehensive suite of 150+ free online digital tools providing client-side execution, zero data collection, and instant results without signup."
+          }
         },
         {
           "@type": "WebApplication",
           "@id": "https://www.sonupix.com/#webapp",
-          "name": "SonuPix Suite",
-          "alternateName": "SonuPix Online Suite",
+          "name": "SonuPix Image Studio",
           "url": "https://www.sonupix.com/",
-          "applicationCategory": "UtilitiesApplication",
-          "operatingSystem": "All (Web Browser, Windows, macOS, Android, iOS, Linux)",
-          "browserRequirements": "Requires modern web browser with HTML5 and WebAssembly support",
-          "offers": {
-            "@type": "Offer",
-            "price": "0",
-            "priceCurrency": "USD"
-          },
-          "description": "Comprehensive suite of 150+ free digital tools including AI background remover, passport photo maker, PDF editor, resume maker, AI text humanizer, developer converters, and calculators.",
-          "featureList": [
-            "AI Background Remover & HD Cutout",
-            "Passport Photo Maker with 50+ Country Presets",
-            "Full PDF Editor, Booklet, Sign, Redact & Compress",
-            "AI Text Humanizer & ATS Resume Maker",
-            "Image Compression, Resize, Watermark & Conversion",
-            "Developer JSON/XML/SQL/JWT/Cron & Spreadsheet Tools",
-            "FD, RD, PPF, EPF, Gratuity, EMI & GST Calculators"
-          ]
+          "applicationCategory": "MultimediaApplication",
+          "operatingSystem": "All",
+          "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+          "description": "Suite of 26 fast, privacy-first image tools including AI background remover, passport photo maker, print sheet layouts, compression, cropping, OCR, watermarks, mosaics, and stickers."
         }
       ]
     }
     </script>
 
-    <!-- Instant Theme & Critical Shell Styles (Prevents unstyled flash before CSS/JS loads) -->
+    <!-- Instant Theme & Critical Shell Styles -->
     <script>
       (function(){try{var d=localStorage.getItem('sonupix-dk');if(d==='true'||(!d&&window.matchMedia('(prefers-color-scheme:dark)').matches)){document.documentElement.classList.add('dark');}}catch(e){}})();
     </script>
     <style id="spx-critical">
-      :root{--spx-bg:#f5f3ef;--spx-surface:#ffffff;--spx-bg2:#edeae3;--spx-t1:#18120e;--spx-t2:#5c5248;--spx-tm:#a09488;--spx-ac:#e8501a;--spx-bd:#ddd8ce;--spx-ok:#059669}
-      html.dark{--spx-bg:#100d0a;--spx-surface:#1a1612;--spx-bg2:#241f19;--spx-t1:#f5f3ef;--spx-t2:#a09488;--spx-tm:#5c5248;--spx-bd:#332c24}
+      :root{--spx-bg:#f5f3ef;--spx-surface:#ffffff;--spx-bg2:#edeae3;--spx-t1:#18120e;--spx-t2:#5c5248;--spx-tm:#8f8377;--spx-ac:#e8501a;--spx-bd:#ddd8ce;--spx-ok:#059669}
+      html.dark{--spx-bg:#100d0a;--spx-surface:#1a1612;--spx-bg2:#241f19;--spx-t1:#f5f3ef;--spx-t2:#b5a99c;--spx-tm:#7d7166;--spx-bd:#332c24}
       *,*::before,*::after{box-sizing:border-box}
       html,body{margin:0;padding:0;background:var(--spx-bg);color:var(--spx-t1);font-family:"Plus Jakarta Sans",ui-sans-serif,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
       .spx-ssr-wrap{min-height:100vh;display:flex;flex-direction:column}
       .spx-ssr-hd{position:sticky;top:0;z-index:70;background:var(--spx-surface);border-bottom:1px solid var(--spx-bd);height:56px;display:flex;align-items:center}
-      .spx-ssr-hd-in{width:100%;max-width:1380px;margin:0 auto;padding:0 16px;display:flex;align-items:center;justify-content:space-between;gap:16px}
-      .spx-ssr-brand{display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-weight:800;font-size:18px;color:var(--spx-ac);letter-spacing:-0.02em}
-      .spx-ssr-brand b{color:var(--spx-t1)}
+      .spx-ssr-hd-in{width:100%;max-width:1440px;margin:0 auto;padding:0 16px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+      .spx-ssr-brand{display:inline-flex;align-items:center;gap:6px;text-decoration:none}
       .spx-ssr-links{display:flex;align-items:center;gap:14px;font-size:13px;font-weight:600}
       .spx-ssr-links a{color:var(--spx-t2);text-decoration:none}
-      .spx-ssr-catbar{background:var(--spx-surface);border-bottom:1px solid var(--spx-bd);overflow-x:auto;scrollbar-width:none}
-      .spx-ssr-catbar-in{max-width:1380px;margin:0 auto;padding:7px 16px;display:flex;align-items:center;gap:8px;white-space:nowrap}
-      .spx-ssr-pill{display:inline-block;padding:5px 13px;border-radius:8px;font-size:13px;font-weight:500;text-decoration:none;background:var(--spx-bg2);color:var(--spx-t2)}
-      .spx-ssr-pill.active{background:var(--spx-ac);color:#fff}
-      .spx-ssr-main{flex:1;width:100%;max-width:1380px;margin:0 auto;padding:14px 16px 36px}
-      .spx-ssr-hero{text-align:center;padding:8px 0 18px}
-      .spx-ssr-hero h1{margin:0 0 8px;font-size:clamp(20px,3.2vw,34px);font-weight:800;line-height:1.2;color:var(--spx-t1)}
-      .spx-ssr-hero p{margin:0 auto 12px;max-width:740px;font-size:14px;line-height:1.55;color:var(--spx-t2)}
+      .spx-ssr-main{flex:1;width:100%;max-width:1440px;margin:0 auto;padding:20px 16px 40px}
+      .spx-ssr-hero{padding:8px 0 18px}
+      .spx-ssr-hero h1{margin:0 0 6px;font-size:clamp(22px,3vw,32px);font-weight:800;line-height:1.2;color:var(--spx-t1)}
+      .spx-ssr-hero p{margin:0;max-width:680px;font-size:14px;line-height:1.55;color:var(--spx-t2)}
       .spx-ssr-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
       @media(min-width:768px){.spx-ssr-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}}
-      @media(min-width:1024px){.spx-ssr-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+      @media(min-width:1280px){.spx-ssr-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
       .spx-ssr-card{display:flex;flex-direction:column;justify-content:space-between;background:var(--spx-surface);border:1px solid var(--spx-bd);border-radius:12px;padding:14px;text-decoration:none;color:inherit}
       .spx-ssr-card-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
       .spx-ssr-ico{width:36px;height:36px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-size:18px;background:var(--spx-bg2)}
-      .spx-ssr-rk{font-size:11px;font-weight:700;color:var(--spx-tm)}
+      .spx-ssr-rk{font-size:11px;font-weight:700;color:var(--spx-tm);font-variant-numeric:tabular-nums}
       .spx-ssr-card h3{margin:0 0 4px;font-size:14px;font-weight:700;color:var(--spx-t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
       .spx-ssr-card p{margin:0;font-size:12px;line-height:1.4;color:var(--spx-t2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-      .spx-ssr-ws{background:var(--spx-surface);border:1px solid var(--spx-bd);border-radius:14px;padding:24px;min-height:280px;margin:14px 0 24px}
+      .spx-ssr-ws{background:var(--spx-surface);border:1px solid var(--spx-bd);border-radius:14px;padding:24px;min-height:260px;margin:12px 0 20px}
       .spx-ssr-skel{height:14px;border-radius:8px;background:var(--spx-bg2);margin-bottom:12px}
-      .spx-ssr-seo{background:var(--spx-surface);border:1px solid var(--spx-bd);border-radius:14px;padding:20px;margin-top:20px;color:var(--spx-t2);font-size:14px;line-height:1.65}
-      .spx-ssr-seo h2,.spx-ssr-seo h3{color:var(--spx-t1)}
-      .spx-ssr-seo a{color:var(--spx-ac)}
-      .spx-ssr-ft{background:var(--spx-surface);border-top:1px solid var(--spx-bd);padding:20px 16px;text-align:center;font-size:12px;color:var(--spx-tm)}
-      .spx-ssr-ft a{color:var(--spx-t2);text-decoration:none;margin:0 6px}
-      @media(max-width:640px){.spx-ssr-links .spx-hide-sm{display:none}}
+      .spx-ssr-ft{background:var(--spx-surface);border-top:1px solid var(--spx-bd);padding:18px 16px;text-align:center;font-size:12px;color:var(--spx-tm)}
+      .spx-ssr-ft a{color:var(--spx-t2);text-decoration:none;margin:0 8px}
     </style>
 
-    <!-- Non-blocking Font Loading & DNS Prefetch -->
+    <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -187,8 +139,7 @@
     </noscript>
   </head>
   <body>
-    <div id="root"><!--SONUPIX_SSR_START--><div class="spx-ssr-wrap"><header class="spx-ssr-hd"><div class="spx-ssr-hd-in"><a class="spx-ssr-brand" href="/"><img src="/logo-header.webp" alt="SonuPix" height="36" style="height:36px;width:auto;display:block" /></a><nav class="spx-ssr-links" aria-label="Primary"><a href="/blog">Blog</a><a class="spx-hide-sm" href="/about">About</a><a class="spx-hide-sm" href="/contact">Contact</a></nav></div></header><main class="spx-ssr-main"><div class="spx-ssr-ws" aria-hidden="true"><div class="spx-ssr-skel" style="width:42%;height:22px"></div><div class="spx-ssr-skel" style="width:76%"></div><div class="spx-ssr-skel" style="width:100%;height:140px;margin-top:18px"></div></div></main></div><!--SONUPIX_SSR_END--></div>
+    <div id="root"><!--SONUPIX_SSR_START--><div class="spx-ssr-wrap"><header class="spx-ssr-hd"><div class="spx-ssr-hd-in"><a class="spx-ssr-brand" href="/"><img src="/logo-header.webp" alt="SonuPix" height="36" style="height:36px;width:auto;display:block" /></a><nav class="spx-ssr-links" aria-label="Primary"><a href="/about">About</a><a href="/contact">Contact</a></nav></div></header><main class="spx-ssr-main"><div class="spx-ssr-ws" aria-hidden="true"><div class="spx-ssr-skel" style="width:42%;height:22px"></div><div class="spx-ssr-skel" style="width:76%"></div><div class="spx-ssr-skel" style="width:100%;height:140px;margin-top:18px"></div></div></main></div><!--SONUPIX_SSR_END--></div>
     <script type="module" src="/src/entry.tsx"></script>
   </body>
 </html>
-

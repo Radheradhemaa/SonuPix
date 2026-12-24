@@ -1,19 +1,11 @@
-import { useParams, Link } from 'react-router-dom';
-import { ChevronRight, Share2, Copy, Twitter, Info, CheckCircle2, Zap, Shield, Facebook, MessageCircle, Instagram, BookOpen } from 'lucide-react';
-import { tools, categories } from '../data/tools';
-import { getRankedTools } from '../utils/toolRanking';
-import type { BlogPost } from '../data/blog';
+import { useParams, Link, useOutletContext } from 'react-router-dom';
+import { Share2, Copy, CheckCircle2, ArrowLeft, Moon, Sun } from 'lucide-react';
+import { tools } from '../data/tools';
 import { useState, useEffect, useRef, lazy, Suspense, type ComponentType } from 'react';
 import SEO from '../components/SEO';
-import { useFocusMode } from '../contexts/FocusModeContext';
-
-import ToolSeoContent from '../components/ToolSeoContent';
 import { getToolSeoProfile } from '../utils/seoCopy.js';
-import { prefetchToolChunk } from '../utils/toolPrefetch';
+import type { LayoutOutletContext } from '../components/Layout';
 
-const PdfEditorSeo = lazyWithRetry(() => import('../components/seo/PdfEditorSeo'));
-
-// Lazy load helper with automatic retry & stale-chunk recovery
 function lazyWithRetry<T extends ComponentType<any>>(
   factory: () => Promise<{ default: T }>,
   retries = 2
@@ -39,37 +31,21 @@ function lazyWithRetry<T extends ComponentType<any>>(
       }
       sessionStorage.removeItem(reloadKey);
     } catch {
-      // Ignore sessionStorage access restrictions
+      // Ignore sessionStorage restrictions
     }
     throw lastError;
   });
 }
 
-// Lazy load tool components
-const WordCounter = lazyWithRetry(() => import('../tools/WordCounter'));
-const JsonFormatter = lazyWithRetry(() => import('../tools/JsonFormatter'));
-const AgeCalculator = lazyWithRetry(() => import('../tools/AgeCalculator'));
-const QrGenerator = lazyWithRetry(() => import('../tools/QrGenerator'));
-const BarcodeGenerator = lazyWithRetry(() => import('../tools/BarcodeGenerator'));
+// Lazy load ONLY the 26 image tool components
 const ImageCompressor = lazyWithRetry(() => import('../tools/ImageCompressor'));
 const BackgroundRemover = lazyWithRetry(() => import('../tools/BackgroundRemover'));
 const PassportPhotoMaker = lazyWithRetry(() => import('../tools/PassportPhotoMaker'));
 const A4PhotoSheetMaker = lazyWithRetry(() => import('../tools/A4PhotoSheetMaker'));
 const IdCardPrintStudio = lazyWithRetry(() => import('../tools/IdCardPrintStudio'));
 const GovernmentFormPhotoChecker = lazyWithRetry(() => import('../tools/GovernmentFormPhotoChecker'));
-const GenericTool = lazyWithRetry(() => import('../tools/GenericTool'));
-const TextTools = lazyWithRetry(() => import('../tools/TextTools'));
-const DeveloperTools = lazyWithRetry(() => import('../tools/DeveloperTools'));
-const CalculatorTools = lazyWithRetry(() => import('../tools/CalculatorTools'));
-const GeneratorTools = lazyWithRetry(() => import('../tools/GeneratorTools'));
-const SeoTools = lazyWithRetry(() => import('../tools/SeoTools'));
-const SocialTools = lazyWithRetry(() => import('../tools/SocialTools'));
-const ImageTools = lazyWithRetry(() => import('../tools/ImageTools'));
-const PdfTools = lazyWithRetry(() => import('../tools/PdfTools'));
-const WordToPdfTool = lazyWithRetry(() => import('../tools/WordToPdfTool'));
 const PhotoSignResizer = lazyWithRetry(() => import('../tools/PhotoSignResizer'));
-const AdvancedPdfEditor = lazyWithRetry(() => import('../tools/AdvancedPdfEditor'));
-const AdvancedPdfCropper = lazyWithRetry(() => import('../tools/AdvancedPdfCropper'));
+const ImageTools = lazyWithRetry(() => import('../tools/ImageTools'));
 const ImageCropper = lazyWithRetry(() => import('../tools/ImageCropper'));
 const ImageColorPicker = lazyWithRetry(() => import('../tools/ImageColorPicker'));
 const PhotoFilters = lazyWithRetry(() => import('../tools/PhotoFilters'));
@@ -78,120 +54,59 @@ const ImageToText = lazyWithRetry(() => import('../tools/ImageToText'));
 const GifMaker = lazyWithRetry(() => import('../tools/GifMaker'));
 const FaviconGenerator = lazyWithRetry(() => import('../tools/FaviconGenerator'));
 const SvgToPngConverter = lazyWithRetry(() => import('../tools/SvgToPngConverter'));
-const DynamicPreviewer = lazyWithRetry(() => import('../components/DynamicPreviewer'));
-const KeyboardShortcutGuide = lazyWithRetry(() => import('../tools/KeyboardShortcutGuide'));
-const InternetSpeedTest = lazyWithRetry(() => import('../tools/InternetSpeedTest'));
-const PregnancyCalculator = lazyWithRetry(() => import('../tools/PregnancyCalculator'));
-const DueDateCalculator = lazyWithRetry(() => import('../tools/DueDateCalculator'));
-const OvulationCalculator = lazyWithRetry(() => import('../tools/OvulationCalculator'));
-const PeriodCalculator = lazyWithRetry(() => import('../tools/PeriodCalculator'));
-const PregnancyWeightGainCalculator = lazyWithRetry(() => import('../tools/PregnancyWeightGainCalculator'));
-const PregnancyConceptionCalculator = lazyWithRetry(() => import('../tools/PregnancyConceptionCalculator'));
-const ConceptionCalculator = lazyWithRetry(() => import('../tools/ConceptionCalculator'));
-const SalaryCalculator = lazyWithRetry(() => import('../tools/SalaryCalculator'));
-const AiTextHumanizer = lazyWithRetry(() => import('../tools/AiTextHumanizer'));
-const DocsEditor = lazyWithRetry(() => import('../tools/DocsEditor'));
-const ResumeMaker = lazyWithRetry(() => import('../tools/ResumeMaker'));
 const PhotoCollageMaker = lazyWithRetry(() => import('../tools/PhotoCollageMaker'));
 const ImageBorderFrameMaker = lazyWithRetry(() => import('../tools/ImageBorderFrameMaker'));
 const PhotoMosaicMaker = lazyWithRetry(() => import('../tools/PhotoMosaicMaker'));
 const StickerSheetMaker = lazyWithRetry(() => import('../tools/StickerSheetMaker'));
 const ImageToAsciiArt = lazyWithRetry(() => import('../tools/ImageToAsciiArt'));
 const ImageWatermarkRemover = lazyWithRetry(() => import('../tools/ImageWatermarkRemover'));
-const PdfMetadataEditor = lazyWithRetry(() => import('../tools/PdfMetadataEditor'));
-const PdfImageExtractor = lazyWithRetry(() => import('../tools/PdfImageExtractor'));
-const PdfGrayscaleConverter = lazyWithRetry(() => import('../tools/PdfGrayscaleConverter'));
-const PdfWatermarkTool = lazyWithRetry(() => import('../tools/PdfWatermarkTool'));
 const WatermarkAdder = lazyWithRetry(() => import('../tools/WatermarkAdder'));
-const SavingsRetirementCalculators = lazyWithRetry(() => import('../tools/SavingsRetirementCalculators'));
-const LoanCalculators = lazyWithRetry(() => import('../tools/LoanCalculators'));
-const BusinessTaxCalculators = lazyWithRetry(() => import('../tools/BusinessTaxCalculators'));
-const PdfPageNumberDesigner = lazyWithRetry(() => import('../tools/PdfPageNumberDesigner'));
-const PdfBookletLayoutTools = lazyWithRetry(() => import('../tools/PdfBookletLayoutTools'));
-const PdfOrganizeTools = lazyWithRetry(() => import('../tools/PdfOrganizeTools'));
-const PdfSecurityAndContentTools = lazyWithRetry(() => import('../tools/PdfSecurityAndContentTools'));
-const PdfFormSignCompareTools = lazyWithRetry(() => import('../tools/PdfFormSignCompareTools'));
-const PdfInvoiceGenerator = lazyWithRetry(() => import('../tools/PdfInvoiceGenerator'));
-const DeveloperDataTools = lazyWithRetry(() => import('../tools/DeveloperDataTools'));
-const DeveloperWebSecurityTools = lazyWithRetry(() => import('../tools/DeveloperWebSecurityTools'));
-const DataSpreadsheetTools = lazyWithRetry(() => import('../tools/DataSpreadsheetTools'));
-const TextDiffTool = lazyWithRetry(() => import('../tools/TextDiffTool'));
+const GenericTool = lazyWithRetry(() => import('../tools/GenericTool'));
 
 const ToolLoader = () => (
-  <div className="space-y-4 py-4 animate-pulse" aria-busy="true" aria-label="Preparing tool workspace">
-    <div className="h-6 w-48 bg-bg-secondary rounded-lg" />
-    <div className="h-4 w-72 max-w-full bg-bg-secondary rounded-lg" />
-    <div className="h-44 w-full bg-bg-secondary/70 rounded-xl border border-border/50" />
+  <div className="space-y-3 py-4 animate-pulse" aria-busy="true" aria-label="Loading tool workspace">
+    <div className="h-5 w-44 bg-bg-secondary rounded-md" />
+    <div className="h-3.5 w-64 max-w-full bg-bg-secondary rounded-md" />
+    <div className="h-44 w-full bg-bg-secondary/70 rounded-lg border border-border/50" />
   </div>
 );
 
 export default function ToolPage() {
   const { id } = useParams<{ id: string }>();
   const cleanId = id?.replace(/\/$/, '')?.trim()?.toLowerCase();
-  const resolvedId = cleanId === 'pdf-to-text' ? 'pdf-to-word' : cleanId;
-  const tool = tools.find(t => t.id.toLowerCase() === resolvedId);
+  const tool = tools.find((t) => t.id.toLowerCase() === cleanId);
   const [copied, setCopied] = useState(false);
-  const [blogPost, setBlogPost] = useState<BlogPost | null>(null);
   const toolRef = useRef<HTMLDivElement>(null);
-  const { isFocusMode } = useFocusMode();
+  const outletCtx = useOutletContext<LayoutOutletContext | undefined>();
+  const isPassportStudio = tool?.id === 'passport-photo-maker';
+
+  const isFreshToolWindow = Boolean(outletCtx?.isFreshToolWindow);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }, [id, tool]);
-
-  useEffect(() => {
-    if (!tool?.id) {
-      setBlogPost(null);
-      return;
-    }
-    let active = true;
-    import('../data/blog')
-      .then((mod) => {
-        if (!active) return;
-        setBlogPost(mod.blogPosts.find((p) => p.toolId === tool.id) || null);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [tool?.id]);
+  }, [id, tool, isFreshToolWindow]);
 
   if (!tool) {
     return (
-      <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-20 text-center">
+      <div className="max-w-md mx-auto px-4 py-20 text-center space-y-3">
         <SEO
-          title="Page Not Found – SonuPix"
-          description="The requested page or tool could not be found on SonuPix."
+          title="Tool Not Found – SonuPix"
+          description="The requested image tool could not be found on SonuPix."
           url="https://www.sonupix.com/404"
           noindex
         />
-        <h1 className="text-4xl font-bold mb-4">Tool Not Found</h1>
-        <p className="text-text-muted mb-8">The tool you are looking for does not exist.</p>
-        <Link to="/" className="btn bp">Return Home</Link>
+        <h1 className="text-xl font-bold text-text-primary">Image Tool Not Found</h1>
+        <p className="text-xs sm:text-sm text-text-secondary">
+          This tool is not available. Select an image tool from the left menu.
+        </p>
+        <Link to="/" className="btn bp text-xs">
+          Back to Home
+        </Link>
       </div>
     );
   }
 
-  const category = categories.find(c => c.id === tool.c);
-  const relatedTools = getRankedTools(tool.c).filter(t => t.id !== tool.id).slice(0, 8);
-
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(window.location.href);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  // Render specific tool component based on ID or Category
   const renderTool = () => {
-    // Specific overrides
-    if (tool.id === 'docs-editor') return <DocsEditor />;
-    if (tool.id === 'ai-text-humanizer') return <AiTextHumanizer />;
-    if (tool.id === 'resume-maker') return <ResumeMaker />;
-    if (tool.id === 'word-counter') return <WordCounter />;
-    if (tool.id === 'json-formatter-validator') return <JsonFormatter />;
-    if (tool.id === 'age-calculator') return <AgeCalculator />;
-    if (tool.id === 'qr-code-generator') return <QrGenerator />;
-    if (tool.id === 'barcode-generator') return <BarcodeGenerator />;
     if (tool.id === 'background-remover') return <BackgroundRemover />;
     if (tool.id === 'passport-photo-maker') return <PassportPhotoMaker />;
     if (tool.id === 'a4-photo-sheet-maker') return <A4PhotoSheetMaker />;
@@ -200,27 +115,6 @@ export default function ToolPage() {
     if (tool.id === 'government-form-photo-checker') return <GovernmentFormPhotoChecker />;
     if (tool.id === 'image-compressor') return <ImageCompressor />;
     if (tool.id === 'photo-sign-resizer') return <PhotoSignResizer />;
-    if (tool.id === 'pdf-editor') return <AdvancedPdfEditor />;
-    if (tool.id === 'crop-pdf') return <AdvancedPdfCropper />;
-    if (tool.id === 'word-to-pdf') return <WordToPdfTool />;
-    if (tool.id === 'pdf-metadata-editor') return <PdfMetadataEditor />;
-    if (tool.id === 'pdf-image-extractor') return <PdfImageExtractor />;
-    if (tool.id === 'pdf-grayscale-converter') return <PdfGrayscaleConverter />;
-    if (tool.id === 'add-watermark-to-pdf' || tool.id === 'pdf-watermark') return <PdfWatermarkTool />;
-    if (tool.id === 'pdf-page-number-designer') return <PdfPageNumberDesigner />;
-    if (['pdf-booklet-maker', 'pdf-print-layout-optimizer', 'pdf-page-size-converter'].includes(tool.id)) {
-      return <PdfBookletLayoutTools key={tool.id} toolId={tool.id} />;
-    }
-    if (['pdf-page-reorder-studio', 'pdf-blank-page-remover', 'pdf-to-long-image'].includes(tool.id)) {
-      return <PdfOrganizeTools key={tool.id} toolId={tool.id} />;
-    }
-    if (['pdf-redaction-tool', 'pdf-bookmark-generator', 'pdf-to-editable-html'].includes(tool.id)) {
-      return <PdfSecurityAndContentTools key={tool.id} toolId={tool.id} />;
-    }
-    if (['pdf-form-filler', 'pdf-signature-studio', 'pdf-compare-tool'].includes(tool.id)) {
-      return <PdfFormSignCompareTools key={tool.id} toolId={tool.id} />;
-    }
-    if (tool.id === 'pdf-invoice-generator') return <PdfInvoiceGenerator />;
     if (tool.id === 'photo-collage-maker') return <PhotoCollageMaker />;
     if (tool.id === 'image-border-frame-maker') return <ImageBorderFrameMaker />;
     if (tool.id === 'photo-mosaic-maker') return <PhotoMosaicMaker />;
@@ -236,402 +130,207 @@ export default function ToolPage() {
     if (tool.id === 'gif-maker') return <GifMaker />;
     if (tool.id === 'favicon-generator') return <FaviconGenerator />;
     if (tool.id === 'svg-to-png') return <SvgToPngConverter />;
-    if (tool.id === 'dynamic-previewer') return <DynamicPreviewer />;
-    if (tool.id === 'keyboard-shortcut-guide') return <KeyboardShortcutGuide />;
-    if (tool.id === 'internet-speed-test') return <InternetSpeedTest />;
-    if (tool.id === 'pregnancy-calculator') return <PregnancyCalculator />;
-    if (tool.id === 'due-date-calculator') return <DueDateCalculator />;
-    if (tool.id === 'ovulation-calculator') return <OvulationCalculator />;
-    if (tool.id === 'period-calculator') return <PeriodCalculator />;
-    if (tool.id === 'pregnancy-weight-gain-calculator') return <PregnancyWeightGainCalculator />;
-    if (tool.id === 'pregnancy-conception-calculator') return <PregnancyConceptionCalculator />;
-    if (tool.id === 'conception-calculator') return <ConceptionCalculator />;
-    if (tool.id === 'salary-calculator') return <SalaryCalculator />;
-    if (['fd-calculator', 'rd-calculator', 'ppf-calculator', 'epf-calculator', 'gratuity-calculator'].includes(tool.id)) {
-      return <SavingsRetirementCalculators key={tool.id} toolId={tool.id} />;
-    }
-    if (['home-loan-emi-calculator', 'car-loan-emi-calculator', 'personal-loan-emi-calculator', 'loan-emi-calculator'].includes(tool.id)) {
-      return <LoanCalculators key={tool.id} toolId={tool.id} />;
-    }
-    if (['gst-calculator-india', 'gst-calculator', 'discount-calculator', 'profit-margin-calculator', 'break-even-calculator'].includes(tool.id)) {
-      return <BusinessTaxCalculators key={tool.id} toolId={tool.id} />;
-    }
-    if (['json-to-excel-converter', 'json-schema-generator', 'xml-to-json-converter', 'sql-query-formatter'].includes(tool.id)) {
-      return <DeveloperDataTools key={tool.id} toolId={tool.id} />;
-    }
-    if (['html-to-markdown-converter', 'jwt-decoder', 'cron-expression-builder', 'regex-tester'].includes(tool.id)) {
-      return <DeveloperWebSecurityTools key={tool.id} toolId={tool.id} />;
-    }
-    if (['csv-data-cleaner', 'duplicate-row-remover', 'excel-formula-generator', 'markdown-table-generator'].includes(tool.id)) {
-      return <DataSpreadsheetTools key={tool.id} toolId={tool.id} />;
-    }
-    if (tool.id === 'text-diff-checker' || tool.id === 'text-compare-diff') {
-      return <TextDiffTool key={tool.id} />;
-    }
-
-    // Category handlers
-    if (tool.c === 'text') return <TextTools toolId={tool.id} />;
-    if (tool.c === 'developer') return <DeveloperTools toolId={tool.id} />;
-    if (tool.c === 'calculator') return <CalculatorTools toolId={tool.id} />;
-    if (tool.c === 'generator') return <GeneratorTools toolId={tool.id} />;
-    if (tool.c === 'seo') return <SeoTools toolId={tool.id} />;
-    if (tool.c === 'social') return <SocialTools toolId={tool.id} />;
     if (tool.c === 'image') return <ImageTools toolId={tool.id} />;
-    if (tool.c === 'pdf') return <PdfTools toolId={tool.id} />;
-
-    // Fallback
     return <GenericTool tool={tool} />;
   };
 
   const toolUrl = `https://www.sonupix.com/${tool.id}`;
-  const deterministicRatingCount =
-    140 + (tool.id.split('').reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % 420);
+  const seoProfile = getToolSeoProfile(tool, 'Image');
 
-  // Schemas
   const softwareSchema = {
-    "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    "name": tool.n,
-    "url": toolUrl,
-    "description": tool.d,
-    "applicationCategory": "BrowserApplication",
-    "operatingSystem": "All",
-    "offers": {
-      "@type": "Offer",
-      "price": "0",
-      "priceCurrency": "USD"
-    },
-    "aggregateRating": {
-      "@type": "AggregateRating",
-      "ratingValue": "4.8",
-      "ratingCount": deterministicRatingCount
-    }
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: tool.n,
+    url: toolUrl,
+    description: tool.d,
+    applicationCategory: 'MultimediaApplication',
+    operatingSystem: 'All',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
   };
 
   const breadcrumbSchema = {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    "itemListElement": [
-      {
-        "@type": "ListItem",
-        "position": 1,
-        "name": "Home",
-        "item": "https://www.sonupix.com"
-      },
-      {
-        "@type": "ListItem",
-        "position": 2,
-        "name": category?.name,
-        "item": `https://www.sonupix.com/${tool.c}`
-      },
-      {
-        "@type": "ListItem",
-        "position": 3,
-        "name": tool.n,
-        "item": toolUrl
-      }
-    ]
-  };
-
-  const seoProfile = getToolSeoProfile(tool, category?.name);
-
-  const howToSchema = {
-    "@context": "https://schema.org",
-    "@type": "HowTo",
-    "name": `How to use ${tool.n}`,
-    "description": seoProfile.description,
-    "step": seoProfile.steps.map((st, idx) => ({
-      "@type": "HowToStep",
-      "position": idx + 1,
-      "name": st.title,
-      "text": st.text
-    }))
-  };
-
-  const faqSchema = {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    "mainEntity": seoProfile.faqs.map((f) => ({
-      "@type": "Question",
-      "name": f.q,
-      "acceptedAnswer": {
-        "@type": "Answer",
-        "text": f.a
-      }
-    }))
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://www.sonupix.com' },
+      { '@type': 'ListItem', position: 2, name: 'Image Tools', item: 'https://www.sonupix.com/' },
+      { '@type': 'ListItem', position: 3, name: tool.n, item: toolUrl },
+    ],
   };
 
   const handleCopy = () => {
-    navigator.clipboard.writeText(toolUrl);
+    navigator.clipboard?.writeText(toolUrl).catch(() => {});
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleNativeShare = async () => {
+  const handleShare = async () => {
     if (navigator.share) {
       try {
-        await navigator.share({
-          title: tool.n,
-          text: tool.d,
-          url: toolUrl,
-        });
-      } catch (err) {
-        console.log('Error sharing:', err);
+        await navigator.share({ title: tool.n, text: tool.d, url: toolUrl });
+      } catch {
+        // User cancelled share
       }
     } else {
       handleCopy();
     }
   };
 
-  const shareLinks = {
-    whatsapp: `https://api.whatsapp.com/send?text=${encodeURIComponent(`Check out this free tool: ${tool.n} - ${toolUrl}`)}`,
-    facebook: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(toolUrl)}`,
-    twitter: `https://twitter.com/intent/tweet?url=${encodeURIComponent(toolUrl)}&text=${encodeURIComponent(`Check out this free tool: ${tool.n}`)}`,
-    instagram: `https://www.instagram.com/`, // Instagram doesn't support direct URL sharing via web links
-  };
-
-  const pageTitle = seoProfile.title;
-  const pageDesc = seoProfile.description;
-  const pageKeywords = seoProfile.keywords;
-  const pageFaqSchema = faqSchema;
-
-  if (tool.id === 'passport-photo-maker') {
-    return (
-      <div className="w-full min-h-screen bg-[#F8FAFC]" ref={toolRef}>
-        <SEO
-          title={pageTitle}
-          description={pageDesc}
-          keywords={pageKeywords}
-          url={toolUrl}
-          type="SoftwareApplication"
-          schema={[softwareSchema, breadcrumbSchema, howToSchema, ...(pageFaqSchema ? [pageFaqSchema] : [])]}
-        />
-        <Suspense fallback={<ToolLoader />}>
-          <PassportPhotoMaker />
-        </Suspense>
-      </div>
-    );
-  }
-
   return (
-    <div className={`${isFocusMode ? 'w-full h-[100dvh] p-0 m-0' : 'max-w-[1380px] mx-auto px-2.5 sm:px-6 lg:px-8 py-2 sm:py-3.5'}`} ref={toolRef}>
-      <SEO 
-        title={pageTitle}
-        description={pageDesc}
-        keywords={pageKeywords}
+    <div
+      ref={toolRef}
+      className={
+        isFreshToolWindow
+          ? 'min-h-[100dvh] w-full flex flex-col bg-bg text-text-primary'
+          : 'max-w-[1180px] mx-auto w-full px-2.5 sm:px-4 lg:px-5 py-2.5 sm:py-3.5 space-y-2.5 sm:space-y-3'
+      }
+    >
+      <SEO
+        title={seoProfile.title}
+        description={seoProfile.description}
+        keywords={seoProfile.keywords}
         url={toolUrl}
         type="SoftwareApplication"
-        schema={[softwareSchema, breadcrumbSchema, howToSchema, ...(pageFaqSchema ? [pageFaqSchema] : [])]}
+        schema={[softwareSchema, breadcrumbSchema]}
       />
 
-      {/* Breadcrumb */}
-      {!isFocusMode && (
-        <nav className="flex items-center gap-1.5 text-[11px] sm:text-xs text-text-muted mb-1.5 sm:mb-2.5 overflow-hidden">
-          <Link to="/" className="hover:text-accent transition-colors shrink-0">Home</Link>
-          <ChevronRight className="w-3 h-3 shrink-0" />
-          <Link to={`/${tool.c}`} className="hover:text-accent transition-colors shrink-0">
-            {category?.name}
-          </Link>
-          <ChevronRight className="w-3 h-3 shrink-0" />
-          <span className="text-text-primary font-medium truncate">{tool.n}</span>
-        </nav>
-      )}
-
-      <div className={isFocusMode ? 'h-full' : 'grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6'}>
-        {/* Main Tool Area */}
-        <div className={isFocusMode ? 'h-full' : 'lg:col-span-9 space-y-2.5 sm:space-y-3.5 min-w-0'}>
-          {/* Compact Tool Header */}
-          {!isFocusMode && (
-            <div className="flex items-start gap-2.5 sm:gap-3.5">
-              <div 
-                className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center text-xl sm:text-2xl shrink-0 shadow-sm"
-                style={{ backgroundColor: tool.b }}
-              >
-                {tool.i}
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-0.5">
-                  <div className="flex flex-wrap items-center gap-2 min-w-0">
-                    <h1 className="text-base sm:text-2xl font-bold text-text-primary leading-tight">{tool.n}</h1>
-                    <div className="hidden sm:flex items-center gap-1.5">
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-success/10 text-success text-[10px] font-bold">
-                        <CheckCircle2 className="w-2.5 h-2.5" /> Free
-                      </span>
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 text-[10px] font-bold">
-                        <Zap className="w-2.5 h-2.5" /> Fast
-                      </span>
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-purple-500/10 text-purple-600 text-[10px] font-bold">
-                        <Shield className="w-2.5 h-2.5" /> Private
-                      </span>
-                    </div>
-                  </div>
-                  
-                  {/* Social Share Buttons */}
-                  <div className="flex items-center gap-1 sm:gap-1.5">
-                    <a 
-                      href={shareLinks.whatsapp} 
-                      target="_blank" 
-                      rel="noopener noreferrer"
-                      className="p-1.5 rounded-full bg-[#25D366]/10 text-[#25D366] hover:bg-[#25D366]/20 transition-colors"
-                      title="Share on WhatsApp"
-                    >
-                      <MessageCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                    </a>
-                    <a 
-                      href={shareLinks.facebook} 
-                      target="_blank" 
-                      rel="noopener noreferrer"
-                      className="p-1.5 rounded-full bg-[#1877F2]/10 text-[#1877F2] hover:bg-[#1877F2]/20 transition-colors"
-                      title="Share on Facebook"
-                    >
-                      <Facebook className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                    </a>
-                    <button 
-                      onClick={handleNativeShare}
-                      className="p-1.5 rounded-full bg-[#E4405F]/10 text-[#E4405F] hover:bg-[#E4405F]/20 transition-colors"
-                      title="Share on Instagram / More"
-                    >
-                      <Instagram className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                    </button>
-                    <a
-                      href={shareLinks.twitter}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="p-1.5 rounded-full bg-[#1DA1F2]/10 text-[#1DA1F2] hover:bg-[#1DA1F2]/20 transition-colors"
-                      title="Share on Twitter"
-                    >
-                      <Twitter className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                    </a>
-                    <button 
-                      onClick={handleCopy}
-                      className={`p-1.5 rounded-full transition-colors flex items-center gap-1 ${copied ? 'bg-success/10 text-success' : 'bg-accent/10 text-accent hover:bg-accent/20'}`}
-                      title="Copy Link"
-                    >
-                      {copied ? <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> : <Copy className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
-                    </button>
-                  </div>
-                </div>
-                
-                <p className="text-text-secondary text-xs sm:text-sm leading-snug line-clamp-2">{tool.d}</p>
-              </div>
-            </div>
-          )}
-
-          {/* Tool Workspace */}
-          <div className={isFocusMode ? 'h-full' : 'ws'}>
-            <Suspense fallback={<ToolLoader />}>
-              {renderTool()}
-            </Suspense>
-          </div>
-
-          {/* SEO Content Block */}
-          {!isFocusMode && (
+      {/* Slim full-window top bar when editing; compact header when selecting file */}
+      <header
+        className={
+          isFreshToolWindow
+            ? 'sticky top-0 z-[70] h-12 bg-surface/95 backdrop-blur-md border-b border-border px-2.5 sm:px-4 flex items-center justify-between gap-2 shrink-0'
+            : 'flex items-center justify-between gap-2.5'
+        }
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          {isFreshToolWindow && (
             <>
-              {tool.id === 'pdf-editor' ? (
-                <Suspense fallback={null}>
-                  <PdfEditorSeo tool={tool} categoryName={category?.name} relatedTools={relatedTools} />
-                </Suspense>
-              ) : (
-                <ToolSeoContent tool={tool} categoryName={category?.name} relatedTools={relatedTools} />
-              )}
-
-              {/* SEO Blog Content */}
-              {blogPost && (
-                <section className="bg-surface border border-border rounded-xl sm:rounded-[14px] p-4 sm:p-8 mt-6 sm:mt-12">
-                  <div className="flex flex-wrap items-center justify-between gap-3 mb-4 sm:mb-6">
-                    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                      <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-accent/10 flex items-center justify-center text-accent shrink-0">
-                        <BookOpen className="w-4 h-4 sm:w-5 sm:h-5" />
-                      </div>
-                      <h2 className="text-lg sm:text-2xl font-bold">{blogPost.title}</h2>
-                    </div>
-                    <Link
-                      to={`/blog/${blogPost.id}`}
-                      className="text-xs sm:text-sm font-semibold text-accent hover:underline whitespace-nowrap shrink-0"
-                    >
-                      Read full guide →
-                    </Link>
-                  </div>
-                  <div 
-                    className="prose prose-sm sm:prose-base dark:prose-invert max-w-none text-text-secondary
-                      prose-headings:text-text-primary prose-headings:font-bold prose-headings:mt-5 prose-headings:mb-2 sm:prose-headings:mt-8 sm:prose-headings:mb-4
-                      prose-p:mb-3 prose-ul:mb-3 prose-ol:mb-3 prose-li:mb-1
-                      prose-strong:text-text-primary prose-a:text-accent prose-a:no-underline hover:prose-a:underline"
-                    dangerouslySetInnerHTML={{ __html: blogPost.content }}
-                  />
-                </section>
-              )}
+              <Link
+                to="/"
+                className="h-8 px-2.5 rounded-lg border border-border bg-bg hover:bg-bg-secondary text-text-primary text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+                aria-label="Back to Image Tools"
+              >
+                <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">Tools</span>
+              </Link>
+              <span className="hidden sm:block h-5 w-px bg-border shrink-0" aria-hidden="true" />
             </>
           )}
+
+          <span
+            className={
+              isFreshToolWindow
+                ? 'w-7 h-7 rounded-md bg-bg-secondary border border-border flex items-center justify-center text-sm shrink-0'
+                : 'w-8.5 h-8.5 rounded-lg bg-surface border border-border flex items-center justify-center text-base shrink-0'
+            }
+          >
+            {tool.i}
+          </span>
+
+          <div className="min-w-0 flex items-center gap-2">
+            <div className="min-w-0">
+              <h1
+                className={
+                  isFreshToolWindow
+                    ? 'text-sm sm:text-[15px] font-bold text-text-primary tracking-tight leading-tight truncate'
+                    : 'text-sm sm:text-lg font-bold text-text-primary tracking-tight leading-tight truncate'
+                }
+              >
+                {tool.n}
+              </h1>
+              {!isFreshToolWindow && (
+                <p className="text-[11px] sm:text-xs text-text-secondary truncate">
+                  {tool.d}
+                </p>
+              )}
+            </div>
+            {isFreshToolWindow && (
+              <span className="hidden xl:inline text-xs text-text-muted truncate max-w-[340px]">
+                &mdash; {tool.d}
+              </span>
+            )}
+          </div>
         </div>
 
-        {/* Sidebar */}
-        {!isFocusMode && (
-          <div className="lg:col-span-3 space-y-4 sm:space-y-5 min-w-0">
-            {/* Related Tools in Category */}
-            {relatedTools.length > 0 && (
-              <div className="bg-surface border border-border rounded-xl sm:rounded-[14px] p-3.5 sm:p-5 shadow-sm">
-                <div className="flex items-center justify-between gap-2 mb-2.5 pb-2 border-b border-border">
-                  <h3 className="font-bold text-sm sm:text-base truncate">More {category?.name} Tools</h3>
-                  <Link to={`/${tool.c}`} className="text-[11px] font-semibold text-accent hover:underline whitespace-nowrap shrink-0">
-                    All ranked
-                  </Link>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2.5">
-                  {relatedTools.map(rt => (
-                    <Link 
-                      key={rt.id} 
-                      to={`/${rt.id}`}
-                      onPointerEnter={() => prefetchToolChunk(rt.id, rt.c)}
-                      onTouchStart={() => prefetchToolChunk(rt.id, rt.c)}
-                      className="flex items-center gap-2.5 group min-w-0"
-                    >
-                      <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center text-base sm:text-lg shrink-0" style={{ backgroundColor: rt.b }}>
-                        {rt.i}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="font-semibold text-xs sm:text-sm group-hover:text-accent transition-colors truncate">{rt.n}</div>
-                        <div className="text-[11px] text-text-muted line-clamp-1">{rt.d}</div>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            )}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {isFreshToolWindow && (
+            <>
+              <Link
+                to="/"
+                className="hidden md:flex items-center shrink-0 pr-1"
+                aria-label="SonuPix Home"
+              >
+                <img
+                  src="/logo-header.webp"
+                  alt="SonuPix"
+                  width={100}
+                  height={33}
+                  decoding="async"
+                  className="h-6.5 w-auto object-contain select-none"
+                />
+              </Link>
+              <span className="hidden md:block h-5 w-px bg-border shrink-0" aria-hidden="true" />
+            </>
+          )}
 
-            {/* Share Box */}
-            <div className="bg-surface border border-border rounded-xl sm:rounded-[14px] p-3.5 sm:p-5 shadow-sm">
-              <h3 className="font-bold text-sm sm:text-base mb-2.5 flex items-center gap-1.5">
-                <Share2 className="w-4 h-4 text-accent" /> Share this tool
-              </h3>
-              <div className="grid grid-cols-2 lg:grid-cols-1 gap-2">
-                <button 
-                  onClick={handleCopyLink}
-                  className="w-full flex items-center justify-center gap-1.5 bg-bg-secondary hover:bg-border text-text-primary py-2 rounded-[9px] text-xs sm:text-sm font-medium transition-colors"
-                >
-                  <Copy className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> {copied ? 'Copied!' : 'Copy Link'}
-                </button>
-                <a 
-                  href={`https://twitter.com/intent/tweet?text=Check out this free ${tool.n} tool!&url=${window.location.href}`}
-                  target="_blank" rel="noopener noreferrer"
-                  className="w-full flex items-center justify-center gap-1.5 bg-[#1DA1F2] hover:bg-[#1a91da] text-white py-2 rounded-[9px] text-xs sm:text-sm font-medium transition-colors"
-                >
-                  <Twitter className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Twitter
-                </a>
-              </div>
-            </div>
+          <button
+            type="button"
+            onClick={handleCopy}
+            className={`h-8 px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer ${
+              copied
+                ? 'border-success/40 bg-success/10 text-success'
+                : 'border-border bg-surface hover:bg-bg-secondary text-text-primary'
+            }`}
+            aria-label="Copy tool link"
+          >
+            {copied ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+            <span className="hidden sm:inline">{copied ? 'Copied' : 'Copy'}</span>
+          </button>
 
-            {/* Info Box */}
-            <div className="bg-accent/5 border border-accent/20 rounded-xl sm:rounded-[14px] p-3.5 sm:p-5">
-              <h3 className="font-bold text-sm sm:text-base mb-1.5 flex items-center gap-1.5 text-accent">
-                <Info className="w-4 h-4" /> Did you know?
-              </h3>
-              <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
-                SonuPix runs entirely in your browser using modern Web APIs. This means it's lightning fast and your data never leaves your device.
-              </p>
-            </div>
-          </div>
-        )}
+          <button
+            type="button"
+            onClick={handleShare}
+            className="h-8 px-2.5 rounded-lg border border-border bg-surface hover:bg-bg-secondary text-text-primary text-[11px] font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer"
+            aria-label="Share this tool"
+          >
+            <Share2 className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Share</span>
+          </button>
+
+          {isFreshToolWindow && outletCtx && (
+            <button
+              type="button"
+              onClick={outletCtx.toggleTheme}
+              className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-border bg-surface hover:bg-bg-secondary text-text-secondary hover:text-text-primary transition-colors shrink-0 cursor-pointer"
+              aria-label={outletCtx.isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+            >
+              {outletCtx.isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+            </button>
+          )}
+        </div>
+      </header>
+
+      {/* Constant fiber wrapper so file selection state never resets on mode transition */}
+      <div
+        className={
+          isFreshToolWindow
+            ? 'flex-1 w-full flex flex-col min-h-0 px-2 sm:px-3 py-1.5 sm:py-2'
+            : 'w-full'
+        }
+      >
+        <div
+          className={
+            isFreshToolWindow
+              ? isPassportStudio
+                ? 'w-full flex-1 flex flex-col min-h-0'
+                : 'w-full flex-1 flex flex-col min-h-0 bg-surface border border-border rounded-xl p-2 sm:p-2.5 shadow-xs'
+              : 'bg-surface border border-border rounded-xl p-2 sm:p-3 shadow-xs'
+          }
+        >
+          <Suspense fallback={<ToolLoader />}>
+            {renderTool()}
+          </Suspense>
+        </div>
       </div>
     </div>
   );

@@ -543,7 +543,7 @@ export default function RotateFlipImage() {
             />
 
             {/* --- LIVE PREVIEW WORKSPACE --- */}
-            <main className="flex-1 min-h-0 relative bg-[#e5e7eb] flex flex-col h-full overflow-hidden order-1 lg:order-2">
+            <main className="flex-1 min-h-0 relative bg-[#e5e7eb] flex flex-col h-full overflow-hidden order-1 lg:order-1">
               {/* Top Floating Responsive Bar */}
               <div className="w-full px-2 sm:px-4 pt-2 pb-1 flex flex-wrap items-center justify-center gap-2 shrink-0 z-20">
                 <div className="max-w-full flex flex-wrap items-center justify-center gap-x-2 gap-y-1.5 sm:gap-x-3 bg-white/95 backdrop-blur-sm px-3 py-1.5 rounded-2xl sm:rounded-full shadow-md border border-gray-200">
@@ -746,7 +746,7 @@ export default function RotateFlipImage() {
             </main>
 
             {/* --- STUDIO CONTROLS SIDEBAR --- */}
-            <aside className="w-full lg:w-[350px] bg-white border-t lg:border-t-0 lg:border-r border-gray-200 flex flex-col h-[46dvh] sm:h-[44vh] lg:h-full z-10 shadow-lg order-2 lg:order-1 shrink-0">
+            <aside className="w-full lg:w-[320px] xl:w-[340px] bg-white border-t lg:border-t-0 lg:border-l border-gray-200 flex flex-col h-[46dvh] sm:h-[44vh] lg:h-full z-10 shadow-lg order-2 lg:order-2 shrink-0 min-h-0">
               <div className="p-4 border-b border-gray-100 bg-gray-50/60 flex items-center justify-between shrink-0">
                 <div className="flex items-center gap-2 font-extrabold text-sm text-gray-900">
                   <RefreshCw className="w-4 h-4 text-[#e8501a]" />

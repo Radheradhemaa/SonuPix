@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { useToolWindowMode } from '../contexts/FocusModeContext';
+import PreviewZoomBar from '../components/tool-system/PreviewZoomBar';
 import { jsPDF } from 'jspdf';
 import JSZip from 'jszip';
 import {
@@ -158,6 +160,7 @@ function SlotThumbnail({
 
 export default function A4PhotoSheetMaker() {
   const [photos, setPhotos] = useState<SheetPhoto[]>([]);
+  useToolWindowMode(photos.length > 0);
   const [settings, setSettings] = useState<SheetSettings>(DEFAULT_SHEET_SETTINGS);
   const [activePage, setActivePage] = useState(0);
   const [editingPhotoId, setEditingPhotoId] = useState<string | null>(null);
@@ -167,6 +170,7 @@ export default function A4PhotoSheetMaker() {
   const [dragOverPhotoId, setDragOverPhotoId] = useState<string | null>(null);
   const [exportingFormat, setExportingFormat] = useState<ExportFormat | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [previewZoom, setPreviewZoom] = useState(1);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const photosRef = useRef<SheetPhoto[]>([]);
@@ -466,18 +470,18 @@ export default function A4PhotoSheetMaker() {
 
       {/* Main Split Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
-        {/* Left/Main Preview Canvas */}
-        <div className="lg:col-span-8 space-y-4 min-w-0">
+        {/* Left/Main Preview Canvas (Pinned) */}
+        <div className="lg:col-span-8 space-y-3 min-w-0 order-1 lg:order-1 preview-sticky-pane">
           {/* A4 Live Sheet Area */}
           <div
-            className={`relative rounded-2xl border-2 border-dashed transition-colors p-3 sm:p-6 flex flex-col items-center justify-center min-h-[380px] ${
+            className={`relative rounded-xl border-2 border-dashed transition-colors p-2.5 sm:p-4 flex flex-col items-center justify-center min-h-[280px] ${
               isFileDragging
                 ? 'border-accent bg-accent/10'
                 : 'border-border bg-bg-secondary/50'
             }`}
           >
             {photos.length === 0 ? (
-              <div className="text-center py-10 px-4 max-w-md space-y-4">
+              <div className="text-center py-6 px-3 max-w-md space-y-3">
                 <div className="w-16 h-16 mx-auto rounded-2xl bg-accent/10 text-accent flex items-center justify-center">
                   <ImageIcon className="w-8 h-8" />
                 </div>
@@ -505,18 +509,24 @@ export default function A4PhotoSheetMaker() {
               </div>
             ) : (
               <>
-                {/* Live Proportional A4 Paper */}
-                <div
-                  className="relative shadow-2xl border border-gray-300 dark:border-gray-600 transition-all duration-200 overflow-hidden mx-auto"
-                  style={{
-                    width:
-                      settings.orientation === 'landscape'
-                        ? 'min(100%, 720px)'
-                        : 'min(100%, 500px)',
-                    aspectRatio: `${layout.pageWidthMm} / ${layout.pageHeightMm}`,
-                    backgroundColor: settings.backgroundColor,
-                  }}
-                >
+                <div className="w-full mb-2.5">
+                  <PreviewZoomBar zoom={previewZoom} onZoomChange={setPreviewZoom} />
+                </div>
+                <div className="w-full overflow-auto flex justify-center py-1 max-h-[65vh]">
+                  {/* Live Proportional A4 Paper */}
+                  <div
+                    className="relative shadow-2xl border border-gray-300 dark:border-gray-600 transition-transform duration-150 overflow-hidden mx-auto shrink-0"
+                    style={{
+                      width:
+                        settings.orientation === 'landscape'
+                          ? 'min(100%, 720px)'
+                          : 'min(100%, 500px)',
+                      aspectRatio: `${layout.pageWidthMm} / ${layout.pageHeightMm}`,
+                      backgroundColor: settings.backgroundColor,
+                      transform: `scale(${previewZoom})`,
+                      transformOrigin: 'top center',
+                    }}
+                  >
                   {layout.slots.map((slot, idx) => {
                     const entry = currentPageEntries[idx];
                     const leftPct = (slot.xMm / layout.pageWidthMm) * 100;
@@ -633,6 +643,7 @@ export default function A4PhotoSheetMaker() {
                       Page {activePage + 1} of {pages.length}
                     </div>
                   )}
+                </div>
                 </div>
 
                 {/* Pagination Bar */}
@@ -789,8 +800,8 @@ export default function A4PhotoSheetMaker() {
           )}
         </div>
 
-        {/* Right Settings & Export Sidebar */}
-        <div className="lg:col-span-4 space-y-4">
+        {/* Right Settings & Export Sidebar (Scrollable) */}
+        <div className="lg:col-span-4 space-y-4 order-2 lg:order-2 settings-scroll-pane">
           <div className="bg-surface border border-border rounded-2xl p-4 space-y-5">
             <div className="flex items-center gap-2 pb-2.5 border-b border-border">
               <SlidersHorizontal className="w-4 h-4 text-accent" />

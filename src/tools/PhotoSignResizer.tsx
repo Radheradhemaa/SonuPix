@@ -3,7 +3,7 @@ import ReactCrop, { type Crop, centerCrop, makeAspectCrop, PixelCrop, PercentCro
 import 'react-image-crop/dist/ReactCrop.css';
 import { Download, RefreshCw, Settings, CheckCircle2, AlertCircle, Image as ImageIcon, Type, Maximize2, FileImage, Lock, Unlock, ZoomIn, ZoomOut } from 'lucide-react';
 import ToolLayout from '../components/tool-system/ToolLayout';
-import RelatedTools from '../components/tool-system/RelatedTools';
+import PreviewZoomBar from '../components/tool-system/PreviewZoomBar';
 
 export default function PhotoSignResizer() {
   const [image, setImage] = useState<string | null>(null);
@@ -437,8 +437,8 @@ export default function PhotoSignResizer() {
         }
       }}
       renderAfter={({ onReset }) => (
-        <div className="max-w-4xl mx-auto space-y-8">
-          <div className="bg-surface border border-border rounded-3xl p-8 lg:p-12 shadow-2xl text-center">
+        <div className="max-w-3xl mx-auto space-y-4">
+          <div className="bg-surface border border-border rounded-2xl p-4 sm:p-6 shadow-md text-center">
             <div className="w-20 h-20 bg-success/10 text-success rounded-full flex items-center justify-center mx-auto mb-6">
               <CheckCircle2 className="w-10 h-10" />
             </div>
@@ -479,12 +479,12 @@ export default function PhotoSignResizer() {
                 <p className="text-sm font-bold text-text-muted uppercase tracking-widest">Generating Actual Result...</p>
               </div>
             ) : (
-              <div className="bg-bg-secondary rounded-2xl p-6 lg:p-8 border border-border/50 text-left animate-in fade-in zoom-in-95 duration-300">
+              <div className="bg-bg-secondary rounded-xl p-4 sm:p-5 border border-border/50 text-left animate-in fade-in zoom-in-95 duration-300">
                 <h3 className="text-sm font-bold text-text-primary mb-6 flex items-center gap-2">
                   <FileImage className="w-4 h-4 text-accent" /> Actual Processed Result
                 </h3>
                 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
                   <div className="space-y-4">
                     <div className="grid grid-cols-2 gap-4">
                       <div className="bg-surface rounded-xl p-4 border border-border/50">
@@ -513,7 +513,7 @@ export default function PhotoSignResizer() {
                     </div>
                   </div>
                   
-                  <div className="flex items-center justify-center bg-surface rounded-xl p-6 border border-border/50 min-h-[300px] relative overflow-hidden">
+                  <div className="flex items-center justify-center bg-surface rounded-xl p-3 border border-border/50 min-h-[220px] relative overflow-hidden">
                     {/* Subtle grid background for the preview area */}
                     <div className="absolute inset-0 opacity-[0.03]" style={{ backgroundImage: 'radial-gradient(#000 1px, transparent 0)', backgroundSize: '20px 20px' }} />
                     
@@ -557,7 +557,10 @@ export default function PhotoSignResizer() {
           <div className="w-full min-h-full lg:h-full flex flex-col lg:flex-row lg:overflow-hidden bg-bg-primary">
             {/* Left Workspace (Preview) - 3/4 width */}
             <main className="flex-1 lg:flex-[3] bg-[#f5f5f5] flex flex-col order-1 overflow-hidden relative min-h-[40vh] lg:min-h-0">
-              <div className="flex-1 w-full h-full overflow-auto p-4 lg:p-12 scrollbar-hide">
+              <div className="px-2.5 pt-2 shrink-0 z-10">
+                <PreviewZoomBar zoom={zoom} onZoomChange={setZoom} min={0.5} max={3} step={0.25} />
+              </div>
+              <div className="flex-1 w-full h-full overflow-auto p-4 lg:p-8">
                 <div className="min-h-full flex items-center justify-center m-auto w-max min-w-full">
                   <ReactCrop
                     crop={crop}
@@ -590,7 +593,7 @@ export default function PhotoSignResizer() {
               </div>
               
               {/* Overlay Info */}
-              <div className="absolute top-6 left-6 z-10 flex flex-col gap-2">
+              <div className="absolute top-3 left-3 z-10 flex flex-col gap-1.5">
                 <div className="bg-surface/80 backdrop-blur-md text-text-primary px-4 py-2 rounded-2xl text-xs font-black flex items-center gap-2 border border-border shadow-xl w-fit">
                   <Maximize2 className="w-4 h-4 text-text-muted" /> {targetWidth} x {targetHeight} px
                 </div>
@@ -604,7 +607,7 @@ export default function PhotoSignResizer() {
 
             {/* Right Sidebar (Settings) - 1/4 width */}
             <aside className="w-full lg:w-1/4 shrink-0 bg-surface border-l border-border flex flex-col shadow-sm order-2 overflow-hidden h-auto lg:h-full">
-                <div className="p-5 space-y-6 overflow-y-auto flex-1 scrollbar-hide">
+                <div className="p-3 space-y-3 overflow-y-auto overscroll-contain flex-1">
                   <div className="space-y-4">
                     <h3 className="font-bold text-lg flex items-center gap-2 text-text-primary">
                       <Settings className="w-5 h-5 text-accent" /> Presets
@@ -754,8 +757,6 @@ export default function PhotoSignResizer() {
                       For best results, upload a high-resolution photo. The tool will automatically handle the compression to meet your KB limit.
                     </p>
                   </div>
-
-                  <RelatedTools currentToolId="photo-sign-resizer" />
 
                   <div className="pt-6 border-t border-border/50 space-y-3">
                     <button

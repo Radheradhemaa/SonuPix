@@ -1,7 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Download, Image as ImageIcon, X, Settings, Plus, Undo, Redo, ZoomIn, ZoomOut, Type, Droplet, Square, Box, Layers, RotateCcw } from 'lucide-react';
 import ToolLayout from '../components/tool-system/ToolLayout';
-import RelatedTools from '../components/tool-system/RelatedTools';
 
 interface SvgFile {
   id: string;
@@ -788,8 +787,7 @@ export default function SvgToPngConverter() {
                     )}
                   </div>
                 </div>
-                
-                <RelatedTools currentToolId="svg-to-png" />
+
               </div>
 
               <div className="sidebar-actions">

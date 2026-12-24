@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useToolWindowMode } from '../contexts/FocusModeContext';
+import PreviewZoomBar from '../components/tool-system/PreviewZoomBar';
 import {
   Bold,
   CheckCircle2,
@@ -246,6 +248,7 @@ export default function WatermarkAdder() {
   const [jpegQuality, setJpegQuality] = useState(92);
   const [exporting, setExporting] = useState(false);
   const [isDraggingBase, setIsDraggingBase] = useState(false);
+  const [previewZoom, setPreviewZoom] = useState(1);
 
   const previewCanvasRef = useRef<HTMLCanvasElement>(null);
   const layerBoxesRef = useRef<Record<string, { cx: number; cy: number; w: number; h: number }>>({});
@@ -422,6 +425,7 @@ export default function WatermarkAdder() {
   };
 
   const activeBase = baseImages[activeImageIdx] || baseImages[0] || null;
+  useToolWindowMode(Boolean(activeBase));
   const activeLayer = layers.find((l) => l.id === selectedLayerId) || layers[0] || null;
 
   useEffect(() => {
@@ -589,7 +593,7 @@ export default function WatermarkAdder() {
   };
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-3 sm:space-y-4">
       {!activeBase ? (
         <div
           onDragOver={(e) => {
@@ -635,9 +639,9 @@ export default function WatermarkAdder() {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
-          {/* Left Studio Controls */}
-          <div className="lg:col-span-5 bg-surface border border-border rounded-2xl p-4 sm:p-5 space-y-4 shadow-sm order-2 lg:order-1">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-start">
+          {/* Right Studio Controls (Scrollable) */}
+          <div className="lg:col-span-5 xl:col-span-4 bg-surface border border-border rounded-xl p-3 sm:p-4 space-y-3 shadow-sm order-2 lg:order-2 settings-scroll-pane">
             {/* Add Watermark Layer Buttons */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
@@ -1166,8 +1170,8 @@ export default function WatermarkAdder() {
             </div>
           </div>
 
-          {/* Right Live Interactive Canvas */}
-          <div className="lg:col-span-7 bg-surface border border-border rounded-2xl p-4 sm:p-5 flex flex-col gap-3 shadow-sm order-1 lg:order-2">
+          {/* Left Live Interactive Canvas (Pinned) */}
+          <div className="lg:col-span-7 xl:col-span-8 bg-surface border border-border rounded-xl p-3 flex flex-col gap-2.5 shadow-sm order-1 lg:order-1 preview-sticky-pane">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold text-text-secondary flex items-center gap-1.5">
                 <Move className="w-3.5 h-3.5 text-accent" />
@@ -1175,8 +1179,8 @@ export default function WatermarkAdder() {
                 {activeBase.img.naturalHeight} px
               </span>
 
-              <div className="flex items-center gap-2">
-                <label className="btn bs px-3 py-1.5 text-xs gap-1 cursor-pointer">
+              <div className="flex items-center gap-1.5">
+                <label className="btn bs px-2.5 py-1 text-xs gap-1 cursor-pointer">
                   <ImagePlus className="w-3.5 h-3.5" /> + Add Photo
                   <input
                     type="file"
@@ -1195,16 +1199,19 @@ export default function WatermarkAdder() {
                     baseImages.forEach((b) => URL.revokeObjectURL(b.url));
                     setBaseImages([]);
                     setActiveImageIdx(0);
+                    setPreviewZoom(1);
                   }}
-                  className="btn bs px-3 py-1.5 text-xs text-red-500 gap-1"
+                  className="btn bs px-2.5 py-1 text-xs text-red-500 gap-1"
                 >
                   <Trash2 className="w-3.5 h-3.5" /> Clear
                 </button>
               </div>
             </div>
 
+            <PreviewZoomBar zoom={previewZoom} onZoomChange={setPreviewZoom} />
+
             <div
-              className="flex-1 flex items-center justify-center rounded-xl p-3 sm:p-4 min-h-[340px] border border-border overflow-hidden"
+              className="flex-1 overflow-auto flex items-start justify-center rounded-xl p-2.5 min-h-[260px] max-h-[calc(100dvh-13rem)] border border-border"
               style={{
                 backgroundImage:
                   'linear-gradient(45deg, #e5e7eb 25%, transparent 25%), linear-gradient(-45deg, #e5e7eb 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #e5e7eb 75%), linear-gradient(-45deg, transparent 75%, #e5e7eb 75%)',
@@ -1218,7 +1225,11 @@ export default function WatermarkAdder() {
                 onPointerMove={handleCanvasPointerMove}
                 onPointerUp={handleCanvasPointerUp}
                 onPointerCancel={handleCanvasPointerUp}
-                className="max-w-full max-h-[540px] w-auto h-auto rounded shadow-xl cursor-move touch-none"
+                style={{
+                  transform: `scale(${previewZoom})`,
+                  transformOrigin: 'top center',
+                }}
+                className="max-w-full max-h-[420px] w-auto h-auto rounded shadow-xl cursor-move touch-none transition-transform duration-150"
               />
             </div>
 

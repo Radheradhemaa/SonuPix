@@ -6,7 +6,6 @@ import Home from './pages/Home';
 import ToolPage from './pages/ToolPage';
 import ScrollToTop from './components/ScrollToTop';
 import { FocusModeProvider } from './contexts/FocusModeContext';
-import { categories } from './data/tools';
 
 function lazyRoute<T extends ComponentType<any>>(factory: () => Promise<{ default: T }>) {
   return lazy(async () => {
@@ -25,8 +24,6 @@ const About = lazyRoute(() => import('./pages/About'));
 const Contact = lazyRoute(() => import('./pages/Contact'));
 const Privacy = lazyRoute(() => import('./pages/Privacy'));
 const Terms = lazyRoute(() => import('./pages/Terms'));
-const Blog = lazyRoute(() => import('./pages/Blog'));
-const BlogPost = lazyRoute(() => import('./pages/BlogPost'));
 const Disclaimer = lazyRoute(() => import('./pages/Disclaimer'));
 
 interface AppErrorBoundaryState {
@@ -78,27 +75,13 @@ export default function App() {
             <Routes>
               <Route path="/" element={<Layout />}>
                 <Route index element={<Home />} />
-                {categories.map((cat) => (
-                  <Route
-                    key={cat.id}
-                    path={cat.id}
-                    element={<Home categoryProp={cat.id} />}
-                  />
-                ))}
-                {categories.map((cat) => (
-                  <Route
-                    key={`${cat.id}-tools`}
-                    path={`${cat.id}-tools`}
-                    element={<Home categoryProp={cat.id} />}
-                  />
-                ))}
+                <Route path="image" element={<Home />} />
+                <Route path="image-tools" element={<Home />} />
                 <Route path="about" element={<About />} />
                 <Route path="contact" element={<Contact />} />
                 <Route path="privacy" element={<Privacy />} />
                 <Route path="terms" element={<Terms />} />
                 <Route path="disclaimer" element={<Disclaimer />} />
-                <Route path="blog" element={<Blog />} />
-                <Route path="blog/:id" element={<BlogPost />} />
                 <Route path="tool/:id" element={<ToolPage />} />
                 <Route path=":id" element={<ToolPage />} />
                 <Route path="*" element={<ToolPage />} />

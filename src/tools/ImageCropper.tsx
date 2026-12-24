@@ -4,7 +4,7 @@ import 'react-image-crop/dist/ReactCrop.css';
 import { Download, Settings, RefreshCw, Crop as CropIcon, Trash2, CheckCircle2, AlertCircle, Plus, ChevronLeft, ChevronRight, X, Layers } from 'lucide-react';
 import JSZip from 'jszip';
 import ToolLayout from '../components/tool-system/ToolLayout';
-import RelatedTools from '../components/tool-system/RelatedTools';
+import PreviewZoomBar from '../components/tool-system/PreviewZoomBar';
 
 interface ProcessedImage {
   file: File;
@@ -279,8 +279,12 @@ export default function ImageCropper() {
                 </div>
               </div>
 
+              <div className="px-2.5 pt-2 shrink-0">
+                <PreviewZoomBar zoom={zoom} onZoomChange={setZoom} min={0.5} max={3} step={0.25} />
+              </div>
+
               {/* Main Working Area */}
-              <div className="flex-1 relative overflow-auto flex flex-col items-center justify-center p-4 lg:p-8">
+              <div className="flex-1 min-h-0 relative overflow-auto flex flex-col items-center justify-center p-2 sm:p-3">
                 {currentImage && (
                   <div className="w-full h-full flex items-center justify-center min-h-0">
                     {currentImage.output ? (
@@ -352,7 +356,7 @@ export default function ImageCropper() {
 
             {/* Right Settings Panel */}
             <aside className="w-full lg:w-1/4 shrink-0 bg-surface border-l border-border flex flex-col shadow-sm overflow-hidden h-auto lg:h-full">
-              <div className="p-6 space-y-6 overflow-y-auto scrollbar-hide flex-1">
+              <div className="p-3 space-y-3 overflow-y-auto overscroll-contain flex-1">
                 <div className="space-y-4">
                   <h3 className="font-black text-[10px] uppercase tracking-widest flex items-center gap-2 text-text-muted">
                     <Settings className="w-4 h-4 text-accent" /> Crop Settings
@@ -426,8 +430,6 @@ export default function ImageCropper() {
                     </div>
                   </div>
                 </div>
-
-                <RelatedTools currentToolId="image-cropper" />
 
                 <div className="pt-6 border-t border-border/50 flex flex-col gap-3">
                   <button

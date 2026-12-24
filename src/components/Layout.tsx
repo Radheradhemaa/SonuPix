@@ -1,28 +1,36 @@
 import { useState, useEffect, useRef, useMemo, Suspense } from 'react';
-import { Link, Outlet, useLocation, useSearchParams } from 'react-router-dom';
-import { Search, Moon, Sun, Menu, X, Heart, Wrench, History, Trash2, ArrowUpRight } from 'lucide-react';
-import { Helmet } from 'react-helmet-async';
-import { categories, tools } from '../data/tools';
-import { useFocusMode } from '../contexts/FocusModeContext';
+import { Link, Outlet, useLocation } from 'react-router-dom';
 import {
-  clearRecentTools,
-  getRecentTools,
-  recordRecentTool,
-  subscribeRecentTools,
-  type RecentToolItem,
-} from '../utils/recentTools';
+  Search,
+  Moon,
+  Sun,
+  Menu,
+  X,
+  ChevronDown,
+  Home as HomeIcon,
+  Image as ImageIcon,
+} from 'lucide-react';
+import { Helmet } from 'react-helmet-async';
+import { tools } from '../data/tools';
 import { prefetchToolChunk } from '../utils/toolPrefetch';
 import LanguageSelector from './LanguageSelector';
+import PWAInstallButton from './PWAInstallButton';
+import OfflineIndicator from './OfflineIndicator';
+import { useFocusMode } from '../contexts/FocusModeContext';
 
-const CATEGORY_ID_SET = new Set(categories.map((c) => c.id));
-const CATEGORY_NAME_MAP = new Map(categories.map((c) => [c.id, c.name]));
+export interface LayoutOutletContext {
+  openSidebar: () => void;
+  isDark: boolean;
+  toggleTheme: () => void;
+  isFreshToolWindow: boolean;
+}
 
 const RouteSkeleton = () => (
-  <div className="max-w-[1380px] mx-auto px-2.5 sm:px-6 lg:px-8 py-6">
-    <div className="bg-surface border border-border rounded-xl p-6 space-y-4 animate-pulse">
-      <div className="h-6 w-48 bg-bg-secondary rounded-lg" />
-      <div className="h-4 w-80 max-w-full bg-bg-secondary rounded-lg" />
-      <div className="h-48 w-full bg-bg-secondary/70 rounded-xl mt-4" />
+  <div className="p-3 sm:p-4">
+    <div className="bg-surface border border-border rounded-xl p-5 space-y-3 animate-pulse">
+      <div className="h-5 w-44 bg-bg-secondary rounded-md" />
+      <div className="h-3.5 w-72 max-w-full bg-bg-secondary rounded-md" />
+      <div className="h-44 w-full bg-bg-secondary/70 rounded-lg mt-3" />
     </div>
   </div>
 );
@@ -30,30 +38,26 @@ const RouteSkeleton = () => (
 export default function Layout() {
   const [isDark, setIsDark] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
-  const [isRecentOpen, setIsRecentOpen] = useState(false);
-  const [isMobileRecentOpen, setIsMobileRecentOpen] = useState(false);
-  const [recentTools, setRecentTools] = useState<RecentToolItem[]>(() => getRecentTools());
-  const desktopRecentRef = useRef<HTMLDivElement>(null);
+  const [sidebarFilter, setSidebarFilter] = useState('');
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isImageMenuExpanded, setIsImageMenuExpanded] = useState(true);
+  const desktopSearchRef = useRef<HTMLDivElement>(null);
   const location = useLocation();
-  const [searchParams] = useSearchParams();
+
+  const { isFocusMode } = useFocusMode();
   const pathSlug = location.pathname.replace(/^\//, '').replace(/\/$/, '').toLowerCase();
   const resolvedSlug = pathSlug.startsWith('tool/') ? pathSlug.slice(5) : pathSlug;
-  const categorySlug = pathSlug.endsWith('-tools') ? pathSlug.slice(0, -6) : pathSlug;
-  const isCategoryPath = CATEGORY_ID_SET.has(categorySlug);
-  const currentTool = tools.find(t => t.id.toLowerCase() === (resolvedSlug === 'pdf-to-text' ? 'pdf-to-word' : resolvedSlug));
-  const activeCategory = isCategoryPath ? categorySlug : currentTool ? currentTool.c : (searchParams.get('c') || 'all');
-  const { isFocusMode } = useFocusMode();
-  const isStaticPage = ['about', 'contact', 'privacy', 'terms', 'disclaimer', 'blog'].includes(pathSlug) || pathSlug.startsWith('blog/');
-  const isStandaloneToolView = resolvedSlug === 'passport-photo-maker';
-  const showGlobalChrome = !isFocusMode && !isStandaloneToolView;
-  const showCategoryNav = showGlobalChrome && !isStaticPage;
+  const currentTool = tools.find((t) => t.id.toLowerCase() === resolvedSlug);
+  const isHomeRoute = pathSlug === '' || pathSlug === 'image' || pathSlug === 'image-tools';
+  const isFreshToolWindow = Boolean(currentTool) && isFocusMode;
 
   useEffect(() => {
     try {
       const savedTheme = localStorage.getItem('sonupix-dk');
-      if (savedTheme === 'true' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+      if (
+        savedTheme === 'true' ||
+        (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)
+      ) {
         setIsDark(true);
         document.documentElement.classList.add('dark');
       }
@@ -63,33 +67,21 @@ export default function Layout() {
   }, []);
 
   useEffect(() => {
-    setIsMobileSearchOpen(false);
-    setIsMobileRecentOpen(false);
-    setIsRecentOpen(false);
-    setIsMenuOpen(false);
+    setIsSidebarOpen(false);
+    setSearchQuery('');
   }, [location.pathname, location.search]);
 
   useEffect(() => {
-    return subscribeRecentTools(() => {
-      setRecentTools(getRecentTools());
-    });
-  }, []);
-
-  useEffect(() => {
-    if (currentTool?.id) {
-      recordRecentTool(currentTool.id);
-    }
-  }, [currentTool?.id]);
-
-  useEffect(() => {
-    if (!isRecentOpen) return;
     const handleOutside = (e: MouseEvent) => {
-      if (desktopRecentRef.current && !desktopRecentRef.current.contains(e.target as Node)) {
-        setIsRecentOpen(false);
+      if (desktopSearchRef.current && !desktopSearchRef.current.contains(e.target as Node)) {
+        setSearchQuery('');
       }
     };
     const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsRecentOpen(false);
+      if (e.key === 'Escape') {
+        setSearchQuery('');
+        setIsSidebarOpen(false);
+      }
     };
     document.addEventListener('mousedown', handleOutside);
     document.addEventListener('keydown', handleEsc);
@@ -97,12 +89,12 @@ export default function Layout() {
       document.removeEventListener('mousedown', handleOutside);
       document.removeEventListener('keydown', handleEsc);
     };
-  }, [isRecentOpen]);
+  }, []);
 
   const toggleTheme = () => {
     const nextDark = !isDark;
     setIsDark(nextDark);
-    document.documentElement.classList.toggle('dark');
+    document.documentElement.classList.toggle('dark', nextDark);
     try {
       localStorage.setItem('sonupix-dk', nextDark.toString());
     } catch {
@@ -110,7 +102,7 @@ export default function Layout() {
     }
   };
 
-  const filteredTools = useMemo(() => {
+  const filteredSearchTools = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return [];
     return tools.filter(
@@ -118,360 +110,237 @@ export default function Layout() {
     );
   }, [searchQuery]);
 
+  const filteredSidebarTools = useMemo(() => {
+    const q = sidebarFilter.trim().toLowerCase();
+    if (!q) return tools;
+    return tools.filter(
+      (t) => t.n.toLowerCase().includes(q) || t.d.toLowerCase().includes(q)
+    );
+  }, [sidebarFilter]);
+
   const organizationSchema = {
-    "@context": "https://schema.org",
-    "@type": "Organization",
-    "name": "SonuPix Multi Tool Hub",
-    "alternateName": [
-      "SonuPix",
-      "SonuPix Tools",
-      "www.sonupix.com"
-    ],
-    "url": "https://www.sonupix.com/",
-    "email": "support@sonupix.com",
-    "logo": "https://www.sonupix.com/assets/aistudio/SonuPix_Camera_Wordmark_Logo_cec453f3.png",
-    "sameAs": []
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name: 'SonuPix',
+    url: 'https://www.sonupix.com/',
+    logo: 'https://www.sonupix.com/assets/aistudio/SonuPix_Camera_Wordmark_Logo_cec453f3.png',
   };
 
-  return (
-    <div className={`min-h-screen flex flex-col transition-all duration-500 ${isFocusMode ? 'bg-bg-primary' : ''}`}>
-      <Helmet>
-        <script type="application/ld+json">
-          {JSON.stringify(organizationSchema)}
-        </script>
-      </Helmet>
-      
-      {/* Header */}
-      {showGlobalChrome && (
-        <header className="sticky top-0 z-[70] bg-white/95 dark:bg-surface/90 backdrop-blur-md border-b border-border shadow-sm">
-          <div className="max-w-[1380px] mx-auto px-2.5 sm:px-6 lg:px-8 h-12 sm:h-14 md:h-16 flex items-center justify-between gap-2 md:gap-8">
-            <Link to="/" className="flex items-center group shrink-0" onClick={() => setSearchQuery('')} aria-label="SonuPix Home">
-              <img
-                src="/logo-header.webp"
-                alt="SonuPix"
-                width={144}
-                height={48}
-                fetchPriority="high"
-                decoding="async"
-                className="h-9 sm:h-11 md:h-12 w-auto object-contain select-none transition-transform duration-200 group-hover:scale-[1.02]"
+  const outletContext: LayoutOutletContext = {
+    openSidebar: () => {
+      setIsImageMenuExpanded(true);
+      setIsSidebarOpen(true);
+    },
+    isDark,
+    toggleTheme,
+    isFreshToolWindow,
+  };
+
+  const SidebarContent = (
+    <div className="flex flex-col h-full min-h-0">
+      <div className="p-2.5 space-y-1 flex-1 overflow-y-auto">
+        <Link
+          to="/"
+          className={`flex items-center gap-2 px-2.5 py-2 rounded-lg text-[13px] font-semibold transition-colors whitespace-nowrap ${
+            isHomeRoute
+              ? 'bg-accent/10 text-accent'
+              : 'text-text-secondary hover:bg-bg-secondary hover:text-text-primary'
+          }`}
+        >
+          <HomeIcon className="w-3.5 h-3.5 shrink-0" />
+          <span>Home</span>
+        </Link>
+
+        {/* Collapsible Vertical Image Tools Menu */}
+        <div className="pt-0.5">
+          <button
+            type="button"
+            onClick={() => setIsImageMenuExpanded((prev) => !prev)}
+            aria-expanded={isImageMenuExpanded}
+            className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+              isImageMenuExpanded || currentTool
+                ? 'bg-bg-secondary text-text-primary'
+                : 'text-text-secondary hover:bg-bg-secondary hover:text-text-primary'
+            }`}
+          >
+            <span className="flex items-center gap-2 min-w-0">
+              <ImageIcon className="w-3.5 h-3.5 text-accent shrink-0" />
+              <span className="truncate">Image Tools</span>
+            </span>
+            <span className="flex items-center gap-1 shrink-0">
+              <span className="font-mono tabular-nums text-[10px] font-semibold text-text-muted">
+                {tools.length}
+              </span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 text-text-muted transition-transform duration-200 ${
+                  isImageMenuExpanded ? 'rotate-180' : ''
+                }`}
               />
-            </Link>
+            </span>
+          </button>
 
-            <div className="flex-1 max-w-2xl hidden md:flex items-center gap-2">
-              <div className="flex-1 relative">
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted w-5 h-5" />
-                  <input
-                    type="text"
-                    placeholder="Search 100+ tools..."
-                    value={searchQuery}
-                    onChange={(e) => {
-                      setSearchQuery(e.target.value);
-                      if (e.target.value) setIsRecentOpen(false);
-                    }}
-                    className="w-full bg-bg-secondary/50 hover:bg-bg-secondary border border-border rounded-full py-2.5 pl-10 pr-4 focus:outline-none focus:ring-2 focus:ring-accent/50 focus:bg-surface transition-all shadow-sm"
-                  />
-                </div>
-                {searchQuery && (
-                  <div className="absolute top-full mt-2 w-full bg-surface border border-border rounded-xl shadow-lg overflow-hidden max-h-96 overflow-y-auto z-[80]">
-                    {filteredTools.length > 0 ? (
-                      filteredTools.map(tool => (
-                        <Link
-                          key={tool.id}
-                          to={`/${tool.id}`}
-                          onPointerEnter={() => prefetchToolChunk(tool.id, tool.c)}
-                          onTouchStart={() => prefetchToolChunk(tool.id, tool.c)}
-                          onClick={() => setSearchQuery('')}
-                          className="flex items-center gap-3 p-3 hover:bg-bg-secondary transition-colors border-b border-border last:border-0"
-                        >
-                          <span className="text-2xl">{tool.i}</span>
-                          <div>
-                            <div className="font-semibold text-text-primary">{tool.n}</div>
-                            <div className="text-xs text-text-muted">{tool.d}</div>
-                          </div>
-                        </Link>
-                      ))
-                    ) : (
-                      <div className="p-4 text-center text-text-muted">No tools found.</div>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* Recently Used Tools Button beside Search */}
-              <div className="relative shrink-0" ref={desktopRecentRef}>
-                <button
-                  type="button"
-                  onClick={() => setIsRecentOpen(prev => !prev)}
-                  aria-expanded={isRecentOpen}
-                  aria-label="Recently used tools"
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-full border text-xs font-semibold transition-all shadow-sm whitespace-nowrap ${
-                    isRecentOpen
-                      ? 'border-accent bg-accent text-white'
-                      : 'border-border bg-bg-secondary/60 hover:bg-bg-secondary hover:border-accent/50 text-text-primary'
-                  }`}
-                >
-                  <History className={`w-4 h-4 shrink-0 ${isRecentOpen ? 'text-white' : 'text-accent'}`} />
-                  <span>Recently Used</span>
-                  {recentTools.length > 0 && (
-                    <span
-                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${
-                        isRecentOpen ? 'bg-white/20 text-white' : 'bg-accent/15 text-accent'
-                      }`}
-                    >
-                      {recentTools.length}
-                    </span>
-                  )}
-                </button>
-
-                {isRecentOpen && (
-                  <div className="absolute right-0 top-full mt-2 w-80 bg-surface border border-border rounded-2xl shadow-xl overflow-hidden z-[80]">
-                    <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-border bg-bg-secondary/40">
-                      <span className="text-xs font-bold text-text-primary flex items-center gap-1.5">
-                        <History className="w-3.5 h-3.5 text-accent" /> Recently Used Tools
-                      </span>
-                      {recentTools.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={clearRecentTools}
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-text-muted hover:text-red-500 transition-colors"
-                        >
-                          <Trash2 className="w-3 h-3" /> Clear
-                        </button>
-                      )}
-                    </div>
-                    <div className="max-h-80 overflow-y-auto divide-y divide-border/70">
-                      {recentTools.length > 0 ? (
-                        recentTools.map(rt => {
-                          const catName = CATEGORY_NAME_MAP.get(rt.c) || rt.c;
-                          return (
-                            <Link
-                              key={rt.id}
-                              to={`/${rt.id}`}
-                              onPointerEnter={() => prefetchToolChunk(rt.id, rt.c)}
-                              onTouchStart={() => prefetchToolChunk(rt.id, rt.c)}
-                              onClick={() => setIsRecentOpen(false)}
-                              className="flex items-center gap-2.5 p-2.5 hover:bg-bg-secondary/70 transition-colors group"
-                            >
-                              <div
-                                className="w-8 h-8 rounded-lg flex items-center justify-center text-base shrink-0"
-                                style={{ backgroundColor: rt.b }}
-                              >
-                                {rt.i}
-                              </div>
-                              <div className="flex-1 min-w-0">
-                                <div className="font-semibold text-xs text-text-primary group-hover:text-accent transition-colors truncate">
-                                  {rt.n}
-                                </div>
-                                <div className="text-[11px] text-text-muted truncate">{catName}</div>
-                              </div>
-                              <ArrowUpRight className="w-3.5 h-3.5 text-text-muted group-hover:text-accent shrink-0" />
-                            </Link>
-                          );
-                        })
-                      ) : (
-                        <div className="p-5 text-center text-xs text-text-muted">
-                          No recently used tools yet. Open any tool and it will appear here.
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1.5 sm:gap-3.5 shrink-0">
-              <Link to="/blog" className="text-sm font-medium text-text-secondary hover:text-accent transition-colors hidden sm:block">
-                Blog
-              </Link>
-              <div className="hidden sm:block">
-                <LanguageSelector />
-              </div>
-              <div className="sm:hidden">
-                <LanguageSelector compact />
-              </div>
-              <div className="flex items-center gap-0.5 sm:gap-2">
-                <button
-                  type="button"
-                  className="md:hidden p-1.5 rounded-full hover:bg-bg-secondary text-text-secondary transition-colors"
-                  onClick={() => {
-                    setIsMenuOpen(false);
-                    setIsMobileRecentOpen(false);
-                    setIsMobileSearchOpen(prev => !prev);
-                  }}
-                  aria-label="Search tools"
-                  aria-expanded={isMobileSearchOpen}
-                >
-                  {isMobileSearchOpen ? <X className="w-4 h-4" /> : <Search className="w-4 h-4" />}
-                </button>
-                <button
-                  type="button"
-                  className="md:hidden relative p-1.5 rounded-full hover:bg-bg-secondary text-text-secondary transition-colors"
-                  onClick={() => {
-                    setIsMenuOpen(false);
-                    setIsMobileSearchOpen(false);
-                    setIsMobileRecentOpen(prev => !prev);
-                  }}
-                  aria-label="Recently used tools"
-                  aria-expanded={isMobileRecentOpen}
-                  title="Recently Used Tools"
-                >
-                  {isMobileRecentOpen ? <X className="w-4 h-4" /> : <History className="w-4 h-4" />}
-                  {!isMobileRecentOpen && recentTools.length > 0 && (
-                    <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-accent" />
-                  )}
-                </button>
-                <button
-                  onClick={toggleTheme}
-                  className="p-1.5 sm:p-2 rounded-full hover:bg-bg-secondary text-text-secondary transition-colors"
-                  aria-label="Toggle Dark Mode"
-                >
-                  {isDark ? <Sun className="w-4 h-4 sm:w-5 sm:h-5" /> : <Moon className="w-4 h-4 sm:w-5 sm:h-5" />}
-                </button>
-                <button
-                  className="md:hidden p-1.5 rounded-full hover:bg-bg-secondary text-text-secondary transition-colors"
-                  onClick={() => {
-                    setIsMobileSearchOpen(false);
-                    setIsMobileRecentOpen(false);
-                    setIsMenuOpen(!isMenuOpen);
-                  }}
-                  aria-label="Toggle Menu"
-                >
-                  {isMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Expandable Mobile Header Search */}
-          {isMobileSearchOpen && (
-            <div className="md:hidden px-2.5 pb-2.5 pt-1 border-t border-border/60 bg-surface">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted w-4 h-4 pointer-events-none" />
+          {isImageMenuExpanded && (
+            <div className="mt-1.5 space-y-1 pl-0.5">
+              {/* Compact sidebar filter */}
+              <div className="relative px-0.5 pb-1">
+                <Search className="w-3 h-3 text-text-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
-                  inputMode="search"
-                  autoFocus
-                  placeholder="Search 100+ tools..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full min-h-[42px] bg-bg-secondary/60 border border-border rounded-xl py-2 pl-9 pr-9 text-base text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-accent/40 focus:bg-surface transition-all"
+                  value={sidebarFilter}
+                  onChange={(e) => setSidebarFilter(e.target.value)}
+                  placeholder="Filter tools..."
+                  aria-label="Filter image tools"
+                  className="w-full h-7.5 pl-7 pr-6 rounded-md bg-bg border border-border text-[11px] text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-accent/40 focus:border-accent"
                 />
-                {searchQuery && (
+                {sidebarFilter && (
                   <button
                     type="button"
-                    onClick={() => setSearchQuery('')}
-                    aria-label="Clear search"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-full text-text-muted hover:text-text-primary"
+                    onClick={() => setSidebarFilter('')}
+                    aria-label="Clear filter"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-text-muted hover:text-text-primary"
                   >
-                    <X className="w-4 h-4" />
+                    <X className="w-3 h-3" />
                   </button>
                 )}
               </div>
-              {searchQuery && (
-                <div className="mt-1.5 bg-surface border border-border rounded-xl shadow-lg max-h-64 overflow-y-auto">
-                  {filteredTools.length > 0 ? (
-                    filteredTools.slice(0, 12).map(tool => (
+
+              {/* Compact vertical tool list */}
+              <nav aria-label="Image tools list" className="space-y-0.5">
+                {filteredSidebarTools.length > 0 ? (
+                  filteredSidebarTools.map((tool) => {
+                    const isActive = currentTool?.id === tool.id;
+                    return (
                       <Link
                         key={tool.id}
                         to={`/${tool.id}`}
-                        onClick={() => { setSearchQuery(''); setIsMobileSearchOpen(false); }}
-                        className="flex items-center gap-2.5 p-2.5 hover:bg-bg-secondary border-b border-border last:border-0"
+                        onPointerEnter={() => prefetchToolChunk(tool.id)}
+                        onTouchStart={() => prefetchToolChunk(tool.id)}
+                        className={`flex items-center gap-2 px-2 py-1.5 rounded-md text-xs transition-colors min-h-[34px] ${
+                          isActive
+                            ? 'bg-accent text-white font-semibold'
+                            : 'text-text-secondary hover:bg-bg-secondary hover:text-text-primary font-medium'
+                        }`}
                       >
-                        <span className="text-lg">{tool.i}</span>
-                        <div className="min-w-0">
-                          <div className="font-semibold text-xs text-text-primary truncate">{tool.n}</div>
-                          <div className="text-[11px] text-text-muted truncate">{tool.d}</div>
-                        </div>
-                      </Link>
-                    ))
-                  ) : (
-                    <div className="p-3 text-center text-xs text-text-muted">No tools found.</div>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Expandable Mobile Recently Used Drawer */}
-          {isMobileRecentOpen && (
-            <div className="md:hidden px-2.5 pb-2.5 pt-2 border-t border-border/60 bg-surface">
-              <div className="flex items-center justify-between mb-1.5 px-1">
-                <span className="text-xs font-bold text-text-primary flex items-center gap-1.5">
-                  <History className="w-3.5 h-3.5 text-accent" /> Recently Used Tools
-                </span>
-                {recentTools.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={clearRecentTools}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-text-muted hover:text-red-500"
-                  >
-                    <Trash2 className="w-3 h-3" /> Clear
-                  </button>
-                )}
-              </div>
-              <div className="bg-bg-secondary/35 border border-border rounded-xl max-h-64 overflow-y-auto divide-y divide-border/70">
-                {recentTools.length > 0 ? (
-                  recentTools.map(rt => {
-                    const catName = categories.find(c => c.id === rt.c)?.name || rt.c;
-                    return (
-                      <Link
-                        key={rt.id}
-                        to={`/${rt.id}`}
-                        onClick={() => setIsMobileRecentOpen(false)}
-                        className="flex items-center gap-2.5 p-2.5 hover:bg-bg-secondary transition-colors"
-                      >
-                        <div
-                          className="w-7 h-7 rounded-lg flex items-center justify-center text-sm shrink-0"
-                          style={{ backgroundColor: rt.b }}
+                        <span
+                          className={`w-5.5 h-5.5 rounded flex items-center justify-center text-[11px] shrink-0 ${
+                            isActive ? 'bg-white/20' : 'bg-bg-secondary dark:bg-bg'
+                          }`}
                         >
-                          {rt.i}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="font-semibold text-xs text-text-primary truncate">{rt.n}</div>
-                          <div className="text-[10px] text-text-muted truncate">{catName}</div>
-                        </div>
-                        <ArrowUpRight className="w-3.5 h-3.5 text-text-muted shrink-0" />
+                          {tool.i}
+                        </span>
+                        <span className="truncate">{tool.n}</span>
                       </Link>
                     );
                   })
                 ) : (
-                  <div className="p-4 text-center text-xs text-text-muted">
-                    No recently used tools yet. Open any tool to see it here.
+                  <div className="px-2 py-3 text-[11px] text-text-muted text-center">
+                    No matching image tools.
                   </div>
                 )}
-              </div>
+              </nav>
             </div>
           )}
-        </header>
-      )}
+        </div>
+      </div>
 
-      {/* Mobile Menu */}
-      {showGlobalChrome && isMenuOpen && (
-        <div className="md:hidden fixed inset-0 z-[60] bg-surface pt-14 px-3 pb-5 overflow-y-auto">
-          <div className="flex flex-col gap-3.5">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted w-4 h-4" />
+      {/* Subtle App Footer inside Sidebar */}
+      <div className="px-2.5 py-2 border-t border-border space-y-1.5 shrink-0 bg-surface">
+        <nav aria-label="Legal" className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-[10px] font-medium text-text-muted">
+          <Link to="/about" className="hover:text-text-primary transition-colors">About</Link>
+          <Link to="/contact" className="hover:text-text-primary transition-colors">Contact</Link>
+          <Link to="/privacy" className="hover:text-text-primary transition-colors">Privacy</Link>
+          <Link to="/terms" className="hover:text-text-primary transition-colors">Terms</Link>
+          <Link to="/disclaimer" className="hover:text-text-primary transition-colors">Disclaimer</Link>
+        </nav>
+        <p className="text-[10px] text-text-muted">
+          &copy; {new Date().getFullYear()} SonuPix
+        </p>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-[100dvh] flex flex-col bg-bg text-text-primary">
+      <Helmet>
+        <script type="application/ld+json">{JSON.stringify(organizationSchema)}</script>
+      </Helmet>
+
+      {/* Compact Sticky App Header (hidden in fresh full-space tool window without unmounting Outlet) */}
+      <header
+        className={
+          isFreshToolWindow
+            ? 'hidden'
+            : 'sticky top-0 z-[70] h-13 sm:h-14 bg-surface/95 backdrop-blur-md border-b border-border shrink-0'
+        }
+      >
+        <div className="h-full px-2.5 sm:px-4 flex items-center justify-between gap-2 sm:gap-3">
+          {/* Left: Mobile drawer button + Brand Logo (unchanged) */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsSidebarOpen((prev) => !prev)}
+              className="lg:hidden w-9 h-9 inline-flex items-center justify-center rounded-lg text-text-secondary hover:bg-bg-secondary hover:text-text-primary transition-colors"
+              aria-label="Open Image Tools menu"
+              aria-expanded={isSidebarOpen}
+            >
+              {isSidebarOpen ? <X className="w-4.5 h-4.5" /> : <Menu className="w-4.5 h-4.5" />}
+            </button>
+            <Link
+              to="/"
+              className="flex items-center shrink-0"
+              onClick={() => setSearchQuery('')}
+              aria-label="SonuPix Home"
+            >
+              <img
+                src="/logo-header.webp"
+                alt="SonuPix"
+                width={132}
+                height={44}
+                fetchPriority="high"
+                decoding="async"
+                className="h-8 sm:h-9 w-auto object-contain select-none"
+              />
+            </Link>
+          </div>
+
+          {/* Center: Compact Desktop Search */}
+          <div className="hidden md:flex flex-1 max-w-sm items-center" ref={desktopSearchRef}>
+            <div className="relative flex-1">
+              <Search className="w-3.5 h-3.5 text-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
-                placeholder="Search 100+ tools..."
+                placeholder={`Search ${tools.length} image tools...`}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-bg-secondary/60 border border-border rounded-xl py-2 pl-9 pr-3 text-sm focus:outline-none focus:ring-2 focus:ring-accent/50 focus:bg-surface transition-all"
+                className="w-full h-8.5 pl-8 pr-7 rounded-lg bg-bg-secondary/70 border border-border text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-accent/40 focus:bg-surface transition-colors"
               />
               {searchQuery && (
-                <div className="mt-1.5 bg-surface border border-border rounded-xl shadow-md max-h-60 overflow-y-auto">
-                  {filteredTools.length > 0 ? (
-                    filteredTools.slice(0, 12).map(tool => (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Clear search"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-text-muted hover:text-text-primary"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              )}
+
+              {searchQuery && (
+                <div className="absolute top-full mt-1.5 left-0 right-0 bg-surface border border-border rounded-xl shadow-lg max-h-72 overflow-y-auto z-[90]">
+                  {filteredSearchTools.length > 0 ? (
+                    filteredSearchTools.map((tool) => (
                       <Link
                         key={tool.id}
                         to={`/${tool.id}`}
-                        onClick={() => { setSearchQuery(''); setIsMenuOpen(false); }}
-                        className="flex items-center gap-2.5 p-2.5 hover:bg-bg-secondary border-b border-border last:border-0"
+                        onPointerEnter={() => prefetchToolChunk(tool.id)}
+                        onClick={() => setSearchQuery('')}
+                        className="flex items-center gap-2 px-2.5 py-2 hover:bg-bg-secondary border-b border-border/60 last:border-0 transition-colors"
                       >
-                        <span className="text-lg">{tool.i}</span>
+                        <span className="w-6 h-6 rounded bg-bg-secondary flex items-center justify-center text-xs shrink-0">
+                          {tool.i}
+                        </span>
                         <div className="min-w-0">
-                          <div className="font-semibold text-xs text-text-primary truncate">{tool.n}</div>
+                          <div className="text-xs font-semibold text-text-primary truncate">{tool.n}</div>
                           <div className="text-[11px] text-text-muted truncate">{tool.d}</div>
                         </div>
                       </Link>
@@ -482,126 +351,87 @@ export default function Layout() {
                 </div>
               )}
             </div>
-            <nav className="grid grid-cols-2 gap-1.5">
-              <Link to="/" onClick={() => setIsMenuOpen(false)} className="text-sm font-bold p-2 bg-bg-secondary/50 hover:bg-bg-secondary rounded-lg">Home</Link>
-              <Link to="/blog" onClick={() => setIsMenuOpen(false)} className="text-sm font-bold p-2 bg-bg-secondary/50 hover:bg-bg-secondary rounded-lg">Blog</Link>
-              <Link to="/about" onClick={() => setIsMenuOpen(false)} className="text-sm font-bold p-2 bg-bg-secondary/50 hover:bg-bg-secondary rounded-lg">About Us</Link>
-              <Link to="/contact" onClick={() => setIsMenuOpen(false)} className="text-sm font-bold p-2 bg-bg-secondary/50 hover:bg-bg-secondary rounded-lg">Contact</Link>
-            </nav>
-            <div className="pt-3 border-t border-border">
-              <h3 className="font-bold text-text-muted uppercase tracking-widest text-[10px] mb-2.5">Categories</h3>
-              <div className="grid grid-cols-2 gap-1.5">
-                {categories.map(cat => (
-                  <Link 
-                    key={cat.id} 
-                    to={cat.id === 'all' ? '/all' : `/${cat.id}`}
-                    onClick={() => setIsMenuOpen(false)}
-                    className="p-2 text-xs font-medium bg-bg-secondary rounded-lg hover:bg-accent hover:text-white transition-colors truncate"
-                  >
-                    {cat.name}
-                  </Link>
-                ))}
-              </div>
+          </div>
+
+          {/* Right: Controls */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <PWAInstallButton compact />
+
+            <div className="hidden sm:block">
+              <LanguageSelector />
             </div>
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="w-8.5 h-8.5 inline-flex items-center justify-center rounded-lg border border-border bg-surface hover:bg-bg-secondary text-text-secondary hover:text-text-primary transition-colors shrink-0 cursor-pointer"
+              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+            >
+              {isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+            </button>
           </div>
         </div>
-      )}
+      </header>
 
-      {/* Category Nav - Show on home, category, and tool pages */}
-      {showCategoryNav && (
-        <nav className="bg-surface border-b border-border overflow-x-auto no-scrollbar">
-          <div className="max-w-[1380px] mx-auto px-2.5 sm:px-6 lg:px-8 flex items-center gap-1.5 sm:gap-2 py-1.5 sm:py-2">
-            {categories.map(cat => (
-              <Link
-                key={cat.id}
-                to={cat.id === 'all' && location.pathname === '/' ? '/' : `/${cat.id}`}
-                className={`whitespace-nowrap shrink-0 px-2.5 py-1 sm:px-3.5 sm:py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors ${
-                  activeCategory === cat.id 
-                    ? 'bg-accent text-white' 
-                    : 'bg-bg-secondary text-text-secondary hover:bg-border hover:text-text-primary'
-                }`}
-              >
-                {cat.name}
-              </Link>
-            ))}
-          </div>
-        </nav>
-      )}
+      {/* Body Shell: Compact Left Vertical Sidebar ALWAYS Visible + Right Active Tool Area */}
+      <div className="flex-1 flex min-w-0">
+        {/* Desktop Sticky Left Rail */}
+        <aside
+          aria-label="Image Tools navigation"
+          className={
+            isFreshToolWindow
+              ? 'hidden'
+              : 'hidden lg:flex flex-col w-[236px] shrink-0 bg-surface border-r border-border sticky top-14 h-[calc(100vh-3.5rem)]'
+          }
+        >
+          {SidebarContent}
+        </aside>
 
-      {/* Main Content */}
-      <main className={`flex-1 ${isFocusMode || isStandaloneToolView ? 'flex flex-col' : ''}`}>
-        <Suspense fallback={<RouteSkeleton />}>
-          <Outlet />
-        </Suspense>
-      </main>
-
-      {/* Footer */}
-      {showGlobalChrome && (
-        <footer className="bg-surface border-t border-border mt-8 sm:mt-16">
-          <div className="max-w-[1380px] mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-12">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-5 sm:gap-8">
-              <div className="col-span-2 md:col-span-1">
-                <Link to="/" className="flex items-center mb-3 sm:mb-5 group" onClick={() => setSearchQuery('')} aria-label="SonuPix Home">
+        {/* Mobile Slide-Over Drawer */}
+        {!isFreshToolWindow && isSidebarOpen && (
+          <div className="lg:hidden fixed inset-0 z-[100] flex">
+            <div
+              className="fixed inset-0 bg-black/40 backdrop-blur-[1px]"
+              onClick={() => setIsSidebarOpen(false)}
+              aria-hidden="true"
+            />
+            <aside
+              aria-label="Image Tools navigation"
+              className="relative w-[264px] max-w-[82vw] h-full bg-surface border-r border-border shadow-xl flex flex-col z-10"
+            >
+              <div className="h-13 px-3 border-b border-border flex items-center justify-between shrink-0">
+                <Link to="/" onClick={() => setIsSidebarOpen(false)} className="flex items-center">
                   <img
                     src="/logo-header.webp"
                     alt="SonuPix"
-                    width={144}
-                    height={48}
-                    loading="lazy"
-                    decoding="async"
-                    className="h-9 sm:h-11 w-auto object-contain select-none transition-transform duration-200 group-hover:scale-[1.02]"
+                    width={116}
+                    height={38}
+                    className="h-7.5 w-auto object-contain"
                   />
                 </Link>
-                <p className="text-text-muted text-xs sm:text-sm mb-2 sm:mb-4">
-                  Professional Multi-Tools Hub to Simplify Your Digital Tasks – Fast, Smart & Reliable. No signup required.
-                </p>
+                <button
+                  type="button"
+                  onClick={() => setIsSidebarOpen(false)}
+                  aria-label="Close menu"
+                  className="w-8.5 h-8.5 inline-flex items-center justify-center rounded-lg text-text-secondary hover:bg-bg-secondary"
+                >
+                  <X className="w-4.5 h-4.5" />
+                </button>
               </div>
-              <div>
-                <h3 className="font-bold text-text-primary text-xs sm:text-base mb-2.5 sm:mb-4">Popular Tools</h3>
-                <ul className="space-y-1.5 sm:space-y-2 text-xs sm:text-sm text-text-secondary">
-                  <li><Link to="/background-remover" className="hover:text-accent">AI Background Remover</Link></li>
-                  <li><Link to="/passport-photo-maker" className="hover:text-accent">Passport Photo Maker</Link></li>
-                  <li><Link to="/image-compressor" className="hover:text-accent">Image Compressor</Link></li>
-                  <li><Link to="/merge-pdf" className="hover:text-accent">Merge PDF</Link></li>
-                  <li><Link to="/pdf-editor" className="hover:text-accent">Edit PDF</Link></li>
-                </ul>
-              </div>
-              <div>
-                <h3 className="font-bold text-text-primary text-xs sm:text-base mb-2.5 sm:mb-4">Company</h3>
-                <ul className="space-y-1.5 sm:space-y-2 text-xs sm:text-sm text-text-secondary">
-                  <li><Link to="/about" className="hover:text-accent transition-colors">About Us</Link></li>
-                  <li><Link to="/contact" className="hover:text-accent transition-colors">Contact</Link></li>
-                  <li><Link to="/blog" className="hover:text-accent transition-colors">Blog</Link></li>
-                  <li><Link to="/privacy" className="hover:text-accent transition-colors">Privacy Policy</Link></li>
-                  <li><Link to="/terms" className="hover:text-accent transition-colors">Terms of Service</Link></li>
-                  <li><Link to="/disclaimer" className="hover:text-accent transition-colors">Disclaimer</Link></li>
-                </ul>
-              </div>
-              <div className="col-span-2 md:col-span-1">
-                <h3 className="font-bold text-text-primary text-xs sm:text-base mb-2.5 sm:mb-4">Categories</h3>
-                <ul className="grid grid-cols-2 gap-x-3 gap-y-1.5 sm:gap-y-2 text-xs sm:text-sm text-text-secondary">
-                  {categories.filter(c => c.id !== 'all').map(cat => (
-                    <li key={cat.id}>
-                      <Link 
-                        to={`/${cat.id}`}
-                        className="hover:text-accent transition-colors"
-                      >
-                        {cat.name}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-            <div className="border-t border-border mt-6 sm:mt-12 pt-4 sm:pt-8 flex flex-col sm:flex-row items-center justify-between text-xs sm:text-sm text-text-muted">
-              <p>&copy; {new Date().getFullYear()} SonuPix. All rights reserved.</p>
-              <div className="flex gap-4 mt-2 sm:mt-0">
-                <span>Made with love for the web</span>
-              </div>
-            </div>
+              <div className="flex-1 min-h-0 flex flex-col">{SidebarContent}</div>
+            </aside>
           </div>
-        </footer>
-      )}
+        )}
+
+        {/* Right Side Active Workspace (constant fiber position so selected files stay mounted) */}
+        <main className={isFreshToolWindow ? 'flex-1 min-w-0 flex flex-col' : 'flex-1 min-w-0'}>
+          <Suspense fallback={<RouteSkeleton />}>
+            <Outlet context={outletContext} />
+          </Suspense>
+        </main>
+      </div>
+
+      <OfflineIndicator />
     </div>
   );
 }

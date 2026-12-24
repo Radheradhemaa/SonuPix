@@ -91,17 +91,30 @@ function PanZoomImage({ src, alt, className, style }: { src: string; alt: string
   const handleMouseUp = () => setIsDragging(false);
 
   return (
-    <div className="relative w-full h-full overflow-hidden flex flex-col group bg-transparent" ref={containerRef}>
+    <div className="relative w-full h-full overflow-hidden flex flex-col bg-transparent" ref={containerRef}>
+      <div className="flex items-center justify-center gap-1.5 px-2.5 py-1 bg-surface border-b border-border shrink-0 z-20">
+        <button type="button" onClick={() => changeScale(s => Math.max(0.5, Number((s - 0.25).toFixed(2))))} disabled={scale <= 0.5} className="w-6 h-6 flex items-center justify-center rounded-md border border-border bg-bg-secondary hover:bg-bg-primary text-text-primary disabled:opacity-40 transition-colors cursor-pointer" title="Zoom Out"><ZoomOut className="w-3 h-3"/></button>
+        <div className="flex items-center gap-1.5 px-1">
+          <span className="text-[11px] font-mono font-bold text-text-primary w-9 text-center tabular-nums">{Math.round(scale * 100)}%</span>
+          <div className="hidden sm:block w-14 h-1 rounded-full bg-bg-secondary overflow-hidden border border-border/60">
+            <div className="h-full bg-accent transition-all duration-150" style={{ width: `${Math.min(100, Math.max(0, ((scale - 0.5) / 2.5) * 100))}%` }} />
+          </div>
+        </div>
+        <button type="button" onClick={() => changeScale(s => Math.min(3, Number((s + 0.25).toFixed(2))))} disabled={scale >= 3} className="w-6 h-6 flex items-center justify-center rounded-md border border-border bg-bg-secondary hover:bg-bg-primary text-text-primary disabled:opacity-40 transition-colors cursor-pointer" title="Zoom In"><ZoomIn className="w-3 h-3"/></button>
+        <button type="button" onClick={() => { changeScale(() => 1); if(scrollRef.current) {scrollRef.current.scrollTop = 0; scrollRef.current.scrollLeft = 0;} }} disabled={scale === 1} className="ml-0.5 px-2 h-6 flex items-center justify-center rounded-md border border-border bg-bg-secondary hover:bg-bg-primary text-[10px] font-semibold text-text-secondary disabled:opacity-40 transition-colors cursor-pointer" title="Reset Zoom">
+          Reset
+        </button>
+      </div>
       <div 
         ref={scrollRef}
-        className={`w-full h-full overflow-auto ${scale > 1 ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-default'}`}
+        className={`w-full flex-1 min-h-0 overflow-auto ${scale > 1 ? (isDragging ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-default'}`}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
         onMouseLeave={handleMouseUp}
       >
         <div 
-           className="flex items-center justify-center p-4 min-w-max min-h-max" 
+           className="flex items-start justify-center p-3 min-w-max min-h-max" 
            style={{ 
              width: scale > 1 ? `${scale * 100}%` : '100%', 
              height: scale > 1 ? `${scale * 100}%` : '100%'
@@ -122,14 +135,6 @@ function PanZoomImage({ src, alt, className, style }: { src: string; alt: string
             draggable={false}
           />
         </div>
-      </div>
-      
-      <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-black/60 rounded-full px-3 py-1.5 flex items-center gap-3 opacity-0 group-hover:opacity-100 transition-opacity z-20 backdrop-blur-sm shadow-xl pointer-events-auto">
-        <button onClick={() => changeScale(s => Math.max(0.25, s - 0.5))} className="text-white hover:text-blue-400 p-1 bg-white/10 rounded-full transition-colors" title="Zoom Out"><ZoomOut className="w-4 h-4"/></button>
-        <button onClick={() => { changeScale(() => 1); if(scrollRef.current) {scrollRef.current.scrollTop = 0; scrollRef.current.scrollLeft = 0;} }} className="text-white hover:text-blue-400 font-bold text-xs min-w-[3ch] text-center" title="Reset Zoom">
-           {Math.round(scale * 100)}%
-        </button>
-        <button onClick={() => changeScale(s => Math.min(8, s + 0.5))} className="text-white hover:text-blue-400 p-1 bg-white/10 rounded-full transition-colors" title="Zoom In"><ZoomIn className="w-4 h-4"/></button>
       </div>
     </div>
   );
@@ -530,14 +535,14 @@ export default function ImageTools({ toolId }: { toolId: string }) {
         if (images.length === 0) return null;
 
         return (
-          <div className="max-w-[1200px] mx-auto w-full p-4 lg:p-6 flex flex-col gap-5 h-full">
+          <div className="max-w-[1280px] mx-auto w-full p-2 sm:p-2.5 flex flex-col gap-2.5 h-full min-h-0 overflow-hidden">
             <canvas ref={canvasRef} className="hidden" />
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 flex-1 min-h-0">
-              {/* Left Controls (Sidebar) */}
-              <aside className="bg-surface border border-border rounded-2xl flex flex-col shadow-sm order-2 lg:order-1 overflow-y-auto scrollbar-hide">
-                <div className="p-5 space-y-6">
-                  <h3 className="font-bold text-lg mb-4 flex items-center gap-2">
-                    <Settings className="w-5 h-5 text-accent" /> Settings
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_310px] gap-3 flex-1 min-h-0 overflow-hidden">
+              {/* Right Controls (Scrollable Sidebar) */}
+              <aside className="bg-surface border border-border rounded-xl flex flex-col shadow-sm order-2 lg:order-2 overflow-y-auto overscroll-contain min-h-0 lg:h-full">
+                <div className="p-3 space-y-3">
+                  <h3 className="font-bold text-base mb-2 flex items-center gap-2">
+                    <Settings className="w-4 h-4 text-accent" /> Settings
                   </h3>
 
                   {toolId === 'image-resizer' && (
@@ -733,7 +738,7 @@ export default function ImageTools({ toolId }: { toolId: string }) {
                   )}
 
                   {allProcessed && toolId !== 'image-metadata-viewer' && (
-                    <div className="bg-success/10 border border-success/20 rounded-[14px] p-6 text-center animate-in fade-in slide-in-from-bottom-4 mt-6">
+                    <div className="bg-success/10 border border-success/20 rounded-xl p-3.5 text-center animate-in fade-in slide-in-from-bottom-4 mt-3">
                       <h4 className="text-success font-bold text-lg mb-4">Processing Successful!</h4>
                       <button onClick={downloadAll} className="btn bg w-full gap-2">
                         <Download className="w-4 h-4" /> Download All {images.length > 1 ? '(ZIP)' : ''}
@@ -743,10 +748,10 @@ export default function ImageTools({ toolId }: { toolId: string }) {
                 </div>
               </aside>
 
-              {/* Right Preview */}
-              <main className="bg-surface border border-border rounded-2xl flex flex-col shadow-sm order-1 lg:order-2 overflow-hidden min-h-[400px] lg:min-h-[600px] relative p-4 gap-4">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="font-bold flex items-center gap-2"><ImageIcon className="w-5 h-5 text-accent" /> Images ({images.length})</h3>
+              {/* Left Preview (Pinned) */}
+              <main className="bg-surface border border-border rounded-xl flex flex-col shadow-sm order-1 lg:order-1 overflow-hidden min-h-[260px] lg:min-h-0 lg:h-full relative p-2.5 gap-2">
+                <div className="flex items-center justify-between shrink-0">
+                  <h3 className="font-bold text-sm flex items-center gap-2"><ImageIcon className="w-4 h-4 text-accent" /> Images ({images.length})</h3>
                   <label className="text-sm text-accent hover:underline cursor-pointer font-medium p-1 bg-accent/10 rounded-lg px-3">
                     {toolId === 'photo-filters' || toolId === 'image-metadata-viewer' ? 'Change Image' : '+ Add More'}
                     <input 
@@ -765,7 +770,7 @@ export default function ImageTools({ toolId }: { toolId: string }) {
                 </div>
 
                 {toolId === 'image-metadata-viewer' ? (
-                  <div className="space-y-4 max-h-[60vh] lg:max-h-[85vh] overflow-y-auto pr-2">
+                  <div className="space-y-2.5 max-h-[55vh] lg:max-h-[75vh] overflow-y-auto pr-1.5">
                     {images.map((img, idx) => (
                       <div key={idx} className="bg-surface border border-border rounded-lg p-4 relative group">
                         <button 
@@ -789,11 +794,11 @@ export default function ImageTools({ toolId }: { toolId: string }) {
                     ))}
                   </div>
                 ) : (
-                  <div className={`gap-4 max-h-[60vh] lg:max-h-[85vh] overflow-y-auto pr-2 ${images.length === 1 || toolId === 'photo-filters' ? 'flex flex-col h-full min-h-[400px]' : 'grid grid-cols-2 sm:grid-cols-3'}`}>
+                  <div className={`gap-2.5 flex-1 min-h-0 overflow-y-auto pr-1 ${images.length === 1 || toolId === 'photo-filters' ? 'flex flex-col h-full min-h-[240px]' : 'grid grid-cols-1 sm:grid-cols-2 content-start'}`}>
                     {images.map((img, idx) => (
-                      <div key={idx} className={`relative group rounded-xl overflow-hidden border border-border bg-surface flex flex-col ${images.length === 1 || toolId === 'photo-filters' ? 'flex-1 min-h-[400px]' : 'aspect-square'}`}>
+                      <div key={idx} className={`relative group rounded-xl overflow-hidden border border-border bg-surface flex flex-col ${images.length === 1 || toolId === 'photo-filters' ? 'flex-1 min-h-[240px]' : 'aspect-[4/3]'}`}>
                         <div 
-                          className="flex-1 relative flex items-center justify-center p-4 bg-repeat overflow-hidden group"
+                          className="flex-1 min-h-0 relative flex flex-col bg-repeat overflow-hidden group"
                           style={{
                             backgroundImage: "url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMCIgaGVpZ2h0PSIyMCI+CiAgPHJlY3Qgd2lkdGg9IjIwIiBoZWlnaHQ9IjIwIiBmaWxsPSIjZmZmIi8+CiAgPHJlY3Qgd2lkdGg9IjEwIiBoZWlnaHQ9IjEwIiBmaWxsPSIjZjNmNGY2Ii8+CiAgPHJlY3QgeD0iMTAiIHk9IjEwIiB3aWR0aD0iMTAiIGhlaWdodD0iMTAiIGZpbGw9IiNmM2Y0ZjYiLz4KPC9zdmc+')",
                             backgroundPosition: '0 0, 10px 10px'

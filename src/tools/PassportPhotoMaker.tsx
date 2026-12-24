@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
+import { useToolWindowMode } from '../contexts/FocusModeContext';
 import { Download, ImageDown, Layout, Loader2, X, Scissors, Wand2, ArrowRight, ArrowLeft, Sparkles, Printer, Check, ZoomIn, ZoomOut, Maximize2, Undo, Redo, RefreshCw, Upload, FileText, Shirt, RotateCw, RotateCcw, FlipHorizontal2, Move, Eye, EyeOff, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Eraser, Paintbrush, Droplets, Sun, Grid, Gauge, Square, CircleDot, Smile } from 'lucide-react';
 import jsPDF from 'jspdf';
 import ReactCrop, { type Crop as CropType, centerCrop, makeAspectCrop, PixelCrop } from 'react-image-crop';
@@ -58,6 +59,7 @@ type Step = 'crop' | 'edit' | 'print';
 
 export default function PassportPhotoMaker() {
   const [editorState, setEditorState] = useState<'BEFORE' | 'DURING' | 'AFTER'>('BEFORE');
+  useToolWindowMode(editorState === 'DURING');
   const [activeFileName, setActiveFileName] = useState<string>('portrait.jpg');
   const headerFileInputRef = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState<Step>('crop');
@@ -4251,7 +4253,7 @@ export default function PassportPhotoMaker() {
 
   if (editorState === 'AFTER') {
     return (
-      <div className="min-h-[100dvh] bg-[#F8FAFC] text-[#0F172A] flex flex-col">
+      <div className="w-full text-[#0F172A] flex flex-col">
         {hiddenHeaderFileInput}
         <SonuPixHeader
           mode="after"
@@ -4926,7 +4928,7 @@ export default function PassportPhotoMaker() {
             : null;
 
   return (
-    <div className="min-h-[100dvh] bg-[#F8FAFC] text-[#0F172A] flex flex-col">
+    <div className="w-full text-[#0F172A] flex flex-col">
       {hiddenHeaderFileInput}
       <SonuPixHeader
         mode="editor"
@@ -4935,11 +4937,11 @@ export default function PassportPhotoMaker() {
         onTriggerUpload={() => headerFileInputRef.current?.click()}
         onStartOver={onReset}
       />
-      <div className="flex-1 max-w-[1360px] w-full mx-auto px-2.5 sm:px-5 py-2.5 sm:py-3.5">
+      <div className="w-full px-0.5 sm:px-1 py-1">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-start">
             
             {/* --- LEFT COLUMN: COMPACT STUDIO CONTROLS CARD --- */}
-            <aside className="lg:col-span-4 order-2 lg:order-1 bg-white border border-slate-200/90 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col lg:max-h-[calc(100dvh-76px)] overflow-hidden">
+            <aside className="lg:col-span-4 order-2 lg:order-1 bg-white border border-slate-200/90 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col lg:max-h-[calc(100dvh-120px)] overflow-hidden">
               
               {/* Controls Card Header */}
               <div className="px-3.5 py-2.5 border-b border-slate-100 flex items-center justify-between gap-2 shrink-0 bg-white">

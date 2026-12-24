@@ -444,8 +444,8 @@ export default function BackgroundRemover() {
   const getManualDisplayDims = (dims: { width: number; height: number } | null) => {
     const d = dims || { width: 500, height: 500 };
     const isNarrow = typeof window !== 'undefined' && window.innerWidth < 768;
-    const maxW = isNarrow ? Math.max(180, window.innerWidth - 48) : 640;
-    const maxH = isNarrow ? Math.max(170, Math.min(280, Math.round(window.innerHeight * 0.28))) : 460;
+    const maxW = isNarrow ? Math.max(180, window.innerWidth - 48) : 520;
+    const maxH = isNarrow ? Math.max(165, Math.min(240, Math.round(window.innerHeight * 0.27))) : 380;
     const baseScale = Math.min(maxH / d.height, maxW / d.width, 1);
     const displayW = Math.max(40, Math.round(d.width * baseScale * zoom));
     const displayH = Math.max(40, Math.round(d.height * baseScale * zoom));
@@ -1288,18 +1288,18 @@ export default function BackgroundRemover() {
             {/* --- SIDEBAR (CONTROLS) --- */}
             <aside className="tool-sidebar">
               <div className="sidebar-content">
-                <div className="space-y-4 sm:space-y-6">
+                <div className="space-y-2.5 sm:space-y-3">
                   {isCropping ? (
-                    <div className="space-y-4 animate-in fade-in slide-in-from-left-4">
-                      <h3 className="font-bold text-lg flex items-center gap-2 text-text-primary">
-                        <CropIcon className="w-5 h-5 text-accent" /> Auto Align & Crop
+                    <div className="space-y-2.5 animate-in fade-in slide-in-from-left-4">
+                      <h3 className="font-bold text-sm flex items-center gap-1.5 text-text-primary">
+                        <CropIcon className="w-4 h-4 text-accent" /> Auto Align & Crop
                       </h3>
-                      <p className="text-xs text-text-muted">
+                      <p className="text-[11px] text-text-muted leading-snug">
                         Straighten tilted portraits automatically or drag corners to adjust framing.
                       </p>
 
                       {/* Auto Align & Crop Card */}
-                      <div className="p-3 bg-accent/5 border border-accent/20 rounded-xl space-y-2.5">
+                      <div className="p-2.5 bg-accent/5 border border-accent/20 rounded-xl space-y-2">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[11px] font-bold text-text-primary flex items-center gap-1.5">
                             <Sparkles className="w-3.5 h-3.5 text-accent" /> Smart Face Align
@@ -1368,9 +1368,9 @@ export default function BackgroundRemover() {
                         </div>
                       </div>
                       
-                      <div className="space-y-3">
+                      <div className="space-y-1.5">
                         <label className="text-[10px] font-bold text-text-muted uppercase tracking-wider">Aspect Ratio</label>
-                        <div className="grid grid-cols-3 gap-2">
+                        <div className="grid grid-cols-3 gap-1.5">
                           {[
                             { label: 'Free', value: undefined },
                             { label: '1:1', value: 1 },
@@ -1392,7 +1392,7 @@ export default function BackgroundRemover() {
                                   setCompletedPercentCrop(newCrop);
                                 }
                               }}
-                              className={`py-2 text-[10px] font-bold rounded-lg border transition-all ${aspect === ratio.value ? 'bg-accent border-accent text-white' : 'bg-surface border-border text-text-muted hover:border-accent'}`}
+                              className={`py-1.5 text-[10px] font-bold rounded-lg border transition-all ${aspect === ratio.value ? 'bg-accent border-accent text-white' : 'bg-surface border-border text-text-muted hover:border-accent'}`}
                             >
                               {ratio.label}
                             </button>
@@ -1400,7 +1400,7 @@ export default function BackgroundRemover() {
                         </div>
                       </div>
 
-                      <div className="space-y-3">
+                      <div className="space-y-1.5">
                         <label className="text-[10px] font-bold text-text-muted uppercase tracking-wider">Rotation</label>
                         <div className="flex gap-2">
                           <button 
@@ -1438,12 +1438,12 @@ export default function BackgroundRemover() {
                         </button>
                       </div>
 
-                      <div className="pt-4 flex flex-col gap-2">
+                      <div className="pt-2 flex flex-col gap-1.5">
                         <button 
                           onClick={applyCrop}
-                          className="w-full btn bp py-4 rounded-2xl gap-2 text-lg shadow-lg shadow-accent/20"
+                          className="w-full btn bp py-2.5 rounded-xl gap-1.5 text-sm shadow-sm shadow-accent/20"
                         >
-                          <Sparkles className="w-5 h-5" /> Crop & Remove BG
+                          <Sparkles className="w-4 h-4" /> Crop & Remove BG
                         </button>
                         <button 
                           onClick={() => {
@@ -1451,7 +1451,7 @@ export default function BackgroundRemover() {
                             setHasCropped(true);
                             removeBackground(imageSrc || '');
                           }}
-                          className="w-full py-3 bg-surface border border-border rounded-xl text-text-muted hover:text-accent transition-all text-xs font-bold"
+                          className="w-full py-2 bg-surface border border-border rounded-lg text-text-muted hover:text-accent transition-all text-[11px] font-bold"
                         >
                           Skip Crop & Remove Background
                         </button>
@@ -1460,21 +1460,21 @@ export default function BackgroundRemover() {
                             setIsCropping(false);
                             if (!hasCropped) onReset();
                           }}
-                          className="w-full py-2 text-xs font-bold text-text-muted hover:text-red-500 transition-colors"
+                          className="w-full py-1.5 text-[11px] font-bold text-text-muted hover:text-red-500 transition-colors"
                         >
                           Cancel
                         </button>
                       </div>
                     </div>
                   ) : !resultImage ? (
-                      <div className="space-y-4">
-                        <h3 className="font-bold text-lg flex items-center gap-2 text-text-primary">
-                          <Wand2 className="w-5 h-5 text-accent" /> AI Processing
+                      <div className="space-y-2.5">
+                        <h3 className="font-bold text-sm flex items-center gap-1.5 text-text-primary">
+                          <Wand2 className="w-4 h-4 text-accent" /> AI Processing
                         </h3>
                         
-                        <div className="space-y-2">
+                        <div className="space-y-1">
                           <label className="text-[10px] font-bold text-text-muted uppercase tracking-wider">Background Removal</label>
-                          <p className="text-[10px] text-text-muted px-1">
+                          <p className="text-[11px] text-text-muted">
                             Ultra-fast AI processing optimized for speed.
                           </p>
                         </div>
@@ -1482,7 +1482,7 @@ export default function BackgroundRemover() {
                         <button 
                           onClick={removeBackground}
                           disabled={isProcessing}
-                          className={`w-full btn py-4 rounded-2xl gap-2 text-lg shadow-lg ${processingError ? 'bg-red-500 hover:bg-red-600 text-white shadow-red-500/20' : 'bp shadow-accent/20'}`}
+                          className={`w-full btn py-2.5 rounded-xl gap-1.5 text-sm shadow-sm ${processingError ? 'bg-red-500 hover:bg-red-600 text-white shadow-red-500/20' : 'bp shadow-accent/20'}`}
                         >
                           {isProcessing ? (
                             <span>{statusText || 'Processing...'}</span>
@@ -1537,46 +1537,46 @@ export default function BackgroundRemover() {
                     <>
                       {/* Manual Mode Controls */}
                       {isManualMode ? (
-                        <div className="space-y-6 animate-in fade-in slide-in-from-right-4">
+                        <div className="space-y-3 animate-in fade-in slide-in-from-right-4">
                           <div className="flex items-center justify-between">
-                            <h3 className="font-bold text-lg flex items-center gap-2 text-text-primary">
-                              <Eraser className="w-5 h-5 text-accent" /> Touchup & Eraser
+                            <h3 className="font-bold text-sm flex items-center gap-1.5 text-text-primary">
+                              <Eraser className="w-4 h-4 text-accent" /> Touchup & Eraser
                             </h3>
                             <button onClick={() => setIsManualMode(false)} className="p-1 hover:bg-bg-secondary rounded-full transition-colors">
-                              <X className="w-5 h-5 text-text-muted" />
+                              <X className="w-4 h-4 text-text-muted" />
                             </button>
                           </div>
 
-                          <div className="grid grid-cols-3 bg-bg-secondary rounded-xl p-1 gap-1">
+                          <div className="grid grid-cols-3 bg-bg-secondary rounded-lg p-0.5 gap-0.5">
                             <button 
                               onClick={() => setBrushMode('magic')}
-                              className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-bold transition-all ${brushMode === 'magic' ? 'bg-accent text-white shadow-md' : 'text-text-muted hover:text-text-primary'}`}
+                              className={`flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-md text-[11px] font-bold transition-all ${brushMode === 'magic' ? 'bg-accent text-white shadow-xs' : 'text-text-muted hover:text-text-primary'}`}
                               title="Click on any unwanted background object to remove it instantly"
                             >
-                              <Wand2 className="w-3.5 h-3.5" /> Magic Eraser
+                              <Wand2 className="w-3 h-3" /> Magic
                             </button>
                             <button 
                               onClick={() => setBrushMode('erase')}
-                              className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-bold transition-all ${brushMode === 'erase' ? 'bg-accent text-white shadow-md' : 'text-text-muted hover:text-text-primary'}`}
+                              className={`flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-md text-[11px] font-bold transition-all ${brushMode === 'erase' ? 'bg-accent text-white shadow-xs' : 'text-text-muted hover:text-text-primary'}`}
                             >
-                              <Eraser className="w-3.5 h-3.5" /> Erase
+                              <Eraser className="w-3 h-3" /> Erase
                             </button>
                             <button 
                               onClick={() => setBrushMode('restore')}
-                              className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-bold transition-all ${brushMode === 'restore' ? 'bg-accent text-white shadow-md' : 'text-text-muted hover:text-text-primary'}`}
+                              className={`flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-md text-[11px] font-bold transition-all ${brushMode === 'restore' ? 'bg-accent text-white shadow-xs' : 'text-text-muted hover:text-text-primary'}`}
                             >
-                              <Paintbrush className="w-3.5 h-3.5" /> Restore
+                              <Paintbrush className="w-3 h-3" /> Restore
                             </button>
                           </div>
 
                           {brushMode === 'magic' ? (
-                            <div className="space-y-3 p-3.5 bg-accent/5 border border-accent/20 rounded-xl">
-                              <div className="flex justify-between text-xs font-bold text-accent">
-                                <span className="flex items-center gap-1.5"><MousePointerClick className="w-3.5 h-3.5" /> 1-Click Magic Object Eraser</span>
+                            <div className="space-y-2 p-2.5 bg-accent/5 border border-accent/20 rounded-xl">
+                              <div className="flex justify-between text-[11px] font-bold text-accent">
+                                <span className="flex items-center gap-1"><MousePointerClick className="w-3.5 h-3.5" /> 1-Click Magic Eraser</span>
                                 <span>{magicEraserTolerance} tol</span>
                               </div>
-                              <p className="text-[10px] text-text-muted leading-relaxed">
-                                Simply click or tap on any remaining chair, table, shadow, or background object in the preview to erase it completely!
+                              <p className="text-[10px] text-text-muted leading-snug">
+                                Click or tap any unwanted background object to erase it.
                               </p>
                               <input 
                                 type="range" 
@@ -1587,7 +1587,7 @@ export default function BackgroundRemover() {
                               />
                             </div>
                           ) : (
-                            <div className="space-y-3.5 p-3.5 bg-accent/5 border border-accent/20 rounded-2xl">
+                            <div className="space-y-2.5 p-2.5 bg-accent/5 border border-accent/20 rounded-xl">
                               <div className="flex items-center gap-3">
                                 {/* Visual Round Brush Shape Preview */}
                                 <div className="w-12 h-12 rounded-xl bg-surface border border-border shadow-xs flex items-center justify-center shrink-0 relative overflow-hidden" title="Live Round Shape Brush Preview">
@@ -1645,32 +1645,32 @@ export default function BackgroundRemover() {
                             </div>
                           )}
 
-                          <div className="grid grid-cols-2 gap-3">
-                            <button onClick={undo} disabled={historyIndex < 0} className="btn bs2 py-3 rounded-xl gap-2 disabled:opacity-50 text-xs">
-                              <Undo className="w-4 h-4" /> Undo
+                          <div className="grid grid-cols-2 gap-2">
+                            <button onClick={undo} disabled={historyIndex < 0} className="btn bs2 py-2 rounded-lg gap-1.5 disabled:opacity-50 text-xs">
+                              <Undo className="w-3.5 h-3.5" /> Undo
                             </button>
-                            <button onClick={redo} disabled={historyIndex >= history.length - 1} className="btn bs2 py-3 rounded-xl gap-2 disabled:opacity-50 text-xs">
-                              <Redo className="w-4 h-4" /> Redo
+                            <button onClick={redo} disabled={historyIndex >= history.length - 1} className="btn bs2 py-2 rounded-lg gap-1.5 disabled:opacity-50 text-xs">
+                              <Redo className="w-3.5 h-3.5" /> Redo
                             </button>
                           </div>
                         </div>
                       ) : (
-                        <div className="space-y-6 animate-in fade-in slide-in-from-right-4">
+                        <div className="space-y-3 animate-in fade-in slide-in-from-right-4">
                           {/* MODNet Edge & Matting Controls */}
-                          <div className="p-3.5 bg-accent/5 border border-accent/20 rounded-2xl space-y-4">
-                            <div className="flex items-center justify-between">
-                              <h4 className="font-bold text-sm text-text-primary flex items-center gap-1.5">
-                                <Target className="w-4 h-4 text-accent" /> Edge & Matting Precision
+                          <div className="p-2.5 bg-accent/5 border border-accent/20 rounded-xl space-y-2">
+                            <div className="flex items-center justify-between gap-1">
+                              <h4 className="font-bold text-xs text-text-primary flex items-center gap-1">
+                                <Target className="w-3.5 h-3.5 text-accent" /> Edge & Matting
                               </h4>
-                              <span className="text-[10px] bg-accent/10 text-accent font-bold px-2 py-0.5 rounded-full">
+                              <span className="text-[9px] bg-accent/10 text-accent font-bold px-1.5 py-0.5 rounded">
                                 MODNet AI
                               </span>
                             </div>
 
-                            <div className="space-y-2">
-                              <div className="flex justify-between text-xs font-bold text-text-primary">
-                                <span>Edge Cleanup Strictness</span>
-                                <span className="text-accent">{objectStrictness}%</span>
+                            <div className="space-y-1">
+                              <div className="flex justify-between text-[11px] font-bold text-text-primary">
+                                <span>Edge Cleanup</span>
+                                <span className="text-accent tabular-nums">{objectStrictness}%</span>
                               </div>
                               <input 
                                 type="range" 
@@ -1689,8 +1689,8 @@ export default function BackgroundRemover() {
                             </div>
 
                             <div className="space-y-1.5 pt-1">
-                              <div className="flex items-center justify-between">
-                                <label className="text-[10px] font-bold text-text-muted flex items-center gap-1.5 cursor-pointer">
+                              <div className="flex items-center justify-between gap-2">
+                                <label className="text-[10px] font-bold text-text-muted flex items-center gap-1.5 cursor-pointer min-w-0">
                                   <input 
                                     type="checkbox" 
                                     checked={decontaminateHalos} 
@@ -1698,11 +1698,11 @@ export default function BackgroundRemover() {
                                       setDecontaminateHalos(e.target.checked);
                                       if (imageSrc) removeBackground(imageSrc, { decontaminateHalos: e.target.checked });
                                     }}
-                                    className="accent-accent w-3.5 h-3.5 rounded"
+                                    className="accent-accent w-3.5 h-3.5 rounded shrink-0"
                                   />
-                                  Remove Background Spill & Restore Colors
+                                  <span className="leading-tight">Remove BG Spill & Restore Colors</span>
                                 </label>
-                                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 font-bold border border-emerald-500/20">Active</span>
+                                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 font-bold border border-emerald-500/20 shrink-0">Active</span>
                               </div>
 
                               <div className="flex items-center justify-between">
@@ -1722,11 +1722,11 @@ export default function BackgroundRemover() {
                             </div>
                           </div>
 
-                          <h3 className="font-bold text-lg flex items-center gap-2 text-text-primary">
-                            <ImageIcon className="w-5 h-5 text-accent" /> Background
+                          <h3 className="font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 text-text-primary">
+                            <ImageIcon className="w-3.5 h-3.5 text-accent" /> Background
                           </h3>
 
-                            <div className="grid grid-cols-5 gap-2.5">
+                            <div className="grid grid-cols-5 gap-1.5">
                               {[
                                 { color: 'transparent', label: 'Transparent' },
                                 { color: '#ffffff', label: 'Pure White' },
@@ -1741,16 +1741,16 @@ export default function BackgroundRemover() {
                                   key={item.color}
                                   onClick={() => setBgColor(item.color)}
                                   title={item.label}
-                                  className={`w-full aspect-square rounded-xl border-2 transition-all relative group flex items-center justify-center ${bgColor === item.color ? 'border-accent scale-105 shadow-md' : 'border-border/50 hover:border-border'}`}
+                                  className={`w-full h-7 rounded-md border-2 transition-all relative group flex items-center justify-center cursor-pointer ${bgColor === item.color ? 'border-accent scale-[1.03] shadow-sm' : 'border-border/60 hover:border-border'}`}
                                   style={{ 
                                     backgroundColor: item.color === 'transparent' || item.color === 'portrait' ? 'transparent' : item.color,
                                     backgroundImage: item.color === 'transparent' ? 'linear-gradient(45deg, #ccc 25%, transparent 25%, transparent 75%, #ccc 75%, #ccc 100%), linear-gradient(45deg, #ccc 25%, white 25%, white 75%, #ccc 75%, #ccc 100%)' : item.color === 'portrait' ? `url(${imageSrc})` : 'none',
-                                    backgroundSize: item.color === 'transparent' ? '10px 10px' : 'cover',
+                                    backgroundSize: item.color === 'transparent' ? '8px 8px' : 'cover',
                                     backgroundPosition: 'center'
                                   }}
                                 >
-                                  {item.color === 'portrait' && <Sparkles className="w-4 h-4 text-white drop-shadow-md" />}
-                                  <span className="absolute -bottom-6 left-1/2 -translate-x-1/2 text-[8px] font-bold opacity-0 group-hover:opacity-100 transition-opacity bg-bg-primary px-1 rounded border border-border whitespace-nowrap z-10">
+                                  {item.color === 'portrait' && <Sparkles className="w-3 h-3 text-white drop-shadow-md" />}
+                                  <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-[8px] font-bold opacity-0 group-hover:opacity-100 transition-opacity bg-surface px-1 rounded border border-border whitespace-nowrap z-20 pointer-events-none">
                                     {item.label}
                                   </span>
                                 </button>
@@ -1758,10 +1758,10 @@ export default function BackgroundRemover() {
                               <button
                                 onClick={() => setBgColor('custom')}
                                 title="Custom Color"
-                                className={`w-full aspect-square rounded-xl border-2 flex items-center justify-center bg-gradient-to-br from-red-500 via-green-500 to-blue-500 transition-all relative group ${bgColor === 'custom' ? 'border-accent scale-105 shadow-md' : 'border-transparent hover:border-border'}`}
+                                className={`w-full h-7 rounded-md border-2 flex items-center justify-center bg-gradient-to-br from-red-500 via-green-500 to-blue-500 transition-all relative group cursor-pointer ${bgColor === 'custom' ? 'border-accent scale-[1.03] shadow-sm' : 'border-transparent hover:border-border'}`}
                               >
-                                <div className="w-3.5 h-3.5 rounded-full bg-white/70" />
-                                <span className="absolute -bottom-6 left-1/2 -translate-x-1/2 text-[8px] font-bold opacity-0 group-hover:opacity-100 transition-opacity bg-bg-primary px-1 rounded border border-border whitespace-nowrap z-10">
+                                <div className="w-2.5 h-2.5 rounded-full bg-white/80" />
+                                <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-[8px] font-bold opacity-0 group-hover:opacity-100 transition-opacity bg-surface px-1 rounded border border-border whitespace-nowrap z-20 pointer-events-none">
                                   Color
                                 </span>
                               </button>
@@ -1771,11 +1771,11 @@ export default function BackgroundRemover() {
                                   else bgUploadInputRef.current?.click();
                                 }}
                                 title="Custom Background Image"
-                                className={`w-full aspect-square rounded-xl border-2 flex items-center justify-center bg-bg-secondary transition-all relative group overflow-hidden ${bgColor === 'custom-image' ? 'border-accent scale-105 shadow-md' : 'border-dashed border-border hover:border-accent'}`}
+                                className={`w-full h-7 rounded-md border-2 flex items-center justify-center bg-bg-secondary transition-all relative group overflow-hidden cursor-pointer ${bgColor === 'custom-image' ? 'border-accent scale-[1.03] shadow-sm' : 'border-dashed border-border hover:border-accent'}`}
                                 style={customBgImage ? { backgroundImage: `url(${customBgImage})`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined}
                               >
-                                {!customBgImage && <Upload className="w-4 h-4 text-text-muted" />}
-                                <span className="absolute -bottom-6 left-1/2 -translate-x-1/2 text-[8px] font-bold opacity-0 group-hover:opacity-100 transition-opacity bg-bg-primary px-1 rounded border border-border whitespace-nowrap z-10">
+                                {!customBgImage && <Upload className="w-3 h-3 text-text-muted" />}
+                                <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-[8px] font-bold opacity-0 group-hover:opacity-100 transition-opacity bg-surface px-1 rounded border border-border whitespace-nowrap z-20 pointer-events-none">
                                   Image
                                 </span>
                               </button>
@@ -1859,16 +1859,16 @@ export default function BackgroundRemover() {
                             </div>
                           )}
 
-                          <div className="pt-4 border-t border-border space-y-6">
+                          <div className="pt-2.5 border-t border-border space-y-2.5">
                             <div className="flex items-center justify-between">
-                              <h3 className="font-bold text-lg flex items-center gap-2 text-text-primary">
-                                <Sliders className="w-5 h-5 text-accent" /> Adjustments
+                              <h3 className="font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 text-text-primary">
+                                <Sliders className="w-3.5 h-3.5 text-accent" /> Adjustments
                               </h3>
                               <button onClick={() => { 
                                 setBrightness(100); setContrast(100); setSaturation(100); 
                                 setSharpness(0); setSmoothness(0); setEdgeSoftness(0); setBeautyFace(0); 
                                 setIsUltraHD(false); 
-                              }} className="text-xs text-accent font-bold hover:underline">Reset</button>
+                              }} className="text-[11px] text-accent font-bold hover:underline">Reset</button>
                             </div>
 
                             {/* 1-Click Auto Clarity & Edge Cleaner */}
@@ -1883,37 +1883,37 @@ export default function BackgroundRemover() {
                                 setEdgeSoftness(0);
                                 setBeautyFace(10);
                               }}
-                              className="w-full py-2.5 px-3 bg-gradient-to-r from-accent/15 to-accent/5 hover:from-accent/25 hover:to-accent/10 border border-accent/30 rounded-xl text-xs font-bold text-accent flex items-center justify-center gap-2 transition-all shadow-sm"
+                              className="w-full py-1.5 px-2.5 bg-gradient-to-r from-accent/15 to-accent/5 hover:from-accent/25 hover:to-accent/10 border border-accent/30 rounded-lg text-[11px] font-bold text-accent flex items-center justify-center gap-1.5 transition-all"
                             >
-                              <Sparkles className="w-4 h-4 animate-pulse" /> Auto HD Clarity & De-Halo (1-Click)
+                              <Sparkles className="w-3.5 h-3.5" /> Auto HD Clarity & De-Halo
                             </button>
 
-                            <label className="flex items-center gap-2 p-3 bg-accent/5 border border-accent/20 rounded-xl cursor-pointer hover:bg-accent/10 transition-colors">
-                              <input type="checkbox" checked={isUltraHD} onChange={(e) => setIsUltraHD(e.target.checked)} className="accent-accent w-4 h-4" />
-                              <span className="text-sm font-bold text-accent flex items-center gap-1"><Sparkles className="w-4 h-4" /> Ultra HD Studio Clarity</span>
+                            <label className="flex items-center gap-2 px-2.5 py-1.5 bg-accent/5 border border-accent/20 rounded-lg cursor-pointer hover:bg-accent/10 transition-colors">
+                              <input type="checkbox" checked={isUltraHD} onChange={(e) => setIsUltraHD(e.target.checked)} className="accent-accent w-3.5 h-3.5" />
+                              <span className="text-[11px] font-bold text-accent flex items-center gap-1"><Sparkles className="w-3 h-3" /> Ultra HD Studio Clarity</span>
                             </label>
 
-                            <div className="space-y-4">
+                            <div className="space-y-2">
                               {[
                                 { label: 'Brightness', val: brightness, set: setBrightness, min: 50, max: 150, unit: '%' },
                                 { label: 'Contrast', val: contrast, set: setContrast, min: 50, max: 150, unit: '%' },
                                 { label: 'Saturation', val: saturation, set: setSaturation, min: 0, max: 200, unit: '%' },
-                                { label: 'Photo Sharpness & Clarity', val: sharpness, set: setSharpness, min: 0, max: 100, unit: '' },
+                                { label: 'Sharpness & Clarity', val: sharpness, set: setSharpness, min: 0, max: 100, unit: '' },
                                 { label: 'Skin Smoothing', val: smoothness, set: setSmoothness, min: 0, max: 100, unit: '' },
                                 { label: 'Edge Softness', val: edgeSoftness, set: setEdgeSoftness, min: 0, max: 100, unit: '' },
-                                { label: 'Beauty Face & Glow', val: beautyFace, set: setBeautyFace, min: 0, max: 100, unit: '' }
+                                { label: 'Beauty & Glow', val: beautyFace, set: setBeautyFace, min: 0, max: 100, unit: '' }
                               ].map(adj => (
                                 <div key={adj.label}>
-                                  <div className="flex justify-between text-xs font-bold text-text-primary mb-1">
+                                  <div className="flex justify-between text-[11px] font-semibold text-text-primary mb-0.5 leading-tight">
                                     <span>{adj.label}</span>
-                                    <span>{adj.val}{adj.unit}</span>
+                                    <span className="tabular-nums text-text-secondary">{adj.val}{adj.unit}</span>
                                   </div>
                                   <input 
                                     type="range" 
                                     min={adj.min} max={adj.max} 
                                     value={adj.val} 
                                     onChange={(e) => adj.set(Number(e.target.value))}
-                                    className="w-full h-1.5 bg-bg-secondary rounded-lg appearance-none cursor-pointer accent-accent"
+                                    className="w-full h-1 bg-bg-secondary rounded-lg appearance-none cursor-pointer accent-accent block"
                                   />
                                 </div>
                               ))}
@@ -1924,16 +1924,15 @@ export default function BackgroundRemover() {
                   </>
                 )}
 
-                  {/* Tips Box */}
-                  <div className="bg-accent/5 border border-accent/20 rounded-2xl p-4">
-                    <h4 className="font-bold text-accent text-sm mb-2 flex items-center gap-2">
-                      <Sparkles className="w-4 h-4" /> Pro Tips
+                  {/* Compact Tips Box */}
+                  <div className="bg-accent/5 border border-accent/20 rounded-xl p-2.5">
+                    <h4 className="font-bold text-accent text-xs mb-1 flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5" /> Pro Tips
                     </h4>
-                    <ul className="text-[10px] text-text-secondary space-y-1.5 list-disc pl-4">
+                    <ul className="text-[10px] text-text-secondary space-y-0.5 list-disc pl-3.5 leading-snug">
                       <li>Use well-lit photos for best results.</li>
-                      <li>Hair-aware edge matting preserves fine strands, ears, and clothing contours.</li>
-                      <li>Use "Portrait" mode with blur to keep your original high-quality background.</li>
-                      <li>Use "Manual Touchup" to fix tiny details or stray hair strands.</li>
+                      <li>Hair-aware matting preserves fine strands & edges.</li>
+                      <li>Use "Touchup" to fix tiny details or stray strands.</li>
                     </ul>
                   </div>
                 </div>
@@ -1942,38 +1941,40 @@ export default function BackgroundRemover() {
               {/* Sidebar Actions */}
               <div className="sidebar-actions">
                 {isManualMode ? (
-                  <button onClick={() => setIsManualMode(false)} className="w-full btn bp py-3 rounded-xl font-bold">
+                  <button onClick={() => setIsManualMode(false)} className="w-full btn bp py-2 rounded-lg text-sm font-bold">
                     Done Touchup
                   </button>
                 ) : (
-                  <div className="flex flex-col gap-2">
+                  <div className="flex flex-col gap-1.5">
                     {!resultImage && !isProcessing && imageSrc && (
                       <button 
                         onClick={() => removeBackground()} 
-                        className="w-full btn bp py-3 rounded-xl gap-2 font-bold shadow-lg shadow-accent/20 animate-bounce"
+                        className="w-full btn bp py-2 rounded-lg gap-1.5 text-sm font-bold shadow-sm shadow-accent/20"
                       >
-                        <Wand2 className="w-5 h-5" /> Remove Background Now
+                        <Wand2 className="w-4 h-4" /> Remove Background
                       </button>
                     )}
                     
                     {resultImage && (
                       <>
-                        <button onClick={downloadImage} className="w-full btn bp py-3 rounded-xl gap-2 font-bold shadow-lg shadow-accent/20">
-                          <Download className="w-5 h-5" /> Download Image
+                        <button onClick={downloadImage} className="w-full btn bp py-2 rounded-lg gap-1.5 text-sm font-bold shadow-sm shadow-accent/20">
+                          <Download className="w-4 h-4" /> Download Image
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCropPreviewSrc(originalUploadedSrc || imageSrc);
-                            setIsCropping(true);
-                          }}
-                          className="w-full py-2 bg-surface border border-border hover:border-accent rounded-xl text-xs font-bold text-text-primary flex items-center justify-center gap-1.5 transition-all"
-                        >
-                          <CropIcon className="w-4 h-4 text-accent" /> Auto Align & Crop
-                        </button>
-                        <button onClick={onReset} className="w-full text-xs font-bold text-text-muted hover:text-red-500 transition-colors py-2">
-                          Start Over
-                        </button>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCropPreviewSrc(originalUploadedSrc || imageSrc);
+                              setIsCropping(true);
+                            }}
+                            className="py-1.5 px-2 bg-surface border border-border hover:border-accent rounded-lg text-[11px] font-bold text-text-primary flex items-center justify-center gap-1 transition-all"
+                          >
+                            <CropIcon className="w-3.5 h-3.5 text-accent" /> Align & Crop
+                          </button>
+                          <button onClick={onReset} className="py-1.5 px-2 bg-surface border border-border hover:border-red-400 rounded-lg text-[11px] font-bold text-text-muted hover:text-red-500 transition-colors">
+                            Start Over
+                          </button>
+                        </div>
                       </>
                     )}
                   </div>
@@ -1981,23 +1982,23 @@ export default function BackgroundRemover() {
               </div>
             </aside>
 
-            {/* --- MAIN PREVIEW --- */}
+            {/* --- MAIN PREVIEW (COMPACT, TOP-ALIGNED) --- */}
             <main className={`tool-main-preview ${isCropping ? 'is-cropping-mobile' : ''}`}>
-              <div className="preview-content-wrapper flex flex-col gap-1.5 sm:gap-4 w-full">
-                {/* Separate Zoom Controls */}
-                <div className="flex items-center justify-center gap-1 sm:gap-2 bg-surface/85 backdrop-blur-md p-1 sm:p-2 rounded-xl sm:rounded-2xl border border-border shadow-sm w-fit mx-auto">
+              <div className="preview-content-wrapper !flex-col !justify-start !items-center gap-1.5 sm:gap-2 w-full h-full min-h-0 overflow-hidden pt-1.5 sm:pt-2">
+                {/* Compact Zoom Controls */}
+                <div className="shrink-0 flex items-center justify-center gap-1 bg-surface/90 backdrop-blur-md px-1.5 py-1 rounded-lg border border-border shadow-2xs w-fit mx-auto">
                   <button 
                     onClick={handleZoomOut}
-                    className="p-1.5 sm:p-2 hover:bg-bg-secondary rounded-lg sm:rounded-xl transition-colors text-text-primary"
+                    className="p-1 hover:bg-bg-secondary rounded-md transition-colors text-text-primary"
                     title="Zoom Out"
                   >
-                    <ZoomOut className="w-4 h-4 sm:w-5 sm:h-5" />
+                    <ZoomOut className="w-3.5 h-3.5" />
                   </button>
-                  <div className="flex flex-col items-center min-w-[46px] sm:min-w-[60px]">
-                    <span className="text-[11px] sm:text-xs font-bold text-text-primary">
+                  <div className="flex flex-col items-center min-w-[42px]">
+                    <span className="text-[11px] font-bold text-text-primary leading-none tabular-nums">
                       {Math.round(zoom * 100)}%
                     </span>
-                    <div className="w-full h-1 bg-border rounded-full mt-0.5 sm:mt-1 overflow-hidden">
+                    <div className="w-full h-0.5 bg-border rounded-full mt-1 overflow-hidden">
                       <div 
                         className="h-full bg-accent transition-all" 
                         style={{ width: `${Math.min(100, (zoom / 4) * 100)}%` }}
@@ -2006,33 +2007,33 @@ export default function BackgroundRemover() {
                   </div>
                   <button 
                     onClick={handleZoomIn}
-                    className="p-1.5 sm:p-2 hover:bg-bg-secondary rounded-lg sm:rounded-xl transition-colors text-text-primary"
+                    className="p-1 hover:bg-bg-secondary rounded-md transition-colors text-text-primary"
                     title="Zoom In"
                   >
-                    <ZoomIn className="w-4 h-4 sm:w-5 sm:h-5" />
+                    <ZoomIn className="w-3.5 h-3.5" />
                   </button>
-                  <div className="w-px h-4 bg-border mx-0.5 sm:mx-1" />
+                  <div className="w-px h-3.5 bg-border mx-0.5" />
                   <button 
                     onClick={handleZoomReset}
-                    className="p-1.5 sm:p-2 hover:bg-bg-secondary rounded-lg sm:rounded-xl transition-colors text-text-primary flex items-center gap-1 sm:gap-2 text-[11px] sm:text-xs font-bold"
+                    className="px-1.5 py-1 hover:bg-bg-secondary rounded-md transition-colors text-text-primary flex items-center gap-1 text-[11px] font-bold"
                     title="Reset Zoom"
                   >
-                    <Maximize2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                    <Maximize2 className="w-3.5 h-3.5" />
                     Reset
                   </button>
                 </div>
 
                 <div 
                   ref={previewContainerRef}
-                  className="relative w-full h-[220px] sm:h-[520px] bg-bg-secondary rounded-2xl sm:rounded-3xl overflow-auto border border-border group shadow-inner p-2 sm:p-10"
+                  className="relative w-full flex-1 min-h-[160px] max-h-[460px] bg-bg-secondary rounded-xl overflow-auto border border-border group shadow-inner p-2 sm:p-3"
                 >
                   <div 
                     className="table mx-auto"
                     style={{ minHeight: '100%' }}
                   >
-                    <div className="table-cell align-middle">
+                    <div className="table-cell align-top pt-1">
                     {isCropping ? (
-                      <div className="w-full h-full flex items-center justify-center p-4 overflow-auto bg-black/20 rounded-3xl">
+                      <div className="w-full h-full flex items-center justify-center p-2 overflow-auto bg-black/20 rounded-xl">
                         <ReactCrop
                           crop={crop}
                           onChange={(_, percentCrop) => setCrop(percentCrop)}
@@ -2052,7 +2053,7 @@ export default function BackgroundRemover() {
                             alt="To crop" 
                             style={{ 
                               maxWidth: '100%', 
-                              maxHeight: '400px',
+                              maxHeight: '340px',
                               width: 'auto',
                               height: 'auto',
                               touchAction: 'none'
@@ -2209,15 +2210,15 @@ export default function BackgroundRemover() {
                   </div>
                 </div>
 
-                {/* Status Bar */}
+                {/* Compact Status Bar */}
                 {resultImage && !isManualMode && (
-                  <div className="mt-1 sm:mt-3 flex items-center justify-between gap-2 bg-accent/5 border border-accent/20 rounded-xl sm:rounded-2xl px-2.5 py-2 sm:p-4">
-                    <div className="flex items-center gap-1.5 sm:gap-2 text-accent min-w-0">
-                      <Check className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
-                      <span className="font-bold text-xs sm:text-sm truncate">Background Removed!</span>
+                  <div className="shrink-0 flex items-center justify-between gap-2 bg-accent/5 border border-accent/20 rounded-lg px-2.5 py-1.5 w-full max-w-[540px] mx-auto">
+                    <div className="flex items-center gap-1.5 text-accent min-w-0">
+                      <Check className="w-3.5 h-3.5 shrink-0" />
+                      <span className="font-bold text-xs truncate">Background Removed!</span>
                     </div>
-                    <button onClick={() => setIsManualMode(true)} className="text-xs sm:text-sm font-bold text-accent hover:underline flex items-center gap-1 bg-accent/10 px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg transition-colors shrink-0">
-                      <Eraser className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Touchup
+                    <button onClick={() => setIsManualMode(true)} className="text-[11px] font-bold text-accent hover:bg-accent/15 flex items-center gap-1 bg-accent/10 px-2 py-1 rounded-md transition-colors shrink-0">
+                      <Eraser className="w-3 h-3" /> Touchup
                     </button>
                   </div>
                 )}

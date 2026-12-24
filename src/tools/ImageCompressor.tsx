@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import PreviewZoomBar from '../components/tool-system/PreviewZoomBar';
 import {
   Download,
   RefreshCw,
@@ -14,7 +15,6 @@ import {
 } from 'lucide-react';
 import JSZip from 'jszip';
 import ToolLayout from '../components/tool-system/ToolLayout';
-import RelatedTools from '../components/tool-system/RelatedTools';
 
 type CompressionMode = 'quality' | 'target-kb';
 
@@ -988,6 +988,22 @@ function ImageCompressorWorkspace({ file, onReset, imagesRef }: WorkspaceProps) 
           </div>
         </div>
 
+        <div className="px-2.5 pt-2 shrink-0">
+          <PreviewZoomBar
+            zoom={zoomParams.zoom}
+            min={0.5}
+            max={3}
+            step={0.25}
+            onZoomChange={(nextZoom) => {
+              if (nextZoom === 1) {
+                resetZoom();
+              } else {
+                adjustZoom(nextZoom, false);
+              }
+            }}
+          />
+        </div>
+
         <div
           ref={previewContainerRef}
           className="flex-1 relative overflow-hidden p-4 lg:p-8 touch-none"
@@ -1078,7 +1094,7 @@ function ImageCompressorWorkspace({ file, onReset, imagesRef }: WorkspaceProps) 
 
       {/* Right Controls (Sidebar) */}
       <aside className="w-full lg:w-[320px] xl:w-[340px] shrink-0 bg-surface border-t lg:border-t-0 lg:border-l border-border flex flex-col shadow-sm overflow-hidden h-auto lg:h-full">
-        <div className="p-4 sm:p-5 space-y-5 overflow-y-auto scrollbar-hide flex-1">
+        <div className="p-4 sm:p-5 space-y-5 overflow-y-auto overscroll-contain flex-1">
           {/* Live Highlighted File Size Comparison Card */}
           <div
             className={`rounded-2xl p-3.5 border transition-all ${
@@ -1315,8 +1331,6 @@ function ImageCompressorWorkspace({ file, onReset, imagesRef }: WorkspaceProps) 
               className="w-full accent-accent h-1.5"
             />
           </div>
-
-          <RelatedTools currentToolId="image-compressor" />
 
           <div className="pt-4 border-t border-border space-y-2.5">
             {images.length > 1 && (

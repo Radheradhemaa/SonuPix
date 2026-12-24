@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useToolWindowMode } from '../contexts/FocusModeContext';
 import { jsPDF } from 'jspdf';
 import {
   Download,
@@ -36,6 +37,7 @@ import {
 export default function PhotoMosaicMaker() {
   const [mainUrl, setMainUrl] = useState<string | null>(null);
   const [mainImg, setMainImg] = useState<HTMLImageElement | null>(null);
+  useToolWindowMode(Boolean(mainImg));
   const [mainName, setMainName] = useState('photo-mosaic');
   const [tileAssets, setTileAssets] = useState<TileAsset[]>([]);
   const [settings, setSettings] = useState<MosaicSettings>(DEFAULT_MOSAIC_SETTINGS);
@@ -375,9 +377,9 @@ export default function PhotoMosaicMaker() {
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
-          {/* Controls Panel */}
-          <div className="lg:col-span-5 xl:col-span-4 bg-surface border border-border rounded-2xl p-4 space-y-4 shadow-xs order-2 lg:order-1">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-start">
+          {/* Right Controls Panel (Scrollable) */}
+          <div className="lg:col-span-5 xl:col-span-4 bg-surface border border-border rounded-xl p-3 sm:p-4 space-y-3 shadow-xs order-2 lg:order-2 settings-scroll-pane">
             <div className="flex items-center justify-between gap-2">
               <h3 className="font-bold text-base flex items-center gap-2">
                 <Sliders className="w-4 h-4 text-accent" /> Mosaic Controls
@@ -692,8 +694,8 @@ export default function PhotoMosaicMaker() {
             </div>
           </div>
 
-          {/* Preview Stage */}
-          <div className="lg:col-span-7 xl:col-span-8 bg-surface border border-border rounded-2xl p-3.5 sm:p-5 flex flex-col gap-3 shadow-xs order-1 lg:order-2">
+          {/* Left Preview Stage (Pinned) */}
+          <div className="lg:col-span-7 xl:col-span-8 bg-surface border border-border rounded-xl p-3 sm:p-4 flex flex-col gap-2.5 shadow-xs order-1 lg:order-1 preview-sticky-pane">
             {/* Top Toolbar */}
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex flex-wrap items-center gap-2">
