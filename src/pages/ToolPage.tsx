@@ -40,6 +40,7 @@ function lazyWithRetry<T extends ComponentType<any>>(
 // Lazy load ONLY the 26 image tool components
 const ImageCompressor = lazyWithRetry(() => import('../tools/ImageCompressor'));
 const BackgroundRemover = lazyWithRetry(() => import('../tools/BackgroundRemover'));
+const AiPhotoEnhancer = lazyWithRetry(() => import('../tools/AiPhotoEnhancer'));
 const PassportPhotoMaker = lazyWithRetry(() => import('../tools/PassportPhotoMaker'));
 const A4PhotoSheetMaker = lazyWithRetry(() => import('../tools/A4PhotoSheetMaker'));
 const IdCardPrintStudio = lazyWithRetry(() => import('../tools/IdCardPrintStudio'));
@@ -108,6 +109,7 @@ export default function ToolPage() {
 
   const renderTool = () => {
     if (tool.id === 'background-remover') return <BackgroundRemover />;
+    if (tool.id === 'ai-photo-enhancer') return <AiPhotoEnhancer />;
     if (tool.id === 'passport-photo-maker') return <PassportPhotoMaker />;
     if (tool.id === 'a4-photo-sheet-maker') return <A4PhotoSheetMaker />;
     if (tool.id === 'aadhaar-card-print-layout') return <IdCardPrintStudio key="aadhaar" variant="aadhaar" />;

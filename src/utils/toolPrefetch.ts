@@ -2,6 +2,7 @@ const prefetchedTools = new Set<string>();
 
 const SPECIFIC_PREFETCHERS: Record<string, () => Promise<unknown>> = {
   'background-remover': () => import('../tools/BackgroundRemover'),
+  'ai-photo-enhancer': () => import('../tools/AiPhotoEnhancer'),
   'passport-photo-maker': () => import('../tools/PassportPhotoMaker'),
   'a4-photo-sheet-maker': () => import('../tools/A4PhotoSheetMaker'),
   'aadhaar-card-print-layout': () => import('../tools/IdCardPrintStudio'),
