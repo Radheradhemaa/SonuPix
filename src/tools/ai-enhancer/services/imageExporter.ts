@@ -105,6 +105,102 @@ export async function exportEnhancedImage(
   };
 }
 
+async function decodeBlobToDrawable(
+  blob: Blob
+): Promise<{ source: CanvasImageSource; cleanup: () => void }> {
+  if (typeof createImageBitmap === 'function') {
+    try {
+      const bitmap = await createImageBitmap(blob);
+      return {
+        source: bitmap,
+        cleanup: () => {
+          try {
+            bitmap.close();
+          } catch {
+            // Ignore close failures
+          }
+        },
+      };
+    } catch {
+      // Fallback to HTMLImageElement below
+    }
+  }
+
+  const tempUrl = URL.createObjectURL(blob);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.decoding = 'sync';
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Failed to decode enhanced image for PNG export.'));
+      el.src = tempUrl;
+    });
+    return {
+      source: img,
+      cleanup: () => URL.revokeObjectURL(tempUrl),
+    };
+  } catch (err) {
+    URL.revokeObjectURL(tempUrl);
+    throw err;
+  }
+}
+
+export async function exportFromBlob(
+  blob: Blob,
+  format: 'jpg' | 'png',
+  originalName: string,
+  expectedWidth: number,
+  expectedHeight: number
+): Promise<ExportResult> {
+  const mimeType = format === 'jpg' ? 'image/jpeg' : 'image/png';
+  const ext = format === 'jpg' ? 'jpg' : 'png';
+  const fileName = buildFileName(
+    originalName,
+    `enhanced_${expectedWidth}x${expectedHeight}`,
+    ext
+  );
+
+  if (format === 'jpg') {
+    const url = URL.createObjectURL(blob);
+    return {
+      blob,
+      url,
+      width: expectedWidth,
+      height: expectedHeight,
+      mimeType,
+      fileName,
+      sizeBytes: blob.size,
+    };
+  }
+
+  const decoded = await decodeBlobToDrawable(blob);
+  const canvas = document.createElement('canvas');
+  canvas.width = expectedWidth;
+  canvas.height = expectedHeight;
+  try {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      throw new Error('Could not create canvas context for PNG export.');
+    }
+    ctx.drawImage(decoded.source, 0, 0, expectedWidth, expectedHeight);
+    const pngBlob = await canvasToBlobAsync(canvas, 'image/png', 1);
+    const url = URL.createObjectURL(pngBlob);
+    return {
+      blob: pngBlob,
+      url,
+      width: expectedWidth,
+      height: expectedHeight,
+      mimeType,
+      fileName,
+      sizeBytes: pngBlob.size,
+    };
+  } finally {
+    decoded.cleanup();
+    canvas.width = 0;
+    canvas.height = 0;
+  }
+}
+
 export function triggerDownload(url: string, fileName: string): void {
   const a = document.createElement('a');
   a.href = url;

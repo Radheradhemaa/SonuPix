@@ -353,20 +353,28 @@ export async function applyPostEnhancementsAsync(
   const detailAmt = (detailEnhancement / 100) * 0.28;
 
   if (sharpAmt > 0 || detailAmt > 0) {
-    const copy = new Uint8ClampedArray(src);
+    const rowBytes = w * 4;
+    let prevRow = new Uint8ClampedArray(rowBytes);
+    let currRow = new Uint8ClampedArray(rowBytes);
+    let nextRow = new Uint8ClampedArray(rowBytes);
+    prevRow.set(src.subarray(0, rowBytes));
+    if (h > 1) {
+      currRow.set(src.subarray(rowBytes, rowBytes * 2));
+    }
     const totalAmt = sharpAmt + detailAmt;
     for (let y = 1; y < h - 1; y++) {
+      const nextStart = (y + 1) * rowBytes;
+      nextRow.set(src.subarray(nextStart, nextStart + rowBytes));
       const row = y * w;
       for (let x = 1; x < w - 1; x++) {
+        const px = x * 4;
         const i = (row + x) * 4;
-        const up = i - w * 4;
-        const dn = i + w * 4;
-        const lt = i - 4;
-        const rt = i + 4;
+        const lt = px - 4;
+        const rt = px + 4;
 
         for (let c = 0; c < 3; c++) {
-          const orig = copy[i + c];
-          const avg = (copy[up + c] + copy[dn + c] + copy[lt + c] + copy[rt + c]) * 0.25;
+          const orig = currRow[px + c];
+          const avg = (prevRow[px + c] + nextRow[px + c] + currRow[lt + c] + currRow[rt + c]) * 0.25;
           let diff = orig - avg;
           if (Math.abs(diff) > 26) {
             diff = Math.sign(diff) * (26 + (Math.abs(diff) - 26) * 0.22);
@@ -381,7 +389,12 @@ export async function applyPostEnhancementsAsync(
           src[i + c] = val < 0 ? 0 : val > 255 ? 255 : val;
         }
       }
-      if (y % 128 === 0) {
+      // Rotate row buffers without allocating
+      const recycled = prevRow;
+      prevRow = currRow;
+      currRow = nextRow;
+      nextRow = recycled;
+      if (y % 96 === 0) {
         throwIfAborted(signal);
         await yieldToMain();
       }

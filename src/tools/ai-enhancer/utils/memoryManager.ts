@@ -28,13 +28,13 @@ export function getSafeTileConfig(backend: ExecutionBackend): {
   const profile = detectDeviceProfile();
   if (backend === 'webgpu') {
     if (profile.isMobile) {
-      return { tileSize: 80, overlap: 10, maxBaseDim: 640 };
+      return { tileSize: 64, overlap: 8, maxBaseDim: 480 };
     }
     return { tileSize: 160, overlap: 16, maxBaseDim: 1408 };
   }
   // WASM fallback: keep tiles compact so each tile runs fast and stays well under mobile RAM limits
   if (profile.isMobile) {
-    return { tileSize: 64, overlap: 8, maxBaseDim: 640 };
+    return { tileSize: 64, overlap: 8, maxBaseDim: 480 };
   }
   if (profile.isLowMemory) {
     return { tileSize: 64, overlap: 8, maxBaseDim: 680 };

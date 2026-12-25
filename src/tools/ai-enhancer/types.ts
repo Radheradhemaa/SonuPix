@@ -105,7 +105,8 @@ export interface ProcessingProgressState {
 }
 
 export interface EnhancementResult {
-  enhancedCanvas: HTMLCanvasElement;
+  enhancedCanvas: HTMLCanvasElement | null;
+  enhancedJpgBlob?: Blob | null;
   enhancedPreviewUrl: string;
   originalAlignedUrl: string;
   width: number;
