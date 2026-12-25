@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Maximize2, X, MoveHorizontal } from 'lucide-react';
+import { ArrowLeft, Maximize2, X, MoveHorizontal } from 'lucide-react';
 import PreviewZoomBar from '../../../components/tool-system/PreviewZoomBar';
 
 type ViewMode = 'compare' | 'original' | 'enhanced';
@@ -79,6 +79,59 @@ export default function ComparisonSlider({
   const modalViewportRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const modalStageRef = useRef<HTMLDivElement>(null);
+  const pushedHistoryRef = useRef(false);
+
+  const openFullscreen = () => {
+    setIsFullscreen(true);
+    try {
+      if (!pushedHistoryRef.current) {
+        const nextState = {
+          ...(window.history.state && typeof window.history.state === 'object'
+            ? window.history.state
+            : {}),
+          aiEnhancerFullscreen: true,
+        };
+        window.history.pushState(nextState, '');
+        pushedHistoryRef.current = true;
+      }
+    } catch {
+      // Ignore restricted history environments
+    }
+  };
+
+  const closeFullscreen = () => {
+    if (pushedHistoryRef.current) {
+      pushedHistoryRef.current = false;
+      try {
+        window.history.back();
+      } catch {
+        // Ignore restricted history environments
+      }
+    }
+    setIsFullscreen(false);
+  };
+
+  // Step back from Full View on phone/browser Back button or Escape without exiting the tool
+  useEffect(() => {
+    if (!isFullscreen) return;
+
+    const onPopState = () => {
+      pushedHistoryRef.current = false;
+      setIsFullscreen(false);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        closeFullscreen();
+      }
+    };
+
+    window.addEventListener('popstate', onPopState);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isFullscreen]);
 
   // Switch automatically to Compare when an enhanced image arrives and reset decode flags
   useEffect(() => {
@@ -476,7 +529,7 @@ export default function ComparisonSlider({
           )}
           <button
             type="button"
-            onClick={() => setIsFullscreen(true)}
+            onClick={openFullscreen}
             className="p-1.5 rounded-lg border border-border bg-surface hover:bg-bg-secondary text-text-secondary hover:text-text-primary cursor-pointer"
             title="Full-screen preview"
             aria-label="Full-screen preview"
@@ -502,7 +555,7 @@ export default function ComparisonSlider({
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={() => setIsFullscreen(true)}
+              onClick={openFullscreen}
               className="px-2 py-0.5 rounded-md bg-surface border border-border text-text-primary font-semibold hover:bg-bg-secondary cursor-pointer"
             >
               Full View
@@ -556,14 +609,25 @@ export default function ComparisonSlider({
       {/* Fullscreen Modal */}
       {isFullscreen && (
         <div
-          className="fixed inset-0 z-[120] bg-black/85 flex flex-col p-3 sm:p-5 gap-3"
+          className="fixed inset-0 z-[120] bg-black/90 flex flex-col p-3 sm:p-5 gap-2.5 sm:gap-3"
           role="dialog"
           aria-modal="true"
           aria-label="Full-screen photo comparison"
         >
-          <div className="flex items-center justify-between text-white shrink-0">
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-bold">Full-Screen Preview</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-white shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <button
+                type="button"
+                onClick={closeFullscreen}
+                className="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                aria-label="Back to photo preview"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span>Back</span>
+              </button>
+              <span className="text-xs sm:text-sm font-bold truncate">Full View</span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
               {enhancedUrl && (
                 <div className="flex items-center gap-1 bg-white/10 p-0.5 rounded-lg">
                   {(['compare', 'original', 'enhanced'] as const).map((mode) => (
@@ -571,7 +635,7 @@ export default function ComparisonSlider({
                       key={mode}
                       type="button"
                       onClick={() => setViewMode(mode)}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-semibold capitalize cursor-pointer ${
+                      className={`px-2 py-1 rounded-md text-[11px] font-semibold capitalize cursor-pointer ${
                         viewMode === mode ? 'bg-accent text-white' : 'text-white/80 hover:text-white'
                       }`}
                     >
@@ -580,20 +644,31 @@ export default function ComparisonSlider({
                   ))}
                 </div>
               )}
+              <button
+                type="button"
+                onClick={closeFullscreen}
+                className="p-1.5 sm:p-2 rounded-lg bg-white/15 hover:bg-white/25 text-white cursor-pointer"
+                aria-label="Close full-screen preview"
+                title="Close full view"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setIsFullscreen(false)}
-              className="p-2 rounded-lg bg-white/15 hover:bg-white/25 text-white cursor-pointer"
-              aria-label="Close full-screen preview"
-            >
-              <X className="w-4 h-4" />
-            </button>
           </div>
           <div className="shrink-0 max-w-sm mx-auto w-full">
             <PreviewZoomBar zoom={zoom} onZoomChange={setZoom} min={0.5} max={3} step={0.25} />
           </div>
           {renderViewportContent(modalViewportRef, modalStageRef, modalFit, true)}
+          <div className="sm:hidden shrink-0 flex justify-center pt-0.5">
+            <button
+              type="button"
+              onClick={closeFullscreen}
+              className="w-full max-w-xs py-2 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              Back to Preview
+            </button>
+          </div>
         </div>
       )}
     </div>
