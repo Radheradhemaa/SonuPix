@@ -66,9 +66,9 @@ export default function PreviewPanel({ file, type }: PreviewPanelProps) {
 
       <div 
         ref={containerRef}
-        className="flex-1 overflow-auto p-2.5 sm:p-4 custom-scrollbar"
+        className="flex-1 overflow-auto p-1.5 sm:p-2 custom-scrollbar"
       >
-        <div className="w-max min-w-full min-h-full flex flex-col items-center justify-start py-2 px-2">
+        <div className="w-max min-w-full min-h-full flex flex-col items-center justify-start py-1 px-1">
           <AnimatePresence mode="wait">
             {detectedType === 'image' && previewUrl && (
               <motion.div
@@ -128,11 +128,15 @@ export default function PreviewPanel({ file, type }: PreviewPanelProps) {
                       <FileText className="w-6 h-6" />
                     </div>
                     <div>
-                      <h2 className="text-lg font-bold text-text-primary m-0">
-                        {Array.isArray(file) ? `${file.length} Files Selected` : file.name}
+                      <h2 className="text-sm sm:text-base font-bold text-text-primary m-0">
+                        {Array.isArray(file) ? file[0]?.name || 'File' : file.name}
                       </h2>
                       <p className="text-text-muted m-0 text-xs">
-                        {Array.isArray(file) ? 'Batch processing mode' : `${(file.size / 1024).toFixed(1)} KB • ${file.type}`}
+                        {Array.isArray(file)
+                          ? file[0]
+                            ? `${(file[0].size / 1024).toFixed(1)} KB • ${file[0].type}`
+                            : ''
+                          : `${(file.size / 1024).toFixed(1)} KB • ${file.type}`}
                       </p>
                     </div>
                   </div>

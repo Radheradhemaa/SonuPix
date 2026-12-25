@@ -286,7 +286,7 @@ export default function AdvancedPdfEditor() {
       description="Edit text, add images, sign, and annotate PDFs instantly in your browser. Smart text detection for easier editing."
       toolId="pdf-editor"
       acceptedFileTypes={[".pdf"]}
-      multiple={true}
+      multiple={false}
       faq={faq}
       onDownload={handleDownload}
       downloadUrl={lastExportedUrl || undefined}
@@ -304,8 +304,9 @@ export default function AdvancedPdfEditor() {
         useEffect(() => {
           setLastExportedUrl(null);
           lastExportedUrlRef.current = null;
-          if (file && file[0]) {
-            setOriginalFilename(file[0].name);
+          const firstFile = Array.isArray(file) ? file[0] : file;
+          if (firstFile) {
+            setOriginalFilename(firstFile.name);
           }
         }, [file]);
 

@@ -6,6 +6,7 @@ interface PreviewZoomBarProps {
   min?: number;
   max?: number;
   step?: number;
+  resetValue?: number;
   className?: string;
 }
 
@@ -15,6 +16,7 @@ export default function PreviewZoomBar({
   min = 0.5,
   max = 3,
   step = 0.25,
+  resetValue = 1,
   className = '',
 }: PreviewZoomBarProps) {
   const clamp = (val: number) => Math.round(Math.max(min, Math.min(max, val)) * 100) / 100;
@@ -65,13 +67,13 @@ export default function PreviewZoomBar({
 
       <button
         type="button"
-        onClick={() => onZoomChange(1)}
+        onClick={() => onZoomChange(resetValue)}
         className="px-1 py-0.5 hover:bg-bg-secondary rounded transition-colors text-text-primary flex items-center gap-0.5 text-[10px] font-bold cursor-pointer"
-        title="Reset Zoom to 100%"
+        title={`Reset Zoom to ${Math.round(resetValue * 100)}%`}
         aria-label="Reset zoom"
       >
         <Maximize2 className="w-2.5 h-2.5" />
-        Fit
+        {resetValue === 1 ? 'Fit' : `${Math.round(resetValue * 100)}%`}
       </button>
     </div>
   );

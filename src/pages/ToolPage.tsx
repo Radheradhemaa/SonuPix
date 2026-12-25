@@ -241,7 +241,7 @@ export default function ToolPage() {
       <header
         className={
           isFreshToolWindow
-            ? 'sticky top-0 z-[70] h-11 bg-surface/95 backdrop-blur-md border-b border-border px-2 sm:px-3 flex items-center justify-between gap-2 shrink-0'
+            ? 'sticky top-0 z-[70] h-9.5 bg-surface/95 backdrop-blur-md border-b border-border px-2 sm:px-2.5 flex items-center justify-between gap-2 shrink-0'
             : 'flex items-center justify-between gap-2 px-0.5'
         }
       >
@@ -275,8 +275,8 @@ export default function ToolPage() {
               <h1
                 className={
                   isFreshToolWindow
-                    ? 'text-sm sm:text-[15px] font-bold text-text-primary tracking-tight leading-tight truncate'
-                    : 'text-sm sm:text-lg font-bold text-text-primary tracking-tight leading-tight truncate'
+                    ? 'text-xs sm:text-sm font-bold text-text-primary tracking-tight leading-tight truncate'
+                    : 'text-sm sm:text-base font-bold text-text-primary tracking-tight leading-tight truncate'
                 }
               >
                 {tool.n}
@@ -357,7 +357,7 @@ export default function ToolPage() {
       <div
         className={
           isFreshToolWindow
-            ? 'flex-1 w-full flex flex-col min-h-0 lg:overflow-hidden px-1.5 sm:px-2 py-1'
+            ? 'flex-1 w-full flex flex-col min-h-0 lg:overflow-hidden px-1 sm:px-1.5 py-0.5'
             : 'w-full'
         }
       >
@@ -366,8 +366,8 @@ export default function ToolPage() {
             isFreshToolWindow
               ? isPassportStudio
                 ? 'w-full flex-1 flex flex-col min-h-0 lg:overflow-hidden'
-                : 'w-full flex-1 flex flex-col min-h-0 lg:overflow-y-auto lg:overflow-x-hidden bg-surface border border-border rounded-lg p-1.5 sm:p-2 shadow-xs'
-              : 'bg-surface border border-border rounded-lg p-1.5 sm:p-2.5 shadow-xs'
+                : 'w-full flex-1 flex flex-col min-h-0 lg:overflow-y-auto lg:overflow-x-hidden bg-surface border border-border rounded-lg p-1 sm:p-1.5 shadow-xs'
+              : 'bg-surface border border-border rounded-lg p-1.5 sm:p-2 shadow-xs'
           }
         >
           <Suspense fallback={<ToolLoader />}>

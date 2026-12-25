@@ -13,7 +13,6 @@ import {
   Download,
   FileDown,
   FileText,
-  FolderPlus,
   Image as ImageIcon,
   Layers,
   Loader2,
@@ -984,8 +983,8 @@ export default function IdCardPrintStudio({ variant }: IdCardPrintStudioProps) {
             </span>
           </button>
 
-          {/* Compact secondary options for separate front/back photos or batch */}
-          <div className="grid grid-cols-3 gap-1.5">
+          {/* Compact secondary options for separate front/back photos */}
+          <div className="grid grid-cols-2 gap-1.5">
             <button
               type="button"
               disabled={isExtracting}
@@ -1001,14 +1000,6 @@ export default function IdCardPrintStudio({ variant }: IdCardPrintStudioProps) {
               className="h-9 rounded-lg border border-border bg-bg-secondary hover:border-accent/50 text-[11px] font-semibold text-text-primary flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50"
             >
               <ImageIcon className="w-3.5 h-3.5 text-accent" /> Upload Back
-            </button>
-            <button
-              type="button"
-              disabled={isExtracting}
-              onClick={() => batchInputRef.current?.click()}
-              className="h-9 rounded-lg border border-border bg-bg-secondary hover:border-accent/50 text-[11px] font-semibold text-text-primary flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50"
-            >
-              <FolderPlus className="w-3.5 h-3.5 text-accent" /> Batch PDFs
             </button>
           </div>
 
@@ -1148,14 +1139,6 @@ export default function IdCardPrintStudio({ variant }: IdCardPrintStudioProps) {
                   <Upload className="w-3.5 h-3.5 text-accent" /> Cards ({cards.length})
                 </h2>
                 <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => batchInputRef.current?.click()}
-                    className="px-2 py-1 rounded-md border border-border bg-bg-secondary hover:border-accent/50 text-[10px] font-semibold flex items-center gap-1"
-                    title="Select multiple PDF or image files"
-                  >
-                    <FolderPlus className="w-3 h-3 text-accent" /> Batch
-                  </button>
                   <button
                     type="button"
                     onClick={handleAddCard}

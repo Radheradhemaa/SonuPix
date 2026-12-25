@@ -79,7 +79,7 @@ export default function ToolLayout({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.15 }}
-            className="max-w-3xl mx-auto px-1 sm:px-2 py-2 w-full"
+            className="max-w-3xl mx-auto px-1 sm:px-2 py-1.5 w-full"
           >
             <UploadBox
               onUpload={handleUpload}
@@ -135,7 +135,7 @@ export default function ToolLayout({
             initial={{ opacity: 0, scale: 0.98 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.98 }}
-            className="max-w-2xl mx-auto px-2 py-4 sm:py-6 w-full text-center"
+            className="max-w-2xl mx-auto px-2 py-2 sm:py-3 w-full text-center"
           >
             {renderAfter ? (
               <RenderPropWrapper
@@ -146,16 +146,16 @@ export default function ToolLayout({
                 onReset={handleReset}
               />
             ) : (
-              <div className="bg-surface border border-border rounded-xl p-5 sm:p-8 shadow-xs">
-                <div className="w-11 h-11 bg-accent/10 text-accent rounded-full flex items-center justify-center mx-auto mb-3">
+              <div className="bg-surface border border-border rounded-xl p-4 sm:p-5 shadow-xs">
+                <div className="w-10 h-10 bg-accent/10 text-accent rounded-full flex items-center justify-center mx-auto mb-2.5">
                   <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
                   </svg>
                 </div>
-                <h2 className="text-lg sm:text-xl font-bold text-text-primary mb-1.5">
+                <h2 className="text-base sm:text-lg font-bold text-text-primary mb-1">
                   Processing Complete
                 </h2>
-                <p className="text-xs sm:text-sm text-text-muted mb-5">
+                <p className="text-xs text-text-muted mb-4">
                   Your file is ready for download.
                 </p>
 

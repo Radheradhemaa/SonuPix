@@ -196,7 +196,7 @@
 
   /* Left/Center Panel - Preview Area (Auto-fit Available Viewport) */
   .tool-main-preview {
-    @apply flex-1 min-w-0 min-h-0 overflow-hidden relative bg-bg-secondary/40 flex flex-col justify-center transition-all duration-200;
+    @apply flex-1 min-w-0 min-h-0 overflow-hidden relative bg-bg-secondary/40 flex flex-col justify-start transition-all duration-200;
     @apply order-1 lg:order-1;
   }
 
@@ -252,7 +252,7 @@
 
   /* Preview Content Fixes */
   .preview-content-wrapper {
-    @apply flex-1 min-h-0 relative flex items-center justify-center p-1 sm:p-1.5 overflow-auto no-scrollbar;
+    @apply flex-1 min-h-0 relative flex items-start justify-center p-1 sm:p-1.5 overflow-auto no-scrollbar;
   }
 
   .preview-content-wrapper img,
@@ -329,11 +329,11 @@
 
   /* Loading/Empty States */
   .preview-placeholder {
-    @apply flex flex-col items-center justify-center text-text-muted gap-4 text-center p-8;
+    @apply flex flex-col items-center justify-center text-text-muted gap-2.5 text-center p-4;
   }
 
   .preview-loading-overlay {
-    @apply absolute inset-0 bg-surface/60 backdrop-blur-[2px] z-30 flex flex-col items-center justify-center text-center p-6;
+    @apply absolute inset-0 bg-surface/60 backdrop-blur-[2px] z-30 flex flex-col items-center justify-center text-center p-4;
   }
 }
 

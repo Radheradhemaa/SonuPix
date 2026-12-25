@@ -10,18 +10,18 @@ interface ToolbarProps {
 
 export default function Toolbar({ fileName, onBack, onComplete }: ToolbarProps) {
   return (
-    <header className="sticky top-0 z-[120] bg-surface/90 backdrop-blur-md border-b border-border h-10 sm:h-11 flex items-center justify-between gap-2 px-2 sm:px-3.5 shadow-2xs shrink-0">
-      <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-1">
+    <header className="sticky top-0 z-[120] bg-surface/90 backdrop-blur-md border-b border-border h-9 flex items-center justify-between gap-2 px-2 sm:px-3 shadow-2xs shrink-0">
+      <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
         <button 
           onClick={onBack}
-          className="p-1 sm:p-1.5 hover:bg-bg-secondary rounded-lg transition-colors text-text-secondary group shrink-0 cursor-pointer"
+          className="p-1 hover:bg-bg-secondary rounded-lg transition-colors text-text-secondary group shrink-0 cursor-pointer"
           aria-label="Back to Upload"
         >
-          <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5 group-hover:-translate-x-0.5 transition-transform" />
+          <ChevronLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" />
         </button>
         
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="w-7 h-7 bg-accent/10 text-accent rounded-md flex items-center justify-center shrink-0">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <div className="w-6 h-6 bg-accent/10 text-accent rounded-md flex items-center justify-center shrink-0">
             <File className="w-3.5 h-3.5" />
           </div>
           <div className="min-w-0">
