@@ -4,7 +4,8 @@ import ReactCrop, { Crop, PixelCrop, centerCrop, makeAspectCrop } from 'react-im
 import 'react-image-crop/dist/ReactCrop.css';
 import ToolLayout from '../components/tool-system/ToolLayout';
 import AiScannerOverlay from '../components/AiScannerOverlay';
-import { removeBackground as runBgRemoval, ensurePreloaded, magicEraseObjectAtPoint, BgRemovalOptions } from '../lib/bgRemoval';
+import { magicEraseObjectAtPoint, type BgRemovalOptions } from '../lib/bgRemoval';
+import { removePassportBackground, preloadPassportSegmentation } from '../lib/passportBgRemoval';
 import { detectAutoAlignAndCrop, renderAlignedCanvas } from '../lib/autoAlignCrop';
 import { drawSteppedHighQuality } from '../lib/touchupCanvas';
 
@@ -32,9 +33,9 @@ export default function BackgroundRemover() {
   const activeObjectUrlRef = useRef<string | null>(null);
   const bgJobIdRef = useRef(0);
   
-  // Preload lightweight AI assets immediately on mount for instant first click
+  // Preload exact same AI segmentation & auto-align assets as Passport Photo Maker
   useEffect(() => {
-    ensurePreloaded().catch(console.error);
+    preloadPassportSegmentation().catch(console.error);
   }, []);
   const [bgColor, setBgColor] = useState('transparent');
   const [customColor, setCustomColor] = useState('#ffffff');
@@ -43,8 +44,8 @@ export default function BackgroundRemover() {
   const bgUploadInputRef = useRef<HTMLInputElement>(null);
   const [blurAmount, setBlurAmount] = useState(10);
   
-  // MODNet AI Matting Options
-  const [objectStrictness, setObjectStrictness] = useState(82);
+  // Passport-grade AI Matting Options (exact match to PassportPhotoMaker)
+  const [objectStrictness, setObjectStrictness] = useState(85);
   const [removeBackgroundNoise, setRemoveBackgroundNoise] = useState(true);
   const [decontaminateHalos, setDecontaminateHalos] = useState(true);
 
@@ -100,6 +101,15 @@ export default function BackgroundRemover() {
   // History for Undo
   const [history, setHistory] = useState<string[]>([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
+  const historyRef = useRef<string[]>([]);
+  const historyIndexRef = useRef(-1);
+  useEffect(() => {
+    historyRef.current = history;
+    historyLenRef.current = history.length;
+  }, [history]);
+  useEffect(() => {
+    historyIndexRef.current = historyIndex;
+  }, [historyIndex]);
   
   // Adjustments
   const [brightness, setBrightness] = useState(100);
@@ -404,11 +414,15 @@ export default function BackgroundRemover() {
   const centerValue = 1 + 4 * sharpnessAmount;
 
   const addToHistory = (src: string) => {
-    const newHistory = history.slice(0, historyIndex + 1);
+    const baseHistory = historyRef.current;
+    const baseIndex = historyIndexRef.current;
+    const newHistory = baseHistory.slice(0, baseIndex + 1);
     newHistory.push(src);
     if (newHistory.length > 15) newHistory.shift();
-    setHistory(newHistory);
+    historyRef.current = newHistory;
     historyLenRef.current = newHistory.length;
+    historyIndexRef.current = newHistory.length - 1;
+    setHistory(newHistory);
     setHistoryIndex(newHistory.length - 1);
   };
 
@@ -508,8 +522,10 @@ export default function BackgroundRemover() {
     setCustomBgImage(null);
     customBgImgRef.current = null;
     setHistory([]);
+    historyRef.current = [];
     historyLenRef.current = 0;
     setHistoryIndex(-1);
+    historyIndexRef.current = -1;
     setIsManualMode(false);
     setIsCropping(false); // Direct to instant result
     setHasCropped(false);
@@ -561,51 +577,147 @@ export default function BackgroundRemover() {
     });
   };
 
-  const removeBackground = async (src?: string | File | Blob | React.MouseEvent, customOptions?: BgRemovalOptions) => {
-    const targetSrc = typeof src === 'string' || src instanceof Blob ? src : imageSrc;
+  // Matches PassportPhotoMaker progressive high-quality canvas normalization (max 1200px)
+  const prepareNormalizedPassportCanvas = async (
+    src: string | File | Blob | HTMLCanvasElement
+  ): Promise<string | File | Blob | HTMLCanvasElement> => {
+    const MAX_CROP_DIM = 1200;
+    if (typeof HTMLCanvasElement !== 'undefined' && src instanceof HTMLCanvasElement) {
+      return src;
+    }
+
+    let tempObjectUrl: string | null = null;
+    try {
+      const loadSrc = typeof src === 'string' ? src : (tempObjectUrl = URL.createObjectURL(src));
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error('Failed to decode image for background removal.'));
+        el.src = loadSrc;
+      });
+
+      const rawW = Math.max(1, img.naturalWidth || img.width);
+      const rawH = Math.max(1, img.naturalHeight || img.height);
+      let targetW = rawW;
+      let targetH = rawH;
+
+      if (targetW > targetH) {
+        if (targetW > MAX_CROP_DIM) {
+          targetH = Math.round((targetH * MAX_CROP_DIM) / targetW);
+          targetW = MAX_CROP_DIM;
+        }
+      } else if (targetH > MAX_CROP_DIM) {
+        targetW = Math.round((targetW * MAX_CROP_DIM) / targetH);
+        targetH = MAX_CROP_DIM;
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext('2d', { alpha: true });
+      if (!ctx) return typeof src === 'string' ? src : canvas;
+
+      if (rawW > targetW * 2 && rawH > targetH * 2) {
+        const rawCanvas = document.createElement('canvas');
+        rawCanvas.width = rawW;
+        rawCanvas.height = rawH;
+        const rawCtx = rawCanvas.getContext('2d', { alpha: true });
+        if (rawCtx) {
+          rawCtx.imageSmoothingEnabled = true;
+          rawCtx.imageSmoothingQuality = 'high';
+          rawCtx.drawImage(img, 0, 0, rawW, rawH);
+          drawSteppedHighQuality(rawCanvas, canvas, targetW, targetH);
+        } else {
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, 0, 0, targetW, targetH);
+        }
+      } else {
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+      }
+
+      return canvas;
+    } catch {
+      return src;
+    } finally {
+      if (tempObjectUrl) {
+        URL.revokeObjectURL(tempObjectUrl);
+      }
+    }
+  };
+
+  const removeBackground = async (
+    src?: string | File | Blob | HTMLCanvasElement | React.MouseEvent,
+    customOptions?: BgRemovalOptions
+  ) => {
+    const targetSrc =
+      typeof src === 'string' ||
+      src instanceof Blob ||
+      (typeof HTMLCanvasElement !== 'undefined' && src instanceof HTMLCanvasElement)
+        ? src
+        : imageSrc;
     if (!targetSrc) return;
 
-    // Always strip background to pure transparency first without carrying a prior background color
+    // Pure transparent removal first: do not pre-apply or carry over any background color
     if (!customOptions) {
       setBgColor('transparent');
       setCustomBgImage(null);
       customBgImgRef.current = null;
+      setIsManualMode(false);
     }
 
     const jobId = ++bgJobIdRef.current;
     setIsProcessing(true);
     setProcessingError(null);
     setStatusText('Processing...');
-    
+
     const startTime = Date.now();
-    
+
     try {
+      const normalizedInput = await prepareNormalizedPassportCanvas(targetSrc);
+      if (bgJobIdRef.current !== jobId) return;
+
       const options: BgRemovalOptions = {
         engine: 'strict_subject',
         isolateMainSubject: true,
+        removeBackgroundNoise,
         severTouchingObjects: true,
         objectStrictness,
-        removeBackgroundNoise,
+        preserveEarsAndShoulders: true,
+        extendLeftShoulder: true,
         decontaminateHalos,
         ...customOptions,
         backgroundColor: undefined,
-        onRefinedBlob: (refinedBlob) => {
-          if (bgJobIdRef.current !== jobId) return;
-          if (isManualModeRef.current || historyLenRef.current > 1) return;
-          const refinedUrl = URL.createObjectURL(refinedBlob);
-          setResultImage(refinedUrl);
-          setHistory((prev) => {
-            if (prev.length > 1) return prev;
-            const next = [refinedUrl];
-            historyLenRef.current = next.length;
-            return next;
-          });
-        },
       };
 
-      const rawBlob = await runBgRemoval(targetSrc, (status) => {
-        if (bgJobIdRef.current === jobId) setStatusText(status);
-      }, false, false, options);
+      // Exact same call signature, options & 6th extras callback as PassportPhotoMaker
+      const rawBlob = await removePassportBackground(
+        normalizedInput,
+        (status) => {
+          if (bgJobIdRef.current === jobId) setStatusText(status);
+        },
+        false, // forceWhiteBackground
+        false, // highPrecisionBoundary
+        options,
+        {
+          onRefinedBlob: (refinedBlob) => {
+            if (bgJobIdRef.current !== jobId) return;
+            if (isManualModeRef.current || historyRef.current.length > 1 || historyIndexRef.current > 0) return;
+            const refinedUrl = URL.createObjectURL(refinedBlob);
+            setResultImage(refinedUrl);
+            if (historyRef.current.length <= 1) {
+              const nextHistory = [refinedUrl];
+              historyRef.current = nextHistory;
+              historyLenRef.current = nextHistory.length;
+              historyIndexRef.current = 0;
+              setHistory(nextHistory);
+              setHistoryIndex(0);
+            }
+          },
+        }
+      );
 
       if (bgJobIdRef.current !== jobId) return;
       const url = URL.createObjectURL(rawBlob);
@@ -640,12 +752,14 @@ export default function BackgroundRemover() {
     setBgColor('transparent');
     setCustomBgImage(null);
     customBgImgRef.current = null;
-    removeBackground(imageSrc, {
-      engine: 'modnet',
+    void removeBackground(imageSrc, {
+      engine: 'strict_subject',
       isolateMainSubject: true,
-      severTouchingObjects: true,
-      objectStrictness: 82,
       removeBackgroundNoise: true,
+      severTouchingObjects: true,
+      objectStrictness: 85,
+      preserveEarsAndShoulders: true,
+      extendLeftShoulder: true,
       decontaminateHalos: true,
     });
   };
@@ -1226,8 +1340,10 @@ export default function BackgroundRemover() {
       customBgImgRef.current = null;
       setProcessingError(null);
       setHistory([]);
+      historyRef.current = [];
       historyLenRef.current = 0;
       setHistoryIndex(-1);
+      historyIndexRef.current = -1;
       setIsManualMode(false);
       setIsCropping(false);
       setHasCropped(false);
@@ -1250,8 +1366,10 @@ export default function BackgroundRemover() {
       customBgImgRef.current = null;
       setProcessingError(null);
       setHistory([]);
+      historyRef.current = [];
       historyLenRef.current = 0;
       setHistoryIndex(-1);
+      historyIndexRef.current = -1;
       setIsManualMode(false);
       setIsCropping(false);
       setHasCropped(false);
