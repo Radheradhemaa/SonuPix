@@ -2,7 +2,7 @@ import * as ort from 'onnxruntime-web/webgpu';
 import type { ExecutionBackend, FaceModelId } from '../types';
 import { detectDeviceProfile, throwIfAborted } from '../utils/memoryManager';
 
-const CACHE_NAME = 'sonupix-ai-enhancer-models-v1';
+const CACHE_NAME = 'loveyoutools-ai-enhancer-models-v1';
 
 export interface ModelSpec {
   id: string;
@@ -34,6 +34,7 @@ export const ENHANCER_MODELS: Record<'esrgan' | 'yunet' | FaceModelId, ModelSpec
   'restoreformer-int8': {
     id: 'restoreformer-pp-int8',
     label: 'RestoreFormer++ INT8 (Fast Face Restore)',
+    localUrl: '/models/enhancer/restoreformer_pp_int8w.onnx',
     remoteUrl: 'https://huggingface.co/Saimon8420/restoreformer-pp-web/resolve/main/restoreformer_pp_int8w.onnx',
     approxBytes: 74_375_477,
     license: 'Apache-2.0',
@@ -41,6 +42,11 @@ export const ENHANCER_MODELS: Record<'esrgan' | 'yunet' | FaceModelId, ModelSpec
   'gfpgan-fp16': {
     id: 'gfpgan-v1.4-fp16',
     label: 'GFPGAN v1.4 FP16 (High Quality Face Restore)',
+    localParts: [
+      '/models/enhancer/gfpgan_v1.4_fp16.onnx.part0',
+      '/models/enhancer/gfpgan_v1.4_fp16.onnx.part1',
+      '/models/enhancer/gfpgan_v1.4_fp16.onnx.part2',
+    ],
     remoteUrl: 'https://huggingface.co/cgb/photo-restore-onnx/resolve/main/gfpgan_v1.4_fp16.onnx',
     approxBytes: 170_298_336,
     license: 'Apache-2.0',

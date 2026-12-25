@@ -7,8 +7,6 @@ type ViewMode = 'compare' | 'original' | 'enhanced';
 interface ComparisonSliderProps {
   originalUrl: string;
   enhancedUrl: string | null;
-  aspectWidth?: number;
-  aspectHeight?: number;
   isProcessing?: boolean;
   progress?: number;
   progressLabel?: string;
@@ -22,8 +20,6 @@ interface ComparisonSliderProps {
 export default function ComparisonSlider({
   originalUrl,
   enhancedUrl,
-  aspectWidth,
-  aspectHeight,
   isProcessing,
   progress = 0,
   progressLabel,
@@ -38,9 +34,6 @@ export default function ComparisonSlider({
   const [zoom, setZoom] = useState(1);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [enhancedLoadError, setEnhancedLoadError] = useState(false);
-  const [enhancedLoaded, setEnhancedLoaded] = useState(false);
-  const [stageFrameWidth, setStageFrameWidth] = useState(0);
-  const [modalFrameWidth, setModalFrameWidth] = useState(0);
   const dragStateRef = useRef<{
     active: boolean;
     pointerId: number | null;
@@ -60,10 +53,9 @@ export default function ComparisonSlider({
   const stageRef = useRef<HTMLDivElement>(null);
   const modalStageRef = useRef<HTMLDivElement>(null);
 
-  // Switch automatically to Compare when an enhanced image arrives and reset decode flags
+  // Switch automatically to Compare when an enhanced image arrives and reset decode error
   useEffect(() => {
     setEnhancedLoadError(false);
-    setEnhancedLoaded(false);
     if (enhancedUrl) {
       setViewMode('compare');
       setZoom(1);
@@ -72,36 +64,6 @@ export default function ComparisonSlider({
       setViewMode('original');
     }
   }, [enhancedUrl]);
-
-  // Measure comparison frame widths so Original layer clips via width instead of GPU clip-path
-  useEffect(() => {
-    if (typeof ResizeObserver === 'undefined') return;
-    const observers: ResizeObserver[] = [];
-
-    const bindObserver = (
-      el: HTMLDivElement | null,
-      setter: React.Dispatch<React.SetStateAction<number>>
-    ) => {
-      if (!el) return;
-      const update = () => {
-        const w = el.getBoundingClientRect().width;
-        if (w > 0) setter(w);
-      };
-      update();
-      const ro = new ResizeObserver(update);
-      ro.observe(el);
-      observers.push(ro);
-    };
-
-    bindObserver(stageRef.current, setStageFrameWidth);
-    if (isFullscreen) {
-      bindObserver(modalStageRef.current, setModalFrameWidth);
-    }
-
-    return () => {
-      for (const ro of observers) ro.disconnect();
-    };
-  }, [enhancedUrl, enhancedLoadError, enhancedLoaded, viewMode, isFullscreen, zoom]);
 
   useEffect(() => {
     return () => {
@@ -202,14 +164,9 @@ export default function ComparisonSlider({
     const effectiveMode: ViewMode = activeEnhanced ? viewMode : 'original';
     // Avoid nested scroll traps on mobile when not zoomed in
     const scrollClass = isModal || zoom > 1 ? 'overflow-auto' : 'overflow-visible lg:overflow-auto';
-    const measuredWidth = isModal ? modalFrameWidth : stageFrameWidth;
-    const aspectStyle =
-      aspectWidth && aspectHeight && aspectWidth > 0 && aspectHeight > 0
-        ? { aspectRatio: `${aspectWidth} / ${aspectHeight}` }
-        : undefined;
 
     return (
-      <div className={`w-full flex-1 min-h-[200px] ${scrollClass} bg-[#f1f5f9] dark:bg-bg-secondary/60 rounded-xl border border-border flex items-start lg:items-center justify-center p-2 sm:p-3`}>
+      <div className={`w-full flex-1 min-h-[220px] ${scrollClass} bg-[#f1f5f9] dark:bg-bg-secondary/60 rounded-xl border border-border flex items-start lg:items-center justify-center p-2 sm:p-3`}>
         <div
           className="transition-transform duration-150 flex justify-center max-w-full"
           style={zoom !== 1 ? { transform: `scale(${zoom})`, transformOrigin: 'top center' } : undefined}
@@ -217,24 +174,20 @@ export default function ComparisonSlider({
           {effectiveMode === 'compare' && enhancedUrl && !enhancedLoadError ? (
             <div
               ref={containerRef}
-              style={aspectStyle}
               onPointerDown={(e) => {
                 const el = containerRef.current;
                 if (!el) return;
-                const isTouch = e.pointerType === 'touch';
                 const rect = el.getBoundingClientRect();
                 const handleX = rect.left + (sliderPos / 100) * rect.width;
                 const nearHandle = Math.abs(e.clientX - handleX) <= 28;
-                const startSliderImmediately = isModal || (!isTouch && nearHandle);
-
                 dragStateRef.current = {
                   active: true,
                   pointerId: e.pointerId,
                   startX: e.clientX,
                   startY: e.clientY,
-                  mode: startSliderImmediately ? 'slider' : 'pending',
+                  mode: nearHandle || isModal ? 'slider' : 'pending',
                 };
-                if (startSliderImmediately) {
+                if (nearHandle || isModal) {
                   try {
                     e.currentTarget.setPointerCapture(e.pointerId);
                   } catch {
@@ -251,18 +204,16 @@ export default function ComparisonSlider({
                 if (drag.mode === 'pending') {
                   const dx = Math.abs(e.clientX - drag.startX);
                   const dy = Math.abs(e.clientY - drag.startY);
-                  if (dx < 8 && dy < 8) return;
-                  if (dx > dy * 1.15) {
+                  if (dx < 6 && dy < 6) return;
+                  if (dx > dy) {
                     drag.mode = 'slider';
                     try {
                       e.currentTarget.setPointerCapture(e.pointerId);
                     } catch {
                       // Ignore
                     }
-                  } else if (dy > 8) {
-                    drag.mode = 'scroll';
-                    return;
                   } else {
+                    drag.mode = 'scroll';
                     return;
                   }
                 }
@@ -273,50 +224,27 @@ export default function ComparisonSlider({
               onPointerCancel={resetDragState}
               className={`relative select-none ${isModal ? 'touch-none' : 'touch-pan-y'} rounded-lg overflow-hidden shadow-lg bg-white cursor-ew-resize inline-block min-w-[140px] min-h-[120px] max-w-full ${maxHeightClass}`}
             >
-              {/* Underlying Original fallback prevents blank/white flash until Enhanced finishes painting */}
-              {!enhancedLoaded && (
-                <img
-                  src={originalUrl}
-                  alt=""
-                  aria-hidden="true"
-                  draggable={false}
-                  decoding="sync"
-                  className="absolute inset-0 block w-full h-full object-cover pointer-events-none"
-                />
-              )}
-
               {/* Right layer: Enhanced (defines layout size) */}
               <img
                 src={enhancedUrl}
                 alt="Enhanced photo"
                 draggable={false}
-                decoding="sync"
-                onLoad={() => {
-                  setEnhancedLoaded(true);
-                  const w = containerRef.current?.getBoundingClientRect().width ?? 0;
-                  if (w > 0) {
-                    if (isModal) setModalFrameWidth(w);
-                    else setStageFrameWidth(w);
-                  }
-                }}
+                decoding="async"
                 onError={() => setEnhancedLoadError(true)}
-                className={`block w-auto h-auto min-w-[140px] min-h-[120px] max-w-full object-contain pointer-events-none ${
-                  enhancedLoaded ? 'opacity-100' : 'opacity-0'
-                } ${maxHeightClass}`}
+                className={`block w-auto h-auto min-w-[140px] min-h-[120px] max-w-full object-contain pointer-events-none ${maxHeightClass}`}
               />
 
-              {/* Left layer: Original clipped via overflow width (avoids mobile GPU clip-path blackouts) */}
+              {/* Left layer: Original clipped cleanly from left to sliderPos */}
               <div
-                className="absolute top-0 bottom-0 left-0 overflow-hidden pointer-events-none"
-                style={{ width: `${sliderPos}%` }}
+                className="absolute inset-0 overflow-hidden pointer-events-none"
+                style={{ clipPath: `inset(0 ${100 - sliderPos}% 0 0)` }}
               >
                 <img
                   src={originalUrl}
                   alt="Original photo"
                   draggable={false}
-                  decoding="sync"
-                  className="block h-full max-w-none object-cover pointer-events-none"
-                  style={{ width: measuredWidth > 0 ? `${measuredWidth}px` : '100%' }}
+                  decoding="async"
+                  className="block w-full h-full object-contain pointer-events-none"
                 />
               </div>
 
@@ -341,18 +269,11 @@ export default function ComparisonSlider({
               {isProcessing && renderProcessingOverlay()}
             </div>
           ) : (
-            <div
-              style={aspectStyle}
-              className="relative rounded-lg overflow-hidden shadow-md bg-white inline-block min-w-[140px] min-h-[120px] max-w-full"
-            >
+            <div className="relative rounded-lg overflow-hidden shadow-md bg-white inline-block min-w-[140px] min-h-[120px] max-w-full">
               <img
                 src={effectiveMode === 'enhanced' && enhancedUrl && !enhancedLoadError ? enhancedUrl : originalUrl}
                 alt={effectiveMode === 'enhanced' && !enhancedLoadError ? 'Enhanced photo' : 'Original photo'}
                 draggable={false}
-                decoding="sync"
-                onLoad={() => {
-                  if (effectiveMode === 'enhanced') setEnhancedLoaded(true);
-                }}
                 onError={() => {
                   if (effectiveMode === 'enhanced' && enhancedUrl) {
                     setEnhancedLoadError(true);
@@ -372,7 +293,7 @@ export default function ComparisonSlider({
   };
 
   return (
-    <div className="flex flex-col gap-2 lg:h-full lg:min-h-0">
+    <div className="flex flex-col gap-2 h-full min-h-0">
       {/* Top Preview Action Row */}
       <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-1 bg-bg-secondary p-0.5 rounded-lg border border-border">
@@ -433,7 +354,7 @@ export default function ComparisonSlider({
       <PreviewZoomBar zoom={zoom} onZoomChange={setZoom} min={0.5} max={3} step={0.25} />
 
       {/* Main Comparison Stage */}
-      {renderViewportContent(stageRef, 'max-h-[52dvh] lg:max-h-[68vh]')}
+      {renderViewportContent(stageRef, 'max-h-[60vh] lg:max-h-[68vh]')}
 
       {enhancedUrl && !isProcessing && !enhancedLoadError && (
         <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/30 bg-emerald-50/70 dark:bg-emerald-950/20 px-2.5 py-1.5 text-[11px]">
@@ -534,7 +455,7 @@ export default function ComparisonSlider({
           <div className="shrink-0 max-w-sm mx-auto w-full">
             <PreviewZoomBar zoom={zoom} onZoomChange={setZoom} min={0.5} max={3} step={0.25} />
           </div>
-          {renderViewportContent(modalStageRef, 'max-h-[76dvh]', true)}
+          {renderViewportContent(modalStageRef, 'max-h-[78vh]', true)}
         </div>
       )}
     </div>

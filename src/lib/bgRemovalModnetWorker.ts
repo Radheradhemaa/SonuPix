@@ -1,8 +1,7 @@
 import { AutoModel, Tensor, env } from "@huggingface/transformers";
 import type { RawMatteResult } from "./bgRemovalPipeline";
 
-env.allowLocalModels = true;
-env.localModelPath = "/models/";
+env.allowLocalModels = false;
 env.allowRemoteModels = true;
 env.useBrowserCache = true;
 
@@ -18,7 +17,7 @@ const MODNET_MODEL_ID = "Xenova/modnet";
 
 let modnetModel: any = null;
 let modnetDevice: "webgpu" | "wasm" = "wasm";
-let modnetDtype: "q8" | "fp16" | "fp32" = "q8";
+let modnetDtype: "fp16" | "fp32" = "fp32";
 let modnetLoadPromise: Promise<void> | null = null;
 let gpuDisabled = false;
 let webGpuSupportsF16 = false;
@@ -71,29 +70,9 @@ async function ensureModnetLoaded(
 
   if (!modnetLoadPromise) {
     modnetLoadPromise = (async () => {
-      const sessionOptions = {
-        graphOptimizationLevel: "all",
-        enableCpuMemArena: true,
-        enableMemPattern: true,
-      };
-      // Prefer the bundled 6.4MB same-origin quantized model (/models/Xenova/modnet/onnx/model_quantized.onnx)
-      // on CPU WASM / mobile / Vercel static deploys so first inference runs in ~1s instead of downloading 26MB.
-      if (!forceFp32) {
-        try {
-          modnetModel = await AutoModel.from_pretrained(MODNET_MODEL_ID, {
-            device: "wasm",
-            dtype: "q8",
-            session_options: sessionOptions as any,
-          });
-          modnetDevice = "wasm";
-          modnetDtype = "q8";
-          return;
-        } catch {
-          // Fall through cleanly to remote/WebGPU load
-        }
-      }
-
-      const targetDevice = forceWasm || forceFp32 ? "wasm" : await detectHardwareWebGpu(isMobile);
+      const targetDevice = forceWasm ? "wasm" : await detectHardwareWebGpu(isMobile);
+      // Use fp32 on all CPU WASM sessions (matches Xenova/modnet config.json & server accuracy);
+      // fp16 is only used on WebGPU hardware that explicitly reports shader-f16 support.
       const primaryDtype: "fp16" | "fp32" = forceFp32
         ? "fp32"
         : targetDevice === "webgpu"
@@ -101,6 +80,11 @@ async function ensureModnetLoaded(
             ? "fp16"
             : "fp32"
           : "fp32";
+      const sessionOptions = {
+        graphOptimizationLevel: "all",
+        enableCpuMemArena: true,
+        enableMemPattern: true,
+      };
       try {
         modnetModel = await AutoModel.from_pretrained(MODNET_MODEL_ID, {
           device: targetDevice,
@@ -121,9 +105,19 @@ async function ensureModnetLoaded(
           });
           modnetDevice = "wasm";
           modnetDtype = "fp32";
-        } catch (finalErr) {
-          modnetLoadPromise = null;
-          throw finalErr;
+        } catch {
+          try {
+            modnetModel = await AutoModel.from_pretrained(MODNET_MODEL_ID, {
+              device: "wasm",
+              dtype: "fp16",
+              session_options: sessionOptions as any,
+            });
+            modnetDevice = "wasm";
+            modnetDtype = "fp16";
+          } catch (finalErr) {
+            modnetLoadPromise = null;
+            throw finalErr;
+          }
         }
       }
     })();
@@ -151,8 +145,8 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label = "timeout"): Pro
 async function warmupModnetSession(isMobile = false): Promise<void> {
   if (!modnetModel || modnetWarmed) return;
   // Warm standard 3:4 portrait tensor shape so ONNX graph planner is compiled before user uploads
-  const warmW = isMobile ? 256 : 320;
-  const warmH = isMobile ? 320 : 416;
+  const warmW = isMobile ? 288 : 320;
+  const warmH = isMobile ? 384 : 416;
   try {
     const plane = warmW * warmH;
     if (!reusableModnetInput || reusableModnetInput.length < 3 * plane) {
@@ -164,7 +158,7 @@ async function warmupModnetSession(isMobile = false): Promise<void> {
       reusableModnetInput.subarray(0, 3 * plane),
       [1, 3, warmH, warmW]
     );
-    const warmTimeout = modnetDevice === "webgpu" ? 2400 : 8000;
+    const warmTimeout = modnetDevice === "webgpu" ? 2600 : 12000;
     await withTimeout(modnetModel({ [inputName]: dummyTensor }), warmTimeout, "MODNet warmup timeout");
     modnetWarmed = true;
   } catch {

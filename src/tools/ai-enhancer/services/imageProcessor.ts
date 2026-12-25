@@ -16,12 +16,11 @@ import {
   resizeCanvasHighQuality,
 } from '../utils/canvasUtils';
 import { formatBytes } from '../utils/imageValidation';
-import { detectDeviceProfile, releaseCanvas, throwIfAborted, yieldToMain } from '../utils/memoryManager';
+import { releaseCanvas, throwIfAborted, yieldToMain } from '../utils/memoryManager';
 import { runRealEsrganUpscale } from './aiUpscaler';
 import { detectFacesYuNet } from './faceDetector';
 import { restoreDetectedFaces } from './faceEnhancer';
 import { canvasToBlobAsync } from './imageExporter';
-import { releaseFaceModelSessions } from './modelLoader';
 
 const BASE_STAGES: Array<{ id: ProcessingStageId; label: string }> = [
   { id: 'loading-models', label: 'Loading AI models' },
@@ -58,7 +57,6 @@ export async function runPhotoEnhancementPipeline(
   }
 ): Promise<EnhancementResult> {
   const startTime = performance.now();
-  const isMobile = detectDeviceProfile().isMobile;
   const warnings: string[] = [];
   const stages: ProcessingStageItem[] = BASE_STAGES.map((s) => ({ ...s, status: 'pending' }));
   let currentBackend: ExecutionBackend = 'uninitialized';
@@ -182,9 +180,8 @@ export async function runPhotoEnhancementPipeline(
         detail: `Edge-preserving denoise (${settings.noiseReduction})`,
       });
       await yieldToMain();
-      // For very large photos, denoise at <=1280px (<=960px on mobile) before SR to stay fast & safe
-      const maxDenoiseDim = isMobile ? 960 : 1280;
-      if (Math.max(workingCanvas.width, workingCanvas.height) <= maxDenoiseDim) {
+      // For very large photos, denoise at <=1280px before SR to stay super fast
+      if (Math.max(workingCanvas.width, workingCanvas.height) <= 1280) {
         await applyEdgePreservingDenoiseAsync(workingCanvas, settings.noiseReduction, options.signal);
         setStageStatus('denoising', 'done', `${settings.noiseReduction} noise reduction applied`);
       } else {
@@ -312,10 +309,6 @@ export async function runPhotoEnhancementPipeline(
           `Face restoration model could not run (${msg}). Real-ESRGAN enhanced full image is preserved.`
         );
         setStageStatus('restoring-faces', 'warning', 'Unavailable — full-photo AI result kept');
-      } finally {
-        if (isMobile) {
-          await releaseFaceModelSessions();
-        }
       }
     } else if (shouldRunFaceRestore && faces.length === 0) {
       setStageStatus('restoring-faces', 'skipped', 'No face detected');
@@ -386,32 +379,20 @@ export async function runPhotoEnhancementPipeline(
     });
 
     await yieldToMain();
-    const outWidth = finalCanvas.width;
-    const outHeight = finalCanvas.height;
-    const previewMaxW = isMobile ? 840 : 1100;
-    const previewScale = Math.min(1, previewMaxW / outWidth);
-    const prevW = Math.max(1, Math.round(outWidth * previewScale));
-    const prevH = Math.max(1, Math.round(outHeight * previewScale));
-    const sourceIsBlack = isCanvasNearlyBlack(sourceCanvas);
+    const previewMaxW = 1100;
+    const previewScale = Math.min(1, previewMaxW / finalCanvas.width);
+    const prevW = Math.max(1, Math.round(finalCanvas.width * previewScale));
+    const prevH = Math.max(1, Math.round(finalCanvas.height * previewScale));
 
     const enhPreviewCanvas = resizeCanvasHighQuality(finalCanvas, prevW, prevH);
-    const enhPreviewBlack = isCanvasNearlyBlack(enhPreviewCanvas) && !sourceIsBlack;
-    let enhBlob = await canvasToBlobAsync(
-      enhPreviewBlack ? finalCanvas : enhPreviewCanvas,
+    const enhBlob = await canvasToBlobAsync(
+      isCanvasNearlyBlack(enhPreviewCanvas) && !isCanvasNearlyBlack(sourceCanvas)
+        ? finalCanvas
+        : enhPreviewCanvas,
       'image/jpeg',
       0.92
     );
     releaseCanvas(enhPreviewCanvas);
-
-    let enhancedJpgBlob: Blob | null = null;
-    if (isMobile) {
-      await yieldToMain();
-      enhancedJpgBlob = await canvasToBlobAsync(finalCanvas, 'image/jpeg', 0.94);
-      if (enhPreviewBlack) {
-        enhBlob = enhancedJpgBlob;
-      }
-      releaseCanvas(finalCanvas);
-    }
 
     await yieldToMain();
     const origPreviewCanvas = renderExactResolutionCanvas(
@@ -421,11 +402,7 @@ export async function runPhotoEnhancementPipeline(
       settings.fitMode,
       faces
     );
-    const origBlob = await canvasToBlobAsync(
-      isCanvasNearlyBlack(origPreviewCanvas) && !sourceIsBlack ? sourceCanvas : origPreviewCanvas,
-      'image/jpeg',
-      0.92
-    );
+    const origBlob = await canvasToBlobAsync(origPreviewCanvas, 'image/jpeg', 0.92);
     releaseCanvas(origPreviewCanvas);
 
     const enhancedPreviewUrl = URL.createObjectURL(enhBlob);
@@ -438,17 +415,16 @@ export async function runPhotoEnhancementPipeline(
       stage: 'preparing-download',
       stageLabel: 'Enhancement complete',
       progress: 100,
-      detail: `${outWidth} × ${outHeight} px ready`,
+      detail: `${finalCanvas.width} × ${finalCanvas.height} px ready`,
       elapsedMs,
     });
 
     return {
-      enhancedCanvas: isMobile ? null : finalCanvas,
-      enhancedJpgBlob,
+      enhancedCanvas: finalCanvas,
       enhancedPreviewUrl,
       originalAlignedUrl,
-      width: outWidth,
-      height: outHeight,
+      width: finalCanvas.width,
+      height: finalCanvas.height,
       facesDetected: faces.length,
       facesRestored,
       backendUsed: currentBackend,

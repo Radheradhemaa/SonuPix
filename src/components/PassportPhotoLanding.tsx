@@ -1,4 +1,5 @@
 import React, { useRef, useState, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Upload,
   Camera,
@@ -9,6 +10,12 @@ import {
   AlertCircle,
   RefreshCw,
   RotateCcw,
+  Home,
+  ArrowLeft,
+  Menu,
+  Grid3X3,
+  Image as ImageIcon,
+  FileText,
   MessageCircle,
   Facebook,
   Instagram,
@@ -66,7 +73,7 @@ export function isSupportedPassportImageFile(file: File): boolean {
   return /\.(jpg|jpeg|jfif|png|webp|gif|bmp|avif|heic|heif)$/i.test(file.name);
 }
 
-interface SonuPixHeaderProps {
+interface LoveyoutoolsHeaderProps {
   mode: 'landing' | 'editor' | 'after';
   activeStep?: 1 | 2 | 3 | 4 | 5;
   onSelectStep?: (stepId: 1 | 2 | 3 | 4 | 5) => void;
@@ -80,8 +87,8 @@ export function PassportSocialShareIcons({ compact = false }: { compact?: boolea
   const shareUrl =
     typeof window !== 'undefined'
       ? window.location.href
-      : 'https://www.sonupix.com/passport-photo-maker';
-  const shareText = 'Create studio passport photos online in seconds on SonuPix';
+      : 'https://loveyoutools.in/passport-photo-maker';
+  const shareText = 'Create studio passport photos online in seconds on Loveyoutools';
   const whatsappUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(`${shareText} - ${shareUrl}`)}`;
   const facebookUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`;
   const twitterUrl = `https://twitter.com/intent/tweet?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(shareText)}`;
@@ -90,7 +97,7 @@ export function PassportSocialShareIcons({ compact = false }: { compact?: boolea
     try {
       if (navigator.share) {
         await navigator.share({
-          title: 'SonuPix Passport Photo Maker',
+          title: 'Loveyoutools Passport Photo Maker',
           text: shareText,
           url: shareUrl,
         });
@@ -163,25 +170,139 @@ export function PassportSocialShareIcons({ compact = false }: { compact?: boolea
   );
 }
 
-export function SonuPixHeader({
+export function LoveyoutoolsHeader({
   mode,
   activeStep = 1,
   onSelectStep,
   onTriggerUpload,
   onStartOver,
-}: SonuPixHeaderProps) {
-  if (mode === 'landing') {
-    return null;
-  }
+}: LoveyoutoolsHeaderProps) {
+  const [isNavOpen, setIsNavOpen] = useState(false);
+  const navMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isNavOpen) return;
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (navMenuRef.current && !navMenuRef.current.contains(event.target as Node)) {
+        setIsNavOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, [isNavOpen]);
 
   return (
-    <div className="bg-slate-50/80 border-b border-slate-200/90 rounded-t-xl mb-3">
-      <div className="px-2.5 sm:px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
-        {/* 5-Step Progress Tabs in Editor Mode */}
-        {mode === 'editor' && onSelectStep ? (
+    <header className="sticky top-0 z-40 bg-white border-b border-slate-200/90">
+      <div className="max-w-[1200px] mx-auto px-2.5 sm:px-5 h-12 sm:h-[52px] flex items-center justify-between gap-2">
+        {/* Left: Back to Home + Brand + Menu */}
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-200 bg-slate-50/80 hover:bg-slate-100 text-slate-700 hover:text-[#0F172A] text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+            title="Back to Loveyoutools Homepage"
+            aria-label="Back to Homepage"
+          >
+            <ArrowLeft className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+            <span className="hidden sm:inline">Home</span>
+          </Link>
+
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 shrink-0 group focus:outline-none"
+            aria-label="Loveyoutools Home"
+          >
+            <svg
+              viewBox="0 0 40 32"
+              className="w-6 h-5 shrink-0 transition-transform duration-200 group-hover:scale-105"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              aria-hidden="true"
+            >
+              <path
+                d="M12.5 3.5H23.5L26 7H32.5C34.7091 7 36.5 8.79086 36.5 11V24.5C36.5 26.7091 34.7091 28.5 32.5 28.5H7.5C5.29086 28.5 3.5 26.7091 3.5 24.5V11C3.5 8.79086 5.29086 7 7.5 7H10L12.5 3.5Z"
+                stroke="#0F172A"
+                strokeWidth="2.8"
+                strokeLinejoin="round"
+              />
+              <circle cx="20" cy="17.5" r="5.2" stroke="#F97316" strokeWidth="2.8" />
+            </svg>
+            <span className="text-[15px] sm:text-[17px] font-extrabold tracking-[-0.03em] leading-none">
+              <span className="text-[#0F172A]">Loveyou</span>
+              <span className="text-[#F97316]">tools</span>
+            </span>
+          </Link>
+
+          {/* Compact Navigation Menu Dropdown */}
+          <div className="relative" ref={navMenuRef}>
+            <button
+              type="button"
+              onClick={() => setIsNavOpen((prev) => !prev)}
+              aria-expanded={isNavOpen}
+              aria-label="Open navigation menu"
+              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Menu className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+              <span className="hidden md:inline">Menu</span>
+              <ChevronDown className={`w-3 h-3 text-slate-400 transition-transform ${isNavOpen ? 'rotate-180' : ''}`} />
+            </button>
+
+            {isNavOpen && (
+              <div className="absolute left-0 top-full mt-1.5 w-52 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-50">
+                <Link
+                  to="/"
+                  onClick={() => setIsNavOpen(false)}
+                  className="flex items-center gap-2 px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-orange-50/70 hover:text-[#EA580C] transition-colors"
+                >
+                  <Home className="w-3.5 h-3.5 text-[#F97316]" />
+                  <span>Go to Homepage</span>
+                </Link>
+                <Link
+                  to="/all"
+                  onClick={() => setIsNavOpen(false)}
+                  className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+                >
+                  <Grid3X3 className="w-3.5 h-3.5 text-slate-500" />
+                  <span>All Loveyoutools</span>
+                </Link>
+                <Link
+                  to="/image"
+                  onClick={() => setIsNavOpen(false)}
+                  className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+                >
+                  <ImageIcon className="w-3.5 h-3.5 text-slate-500" />
+                  <span>Image Tools</span>
+                </Link>
+                <Link
+                  to="/pdf"
+                  onClick={() => setIsNavOpen(false)}
+                  className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+                >
+                  <FileText className="w-3.5 h-3.5 text-slate-500" />
+                  <span>PDF Tools</span>
+                </Link>
+                {mode === 'editor' && onStartOver && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsNavOpen(false);
+                      onStartOver();
+                    }}
+                    className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 border-t border-slate-100 mt-1 pt-2 text-left cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
+                    <span>Passport Start Screen</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Center 5-Step Progress Tabs on Desktop in Editor Mode */}
+        {mode === 'editor' && onSelectStep && (
           <nav
             aria-label="Passport photo five quick steps"
-            className="flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full"
+            className="hidden lg:flex items-center gap-0.5 bg-slate-100/80 border border-slate-200/80 p-0.5 rounded-lg"
           >
             {STUDIO_STEPS.map((st) => {
               const isCurrent = activeStep === st.id;
@@ -191,16 +312,16 @@ export function SonuPixHeader({
                   key={st.id}
                   type="button"
                   onClick={() => onSelectStep(st.id)}
-                  className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap flex items-center gap-1.5 shrink-0 cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all whitespace-nowrap flex items-center gap-1 cursor-pointer ${
                     isCurrent
-                      ? 'bg-white text-[#EA580C] shadow-xs border border-[#F97316]/40'
+                      ? 'bg-white text-[#EA580C] shadow-xs border border-slate-200/80'
                       : isCompleted
-                        ? 'bg-white/70 text-slate-800 border border-slate-200/80 hover:bg-white'
-                        : 'text-slate-500 border border-transparent hover:text-slate-800 hover:bg-white/60'
+                        ? 'text-slate-800 hover:bg-white/60'
+                        : 'text-slate-500 hover:text-slate-800 hover:bg-white/50'
                   }`}
                 >
                   <span
-                    className={`w-4 h-4 rounded text-[10px] font-bold flex items-center justify-center shrink-0 ${
+                    className={`w-3.5 h-3.5 rounded text-[9px] font-bold flex items-center justify-center shrink-0 ${
                       isCurrent
                         ? 'bg-[#F97316] text-white'
                         : isCompleted
@@ -215,12 +336,15 @@ export function SonuPixHeader({
               );
             })}
           </nav>
-        ) : (
-          <div className="text-xs font-semibold text-slate-700">Passport Photo Ready</div>
         )}
 
-        {/* Right Actions */}
-        <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+        {/* Right Controls */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <div className="hidden sm:flex items-center gap-1.5">
+            <PassportSocialShareIcons compact />
+            <div className="w-px h-5 bg-slate-200 mx-0.5" aria-hidden="true" />
+          </div>
+
           {mode === 'editor' && onStartOver && (
             <button
               type="button"
@@ -243,7 +367,47 @@ export function SonuPixHeader({
           </button>
         </div>
       </div>
-    </div>
+
+      {/* Mobile & Tablet 5-Step Strip in Editor Mode */}
+      {mode === 'editor' && onSelectStep && (
+        <nav
+          aria-label="Passport photo steps"
+          className="lg:hidden border-t border-slate-100 bg-slate-50/80 px-2.5 py-1.5 flex items-center gap-1 overflow-x-auto no-scrollbar"
+        >
+          {STUDIO_STEPS.map((st) => {
+            const isCurrent = activeStep === st.id;
+            const isCompleted = activeStep > st.id;
+            return (
+              <button
+                key={st.id}
+                type="button"
+                onClick={() => onSelectStep(st.id)}
+                className={`px-2 py-1 rounded-md text-[11px] font-semibold transition-all whitespace-nowrap flex items-center gap-1 shrink-0 cursor-pointer ${
+                  isCurrent
+                    ? 'bg-white text-[#EA580C] shadow-xs border border-[#F97316]/40'
+                    : isCompleted
+                      ? 'bg-white/80 text-slate-800 border border-slate-200/80'
+                      : 'text-slate-500 border border-transparent hover:bg-white/60'
+                }`}
+              >
+                <span
+                  className={`w-3.5 h-3.5 rounded text-[9px] font-bold flex items-center justify-center shrink-0 ${
+                    isCurrent
+                      ? 'bg-[#F97316] text-white'
+                      : isCompleted
+                        ? 'bg-emerald-100 text-emerald-700'
+                        : 'bg-slate-200 text-slate-600'
+                  }`}
+                >
+                  {isCompleted ? <Check className="w-2.5 h-2.5" strokeWidth={3} /> : st.id}
+                </span>
+                <span>{st.shortLabel}</span>
+              </button>
+            );
+          })}
+        </nav>
+      )}
+    </header>
   );
 }
 
@@ -401,7 +565,7 @@ export default function PassportPhotoLanding({
         : `${selectedPreset.width} × ${selectedPreset.height} mm`;
 
   return (
-    <div className="w-full text-[#0F172A] flex flex-col">
+    <div className="bg-[#F8FAFC] text-[#0F172A] min-h-[100dvh] flex flex-col">
       {/* Hidden File & Device Camera Inputs */}
       <input
         ref={fileInputRef}
@@ -430,9 +594,14 @@ export default function PassportPhotoLanding({
         }}
       />
 
+      <LoveyoutoolsHeader
+        mode="landing"
+        onTriggerUpload={() => fileInputRef.current?.click()}
+      />
+
       {/* Compact Studio Two-Column Workspace */}
-      <section className="w-full">
-        <div className="max-w-[1040px] mx-auto px-1 sm:px-3 py-2 sm:py-4">
+      <section className="flex-1 w-full">
+        <div className="max-w-[1040px] mx-auto px-3 sm:px-5 py-3 sm:py-5 lg:py-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 lg:gap-6 items-start">
             {/* Left Column: Compact Headline + Photo Size Card */}
             <div className="lg:col-span-5 space-y-2.5 sm:space-y-3.5">

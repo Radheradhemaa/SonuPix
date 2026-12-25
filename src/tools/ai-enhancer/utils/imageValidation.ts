@@ -12,7 +12,7 @@ const ALLOWED_EXTENSIONS = /\.(jpe?g|png|webp)$/i;
 
 export const MAX_FILE_SIZE_BYTES = 35 * 1024 * 1024; // 35 MB
 export const MAX_SAFE_DIMENSION = 4096;
-export const MAX_MOBILE_DIMENSION = 1536;
+export const MAX_MOBILE_DIMENSION = 2048;
 export const WARN_LARGE_PIXELS = 12_000_000; // >12 MP
 
 export interface ImageValidationResult {

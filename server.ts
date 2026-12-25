@@ -297,71 +297,13 @@ async function startServer() {
     res.json({ ok: true });
   });
 
-  app.post("/api/remove-bg/all", async (req, res) => {
-    let clientClosed = false;
-    res.on("close", () => {
-      if (!res.writableEnded) {
-        clientClosed = true;
-      }
-    });
-    try {
-      if (!Buffer.isBuffer(req.body)) {
-        res.status(400).json({ error: "Expected raw pixel buffer payload." });
-        return;
-      }
-      const w = Number(req.header("x-width"));
-      const h = Number(req.header("x-height"));
-      const chHeader = Number(req.header("x-channels"));
-      const channels = chHeader === 3 ? 3 : 4;
-      const isMobile = req.header("x-mobile") === "1";
-      const { runAllRawMasks } = await getSegmentationModule();
-      const result = await runAllRawMasks(req.body, w, h, channels, {
-        maxDim: isMobile ? 320 : 320,
-        shouldSkip: () => clientClosed,
-      });
-      if (!result || clientClosed) {
-        if (!res.headersSent) res.status(204).end();
-        return;
-      }
-      const combined = Buffer.concat([
-        result.modnet.maskBytes as unknown as Uint8Array,
-        result.rmbg.maskBytes as unknown as Uint8Array,
-      ]);
-      res.setHeader("Content-Type", "application/octet-stream");
-      res.setHeader("X-Mod-Width", String(result.modnet.width));
-      res.setHeader("X-Mod-Height", String(result.modnet.height));
-      res.setHeader("X-Mod-Bytes", String(result.modnet.maskBytes.length));
-      res.setHeader("X-Rmbg-Width", String(result.rmbg.width));
-      res.setHeader("X-Rmbg-Height", String(result.rmbg.height));
-      res.setHeader("X-Rmbg-Bytes", String(result.rmbg.maskBytes.length));
-      res.setHeader("Cache-Control", "no-store");
-      res.send(combined);
-    } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : "Combined segmentation failed.";
-      const status =
-        message.includes("Invalid raw") ||
-        message.includes("Incomplete raw") ||
-        message.includes("dimensions")
-          ? 400
-          : 500;
-      console.error("Error in /api/remove-bg/all:", message);
-      res.status(status).json({ error: message });
-    }
-  });
-
   app.post("/api/remove-bg/modnet", async (req, res) => {
     try {
       if (Buffer.isBuffer(req.body)) {
         const w = Number(req.header("x-width"));
         const h = Number(req.header("x-height"));
-        const chHeader = Number(req.header("x-channels"));
-        const channels = chHeader === 3 ? 3 : 4;
-        const isMobile = req.header("x-mobile") === "1";
         const { runModnetRawMask } = await getSegmentationModule();
-        const result = await runModnetRawMask(req.body, w, h, channels, {
-          maxDim: isMobile ? 384 : 448,
-        });
+        const result = await runModnetRawMask(req.body, w, h);
         res.setHeader("Content-Type", "application/octet-stream");
         res.setHeader("X-Mask-Width", String(result.width));
         res.setHeader("X-Mask-Height", String(result.height));
@@ -398,26 +340,12 @@ async function startServer() {
   });
 
   app.post("/api/remove-bg/rmbg", async (req, res) => {
-    let clientClosed = false;
-    res.on("close", () => {
-      if (!res.writableEnded) {
-        clientClosed = true;
-      }
-    });
     try {
       if (Buffer.isBuffer(req.body)) {
         const w = Number(req.header("x-width"));
         const h = Number(req.header("x-height"));
-        const chHeader = Number(req.header("x-channels"));
-        const channels = chHeader === 3 ? 3 : 4;
         const { runRmbgRawMask } = await getSegmentationModule();
-        const result = await runRmbgRawMask(req.body, w, h, channels, {
-          shouldSkip: () => clientClosed,
-        });
-        if (!result || clientClosed) {
-          if (!res.headersSent) res.status(204).end();
-          return;
-        }
+        const result = await runRmbgRawMask(req.body, w, h);
         res.setHeader("Content-Type", "application/octet-stream");
         res.setHeader("X-Mask-Width", String(result.width));
         res.setHeader("X-Mask-Height", String(result.height));

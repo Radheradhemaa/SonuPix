@@ -27,8 +27,6 @@ let rmbgInFlight = false;
 let rmbgInFlightStartedAt = 0;
 let activeRmbgPromise: Promise<MatteBufferResult> | null = null;
 let activeRmbgInputKey: string | null = null;
-let activeJobEpoch = 0;
-let activeRmbgAbort: AbortController | null = null;
 let lastRmbgInferMs = 0;
 let lastModnetInferMs = 0;
 let lastMpInferMs = 0;
@@ -41,49 +39,32 @@ function isJsonResponse(res: Response): boolean {
   return ct.includes("application/json");
 }
 
-function rgbaToRgbPayload(rgbaPixels: Uint8ClampedArray): Uint8Array {
-  const pixelCount = rgbaPixels.length >>> 2;
-  const rgb = new Uint8Array(pixelCount * 3);
-  let j = 0;
-  for (let i = 0; i < rgbaPixels.length; i += 4) {
-    rgb[j++] = rgbaPixels[i];
-    rgb[j++] = rgbaPixels[i + 1];
-    rgb[j++] = rgbaPixels[i + 2];
-  }
-  return rgb;
-}
-
 async function requestServerMatteRaw(
   endpoint: "/api/remove-bg/modnet" | "/api/remove-bg/rmbg",
   rgbaPixels: Uint8ClampedArray,
   width: number,
   height: number,
-  timeoutMs: number,
-  options?: { isMobile?: boolean; signal?: AbortSignal }
+  timeoutMs: number
 ): Promise<MatteBufferResult> {
   if (serverBgAvailable === false) return null;
-  if (options?.signal?.aborted) return null;
   const controller = new AbortController();
-  const onOuterAbort = () => controller.abort();
-  if (options?.signal) {
-    options.signal.addEventListener("abort", onOuterAbort, { once: true });
-  }
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const payload = rgbaToRgbPayload(rgbaPixels);
+    const payload = new Uint8Array(
+      rgbaPixels.buffer,
+      rgbaPixels.byteOffset,
+      rgbaPixels.byteLength
+    );
     const res = await fetch(endpoint, {
       method: "POST",
       headers: {
         "Content-Type": "application/octet-stream",
         "X-Width": String(width),
         "X-Height": String(height),
-        "X-Channels": "3",
-        "X-Mobile": options?.isMobile ? "1" : "0",
       },
       body: payload as unknown as BodyInit,
       signal: controller.signal,
     });
-    if (res.status === 204) return null;
     if (!res.ok) {
       // Static hosts (e.g. Vercel without serverless /api/remove-bg) return 404/405/501
       if (res.status === 404 || res.status === 405 || res.status === 501) {
@@ -122,95 +103,6 @@ async function requestServerMatteRaw(
     return null;
   } finally {
     clearTimeout(timer);
-    if (options?.signal) {
-      options.signal.removeEventListener("abort", onOuterAbort);
-    }
-  }
-}
-
-async function requestServerAllMattesRaw(
-  rgbaPixels: Uint8ClampedArray,
-  width: number,
-  height: number,
-  timeoutMs: number,
-  options?: { isMobile?: boolean; signal?: AbortSignal }
-): Promise<{ modnet: MatteBufferResult; rmbg: MatteBufferResult } | null> {
-  if (serverBgAvailable === false) return null;
-  if (options?.signal?.aborted) return null;
-  const controller = new AbortController();
-  const onOuterAbort = () => controller.abort();
-  if (options?.signal) {
-    options.signal.addEventListener("abort", onOuterAbort, { once: true });
-  }
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  const t0 = performance.now();
-  try {
-    const payload = rgbaToRgbPayload(rgbaPixels);
-    const res = await fetch("/api/remove-bg/all", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/octet-stream",
-        "X-Width": String(width),
-        "X-Height": String(height),
-        "X-Channels": "3",
-        "X-Mobile": options?.isMobile ? "1" : "0",
-      },
-      body: payload as unknown as BodyInit,
-      signal: controller.signal,
-    });
-    if (res.status === 204) return null;
-    if (!res.ok) {
-      if (res.status === 404 || res.status === 405 || res.status === 501) {
-        serverBgAvailable = false;
-      }
-      return null;
-    }
-    const ct = (res.headers.get("content-type") || "").toLowerCase();
-    if (ct.includes("text/html")) {
-      serverBgAvailable = false;
-      return null;
-    }
-    const modW = Number(res.headers.get("x-mod-width"));
-    const modH = Number(res.headers.get("x-mod-height"));
-    const modBytes = Number(res.headers.get("x-mod-bytes"));
-    const rmbgW = Number(res.headers.get("x-rmbg-width"));
-    const rmbgH = Number(res.headers.get("x-rmbg-height"));
-    const rmbgBytes = Number(res.headers.get("x-rmbg-bytes"));
-    const ab = await res.arrayBuffer();
-    const bytes = new Uint8Array(ab);
-    if (
-      !Number.isInteger(modW) ||
-      !Number.isInteger(modH) ||
-      !Number.isInteger(modBytes) ||
-      !Number.isInteger(rmbgW) ||
-      !Number.isInteger(rmbgH) ||
-      !Number.isInteger(rmbgBytes) ||
-      modBytes < modW * modH ||
-      rmbgBytes < rmbgW * rmbgH ||
-      bytes.length < modBytes + rmbgBytes
-    ) {
-      return null;
-    }
-    serverBgAvailable = true;
-    const inv255 = 1 / 255;
-    const modArr = new Float32Array(modW * modH);
-    for (let i = 0; i < modArr.length; i++) modArr[i] = bytes[i] * inv255;
-    const rmbgArr = new Float32Array(rmbgW * rmbgH);
-    for (let i = 0; i < rmbgArr.length; i++) rmbgArr[i] = bytes[modBytes + i] * inv255;
-    const totalMs = Math.round(performance.now() - t0);
-    lastModnetInferMs = totalMs;
-    lastRmbgInferMs = totalMs;
-    return {
-      modnet: { width: modW, height: modH, buffer: modArr.buffer },
-      rmbg: { width: rmbgW, height: rmbgH, buffer: rmbgArr.buffer },
-    };
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-    if (options?.signal) {
-      options.signal.removeEventListener("abort", onOuterAbort);
-    }
   }
 }
 
@@ -854,21 +746,14 @@ export const ensurePreloaded = async () => {
 
     const serverProbeTask = (async () => {
       if (serverBgAvailable === false) return false;
-      const probeController = new AbortController();
-      const probeTimer = setTimeout(() => probeController.abort(), 2500);
       try {
-        const res = await fetch("/api/remove-bg/warmup", {
-          method: "POST",
-          signal: probeController.signal,
-        });
+        const res = await fetch("/api/remove-bg/warmup", { method: "POST" });
         const ok = res.ok && isJsonResponse(res);
         serverBgAvailable = ok;
         return ok;
       } catch {
         serverBgAvailable = false;
         return false;
-      } finally {
-        clearTimeout(probeTimer);
       }
     })();
 
@@ -1235,8 +1120,7 @@ async function collectModelsWithinBudget(
   baseDeadline: number,
   nonHumanDeadline: number,
   canSkipSlowRmbgWait: boolean,
-  minRmbgWaitDeadline: number,
-  allowStage2 = false
+  minRmbgWaitDeadline: number
 ): Promise<{
   rmbgRes: MatteBufferResult;
   modnetRes: MatteBufferResult;
@@ -1267,7 +1151,7 @@ async function collectModelsWithinBudget(
 
   // Wait until at least one valid matte arrives (or both settle null), allowing extra headroom for first-time
   // browser ONNX downloads on static/Vercel deployments where /api/remove-bg is unavailable.
-  const hardCeilingExtraMs = serverBgAvailable === false ? 45000 : 22000;
+  const hardCeilingExtraMs = serverBgAvailable === false ? 55000 : 28000;
   const hardCeilingDeadline = Math.max(nonHumanDeadline, baseDeadline) + hardCeilingExtraMs;
   while (!rmbgVal && !modnetVal && (!rmbgDone || !modnetDone)) {
     const waitMs = hardCeilingDeadline - Date.now();
@@ -1296,11 +1180,7 @@ async function collectModelsWithinBudget(
     if (remainingMs > 10) {
       const fastHumanExit = canSkipSlowRmbgWait
         ? Promise.all([pM, pP]).then(async () => {
-            const modHealthy = Boolean(modnetVal && !isMatteSubjectMissing(modnetVal));
-            if (!modnetVal || (!allowStage2 && shouldRescueWithRmbg(modnetVal, mpVal))) {
-              return new Promise<void>(() => {});
-            }
-            if (!modHealthy) {
+            if (!modnetVal || shouldRescueWithRmbg(modnetVal, mpVal)) {
               return new Promise<void>(() => {});
             }
             const waitLeft = minRmbgWaitDeadline - Date.now();
@@ -1326,11 +1206,8 @@ async function collectModelsWithinBudget(
     await Promise.race([pP, new Promise<void>((resolve) => setTimeout(resolve, 100))]);
   }
 
-  // Only block Stage 1 for slow RMBG-1.4 when MODNet failed/collapsed OR no Stage 2 callback exists.
-  // When onRefinedBlob is active and MODNet returned a healthy matte, return Stage 1 immediately (<1s)
-  // and let Stage 2 silently upgrade the preview with RMBG-1.4.
-  const modHealthy = Boolean(modnetVal && !isMatteSubjectMissing(modnetVal));
-  if (!rmbgDone && (!modHealthy || (!allowStage2 && shouldRescueWithRmbg(modnetVal, mpVal)))) {
+  // For non-human objects, collapsed MODNet masks, or dropped light-shirt torsos, give RMBG-1.4 extra headroom
+  if (!rmbgDone && shouldRescueWithRmbg(modnetVal, mpVal)) {
     const deadline = mpVal ? nonHumanDeadline : Math.min(nonHumanDeadline, baseDeadline + 350);
     const extraMs = deadline - Date.now();
     if (extraMs > 15) {
@@ -1380,16 +1257,6 @@ async function removeBackgroundInternal(
   void _isManualMode;
   const startTime = Date.now();
   const mobile = isMobileDevice();
-  const jobEpoch = ++activeJobEpoch;
-  if (activeRmbgAbort) {
-    try {
-      activeRmbgAbort.abort();
-    } catch {
-      // ignore
-    }
-  }
-  const jobAbort = new AbortController();
-  activeRmbgAbort = jobAbort;
 
   // Trigger preload immediately if not already initiated
   void ensurePreloaded();
@@ -1457,14 +1324,12 @@ async function removeBackgroundInternal(
     rmbgInFlightStartedAt = 0;
   }
 
-  // Instant MediaPipe Selfie Segmentation (~40-80ms) + MODNet AI (server fp32 ~230-330ms / Vercel local 6.4MB q8):
-  // Both models run simultaneously in parallel in ONE single pass (~0.25-0.45s total!) — crisp shoulders,
-  // fine hair strands, and 0-halo edges with zero RMBG-1.4 waiting on portraits.
+  const webGpuRmbgHot = !mobile && rmbgDeviceKnown === "webgpu" && rmbgReady;
   const canSkipSlowRmbgWait = true;
-  const budgetWindowMs = serverBgAvailable === false ? 2400 : 850;
+  const budgetWindowMs = webGpuRmbgHot ? 780 : serverBgAvailable === false ? 1500 : 720;
   const baseDeadline = startTime + budgetWindowMs;
-  const minRmbgWaitDeadline = startTime + 120;
-  const nonHumanDeadline = startTime + (serverBgAvailable === false ? 10000 : 2800);
+  const minRmbgWaitDeadline = startTime + (webGpuRmbgHot ? 720 : 120);
+  const nonHumanDeadline = startTime + (serverBgAvailable === false ? 25000 : 12000);
   onProgress(
     serverBgAvailable === false
       ? "Loading AI Models & Analyzing Subject..."
@@ -1473,8 +1338,8 @@ async function removeBackgroundInternal(
 
   const maxSafeDim = mobile ? 896 : 1120;
   const workMax = mobile ? 448 : 512;
-  const modMax = mobile ? 384 : 448;
-  const rmbgApiMax = 384;
+  const modMax = 384;
+  const rmbgApiMax = 512;
 
   const pWorker = getMpWorker();
 
@@ -1662,26 +1527,18 @@ async function removeBackgroundInternal(
               .catch(() => null)
           : modRgbaReady;
 
-        // Primary fast parallel path: MediaPipe Selfie Segmentation (WASM worker, ~40-80ms) +
-        // MODNet AI (server fp32 @ 448px, ~250-330ms; or local 6.4MB q8 on Vercel static).
-        // RMBG-1.4 is NEVER waited on for portraits — only invoked if MODNet fails or returns an empty mask.
         const modnetPromise: Promise<MatteBufferResult> = modRgbaReady.then(async (rgba) => {
           if (!rgba) return null;
-          const tMod0 = performance.now();
           const serverRes = await requestServerMatteRaw(
             "/api/remove-bg/modnet",
             rgba,
             modW,
             modH,
-            3200,
-            { isMobile: false, signal: jobAbort.signal }
+            5000
           );
-          if (serverRes && !isMatteSubjectMissing(serverRes)) {
-            lastModnetInferMs = Math.round(performance.now() - tMod0);
-            return serverRes;
-          }
+          if (serverRes && !isMatteSubjectMissing(serverRes)) return serverRes;
 
-          // Fallback to local quantized MODNet worker (6.4MB same-origin on Vercel/offline)
+          // Fallback to local MODNet worker (fp32 on WASM) using copied RGBA buffer
           const mWorker = getModnetWorker();
           const copyBuf = new Uint8ClampedArray(rgba).buffer;
           const localRes = await new Promise<MatteBufferResult>((resolve) => {
@@ -1699,10 +1556,7 @@ async function removeBackgroundInternal(
             };
             mWorker.postMessage(msg, [copyBuf]);
           });
-          if (localRes && !isMatteSubjectMissing(localRes)) {
-            lastModnetInferMs = Math.round(performance.now() - tMod0);
-            return localRes;
-          }
+          if (localRes && !isMatteSubjectMissing(localRes)) return localRes;
           return serverRes ?? localRes;
         });
 
@@ -1743,30 +1597,40 @@ async function removeBackgroundInternal(
           return p;
         };
 
-        const stage1RmbgPromise: Promise<MatteBufferResult> = Promise.all([
-          modnetPromise,
-          rmbgRgbaReady,
-        ]).then(async ([modRes, rRgba]) => {
-          if (modRes && !isMatteSubjectMissing(modRes)) {
-            return null;
-          }
-          if (jobEpoch !== activeJobEpoch) return null;
-          const srcRgba = rRgba ?? rmbgRgba ?? modRgba;
-          if (!srcRgba) return null;
-          const rw = srcRgba === modRgba ? modW : rmbgApiW;
-          const rh = srcRgba === modRgba ? modH : rmbgApiH;
-          const serverRmbg = await requestServerMatteRaw(
-            "/api/remove-bg/rmbg",
-            srcRgba,
-            rw,
-            rh,
-            4000,
-            { isMobile: false, signal: jobAbort.signal }
-          );
-          if (serverRmbg) return serverRmbg;
-          if (jobEpoch !== activeJobEpoch) return null;
-          return await dispatchLocalRmbgFallback(srcRgba, rw, rh);
-        });
+        // Fast parallel WebGPU RMBG-1.4 launch when hardware WebGPU is hot (all 3 models fuse inside < 0.78s).
+        // On CPU-only servers, Stage 1 does NOT block on 4s server RMBG-1.4 — instead Stage 2 upgrades silently below.
+        // On static/Vercel hosts without /api/remove-bg, trigger local browser RMBG-1.4 whenever MODNet fails,
+        // subject collapses, torso drops, or MediaPipe detects a non-human object!
+        const stage1RmbgPromise: Promise<MatteBufferResult> = webGpuRmbgHot
+          ? rmbgRgbaReady.then(async (rRgba) => {
+              const srcRgba = rRgba ?? rmbgRgba ?? modRgba;
+              if (!srcRgba) return null;
+              const rw = srcRgba === modRgba ? modW : rmbgApiW;
+              const rh = srcRgba === modRgba ? modH : rmbgApiH;
+              return await dispatchLocalRmbgFallback(srcRgba, rw, rh);
+            })
+          : Promise.all([modnetPromise, mpPromise, rmbgRgbaReady]).then(
+              async ([modRes, mpRes, rRgba]) => {
+                const needsRescue =
+                  !modRes ||
+                  isMatteSubjectMissing(modRes) ||
+                  (serverBgAvailable === false && shouldRescueWithRmbg(modRes, mpRes));
+                if (!needsRescue) return null;
+                const srcRgba = rRgba ?? rmbgRgba ?? modRgba;
+                if (!srcRgba) return null;
+                const rw = srcRgba === modRgba ? modW : rmbgApiW;
+                const rh = srcRgba === modRgba ? modH : rmbgApiH;
+                const serverRmbg = await requestServerMatteRaw(
+                  "/api/remove-bg/rmbg",
+                  srcRgba,
+                  rw,
+                  rh,
+                  14000
+                );
+                if (serverRmbg) return serverRmbg;
+                return await dispatchLocalRmbgFallback(srcRgba, rw, rh);
+              }
+            );
 
         // Wait for tiny bitmap snapshots before transferring baseBitmap to matteWorker
         const matteBmp = await Promise.all([
@@ -1803,8 +1667,7 @@ async function removeBackgroundInternal(
             baseDeadline,
             nonHumanDeadline,
             canSkipSlowRmbgWait,
-            minRmbgWaitDeadline,
-            false
+            minRmbgWaitDeadline
           ),
           preparePromise,
         ]);
@@ -1815,11 +1678,26 @@ async function removeBackgroundInternal(
 
         onProgress("Refining Hair & Edge Matting...");
         const mpMasks = mpRes?.masks ?? null;
-        const allHealthy =
+        const stage1Healthy =
           !isMatteSubjectMissing(rmbgRes) || !isMatteSubjectMissing(modnetRes);
-        if (inputKey && allHealthy) {
+        if (inputKey && stage1Healthy) {
           cacheModelBundle(inputKey, { rmbgRes, modnetRes, mpMasks });
         }
+
+        // Snapshot copies ONLY if Stage 2 silent RMBG-1.4 refinement will run after Stage 1 returns
+        const wantsStage2Rmbg =
+          !rmbgRes &&
+          Boolean(modnetRes) &&
+          (typeof onRefinedBlob === "function" || shouldRescueWithRmbg(modnetRes, mpRes));
+        const modCopyForStage2 = wantsStage2Rmbg ? cloneMatteRes(modnetRes) : null;
+        const mpCopyForStage2 = wantsStage2Rmbg ? cloneMpMasks(mpMasks) : null;
+        const rmbgSrcForStage2 = wantsStage2Rmbg
+          ? rmbgRgba
+            ? { rgba: new Uint8ClampedArray(rmbgRgba), rw: rmbgApiW, rh: rmbgApiH }
+            : modRgba
+              ? { rgba: new Uint8ClampedArray(modRgba), rw: modW, rh: modH }
+              : null
+          : null;
 
         const transferables: Transferable[] = [];
         if (rmbgRes) transferables.push(rmbgRes.buffer);
@@ -1861,10 +1739,107 @@ async function removeBackgroundInternal(
         });
         const pipeMs = Math.round(performance.now() - tPipe0);
 
-        if (inputKey && allHealthy) cacheResultBlob(`${inputKey}|${optKey}`, outBlob);
+        if (inputKey && stage1Healthy) cacheResultBlob(`${inputKey}|${optKey}`, outBlob);
         console.log(
-          `[SegPipeline] All 3 models completed in ${((Date.now() - startTime) / 1000).toFixed(2)}s (${w}x${h}, rmbg=${Boolean(rmbgRes)}@${lastRmbgInferMs}ms, modnet=${Boolean(modnetRes)}@${lastModnetInferMs}ms, mp=${Boolean(mpMasks)}@${lastMpInferMs}ms, pipe=${pipeMs}ms)`
+          `[SegPipeline] Stage 1 completed in ${((Date.now() - startTime) / 1000).toFixed(2)}s (${w}x${h}, rmbg=${Boolean(rmbgRes)}@${lastRmbgInferMs}ms, modnet=${Boolean(modnetRes)}@${lastModnetInferMs}ms, mp=${Boolean(mpMasks)}@${lastMpInferMs}ms, pipe=${pipeMs}ms)`
         );
+
+        // Silent Stage 2: fuse RMBG-1.4 with MODNet + MediaPipe in background without blocking Stage 1.
+        // Falls back to local browser RMBG-1.4 worker when /api/remove-bg/rmbg is unavailable (e.g. Vercel).
+        if (wantsStage2Rmbg && rmbgSrcForStage2 && modCopyForStage2) {
+          setTimeout(() => {
+            void (async () => {
+              try {
+                let bgRmbg = await requestServerMatteRaw(
+                  "/api/remove-bg/rmbg",
+                  rmbgSrcForStage2.rgba,
+                  rmbgSrcForStage2.rw,
+                  rmbgSrcForStage2.rh,
+                  18000
+                );
+                if (!bgRmbg && activeJobCount === 0) {
+                  bgRmbg = await dispatchLocalRmbgFallback(
+                    rmbgSrcForStage2.rgba,
+                    rmbgSrcForStage2.rw,
+                    rmbgSrcForStage2.rh
+                  );
+                }
+                if (!bgRmbg) return;
+
+                if (inputKey) {
+                  cacheModelBundle(inputKey, {
+                    rmbgRes: bgRmbg,
+                    modnetRes: modCopyForStage2,
+                    mpMasks: mpCopyForStage2,
+                  });
+                }
+
+                if (!onRefinedBlob || !doesRmbgMeaningfullyImprove(modCopyForStage2, bgRmbg)) {
+                  return;
+                }
+
+                const reDecoded = await decodeFastBitmap(imageInput, maxSafeDim);
+                if (!reDecoded) return;
+                const stage2JobId = ++jobCounter;
+                const s2Worker = getMatteWorker();
+                await new Promise<void>((res, rej) => {
+                  matteJobs.set(stage2JobId, { resolve: () => res(), reject: rej });
+                  s2Worker.postMessage(
+                    {
+                      type: "prepare_bitmap",
+                      id: stage2JobId,
+                      w: reDecoded.w,
+                      h: reDecoded.h,
+                      workW: Math.min(reDecoded.w, workW),
+                      workH: Math.min(reDecoded.h, workH),
+                      bitmap: reDecoded.bitmap,
+                    } as MatteWorkerRequest,
+                    [reDecoded.bitmap]
+                  );
+                });
+
+                const rSend = cloneMatteRes(bgRmbg)!;
+                const mSend = cloneMatteRes(modCopyForStage2)!;
+                const pSend = cloneMpMasks(mpCopyForStage2);
+                const s2Transfers: Transferable[] = [rSend.buffer, mSend.buffer];
+                if (pSend) {
+                  s2Transfers.push(pSend.bg, pSend.hair, pSend.bodySkin, pSend.faceSkin, pSend.clothes, pSend.others);
+                }
+
+                const refinedBlob = await new Promise<Blob>((res, rej) => {
+                  matteJobs.set(stage2JobId, {
+                    resolve: (b) => (b ? res(b) : rej(new Error("Empty Stage 2 blob"))),
+                    reject: rej,
+                  });
+                  s2Worker.postMessage(
+                    {
+                      type: "finalize_bitmap",
+                      id: stage2JobId,
+                      rmbgRes: rSend,
+                      modnetRes: mSend,
+                      mpMasks: pSend,
+                      objectStrictness,
+                      isolateMainSubject,
+                      severTouchingObjects,
+                      removeBackgroundNoise,
+                      decontaminateHalos,
+                      resolvedBgColor,
+                    } as MatteWorkerRequest,
+                    s2Transfers
+                  );
+                });
+
+                if (inputKey) cacheResultBlob(`${inputKey}|${optKey}`, refinedBlob);
+                console.log(
+                  `[SegPipeline] Stage 2 3-model RMBG-1.4 upgrade finished in ${((Date.now() - startTime) / 1000).toFixed(2)}s`
+                );
+                onRefinedBlob(refinedBlob);
+              } catch {
+                // Non-fatal background refinement failure; Stage 1 result remains active
+              }
+            })();
+          }, 80);
+        }
 
         return outBlob;
       } catch (offErr) {
@@ -2011,30 +1986,16 @@ async function removeBackgroundInternal(
       const modnetBuffer = downscaleRgbaFast(fullPixels, w, h, modW, modH);
       const modnetBytes = new Uint8ClampedArray(modnetBuffer);
       const modnetJobId = ++jobCounter;
-
-      const rmbgScale = Math.min(1, rmbgApiMax / Math.max(w, h));
-      const rmbgApiW = Math.max(1, Math.round(w * rmbgScale));
-      const rmbgApiH = Math.max(1, Math.round(h * rmbgScale));
-      const rmbgApiBytes = new Uint8ClampedArray(downscaleRgbaFast(fullPixels, w, h, rmbgApiW, rmbgApiH));
-
-      // Primary instant parallel path on Mobile: MediaPipe Selfie Segmentation (WASM worker) +
-      // MODNet AI (server fp32 @ 384px, ~230-290ms; or local 6.4MB q8 on Vercel static).
-      // RMBG-1.4 is only invoked as rescue if MODNet completely fails or returns an empty mask.
       const modnetPromise = (async (): Promise<MatteBufferResult> => {
-        const tMod0 = performance.now();
         const serverMod = await requestServerMatteRaw(
           "/api/remove-bg/modnet",
           modnetBytes,
           modW,
           modH,
-          3200,
-          { isMobile: mobile, signal: jobAbort.signal }
+          5000
         );
-        if (serverMod && !isMatteSubjectMissing(serverMod)) {
-          lastModnetInferMs = Math.round(performance.now() - tMod0);
-          return serverMod;
-        }
-        // Fallback to local quantized MODNet worker (6.4MB same-origin on Vercel/offline)
+        if (serverMod && !isMatteSubjectMissing(serverMod)) return serverMod;
+        // Fallback to local MODNet worker using a copy so serverMod stays intact if local worker fails
         const localMod = await new Promise<MatteBufferResult>((resolve) => {
           const mWorker = getModnetWorker();
           const localCopy = new Uint8ClampedArray(modnetBytes).buffer;
@@ -2052,12 +2013,14 @@ async function removeBackgroundInternal(
           };
           mWorker.postMessage(msg, [localCopy]);
         });
-        if (localMod && !isMatteSubjectMissing(localMod)) {
-          lastModnetInferMs = Math.round(performance.now() - tMod0);
-          return localMod;
-        }
+        if (localMod && !isMatteSubjectMissing(localMod)) return localMod;
         return serverMod ?? localMod;
       })();
+
+      const rmbgScale = Math.min(1, rmbgApiMax / Math.max(w, h));
+      const rmbgApiW = Math.max(1, Math.round(w * rmbgScale));
+      const rmbgApiH = Math.max(1, Math.round(h * rmbgScale));
+      const rmbgApiBytes = new Uint8ClampedArray(downscaleRgbaFast(fullPixels, w, h, rmbgApiW, rmbgApiH));
 
       const dispatchRmbgMobile = (srcBuf: ArrayBuffer, rw: number, rh: number) => {
         const rWorker = getRmbgWorker();
@@ -2091,19 +2054,22 @@ async function removeBackgroundInternal(
         return p;
       };
 
-      const rmbgPromise = modnetPromise.then(async (modRes): Promise<MatteBufferResult> => {
-        if (modRes && !isMatteSubjectMissing(modRes)) return null;
-        if (jobEpoch !== activeJobEpoch) return null;
+      const rmbgPromise = Promise.all([modnetPromise, mpPromise]).then(async ([modRes, mpRes]) => {
+        // Rescue immediately with RMBG-1.4 when MODNet failed, subject collapsed, or on static/Vercel hosts
+        // when MediaPipe indicates a non-human object / dropped torso; otherwise Stage 2 upgrades silently below.
+        const needsRescue =
+          !modRes ||
+          isMatteSubjectMissing(modRes) ||
+          (serverBgAvailable === false && shouldRescueWithRmbg(modRes, mpRes));
+        if (!needsRescue) return null;
         const serverRmbg = await requestServerMatteRaw(
           "/api/remove-bg/rmbg",
           rmbgApiBytes,
           rmbgApiW,
           rmbgApiH,
-          4000,
-          { isMobile: mobile, signal: jobAbort.signal }
+          14000
         );
         if (serverRmbg) return serverRmbg;
-        if (jobEpoch !== activeJobEpoch) return null;
         const workerCopy = new Uint8ClampedArray(rmbgApiBytes).buffer;
         return await dispatchRmbgMobile(workerCopy, rmbgApiW, rmbgApiH);
       });
@@ -2121,8 +2087,7 @@ async function removeBackgroundInternal(
         baseDeadline,
         nonHumanDeadline,
         canSkipSlowRmbgWait,
-        minRmbgWaitDeadline,
-        false
+        minRmbgWaitDeadline
       );
 
       rmbgRes = collected.rmbgRes;
@@ -2134,11 +2099,28 @@ async function removeBackgroundInternal(
         throw new Error("AI foreground inference produced no output.");
       }
 
-      const allHealthy =
+      const stage1Healthy =
         !isMatteSubjectMissing(rmbgRes) || !isMatteSubjectMissing(modnetRes);
-      if (inputKey && allHealthy) {
+      if (inputKey && stage1Healthy) {
         cacheModelBundle(inputKey, { rmbgRes, modnetRes, mpMasks });
       }
+
+      // Snapshot copies ONLY if Stage 2 silent RMBG-1.4 refinement will run after Stage 1 returns
+      const wantsStage2Rmbg =
+        !rmbgRes &&
+        Boolean(modnetRes) &&
+        (typeof onRefinedBlob === "function" || shouldRescueWithRmbg(modnetRes, mpRes));
+      const modCopyForStage2 = wantsStage2Rmbg ? cloneMatteRes(modnetRes) : null;
+      const mpCopyForStage2 = wantsStage2Rmbg ? cloneMpMasks(mpMasks) : null;
+      const fullCopyForStage2 =
+        wantsStage2Rmbg && onRefinedBlob ? new Uint8ClampedArray(fullPixels) : null;
+      const workCopyForStage2 =
+        wantsStage2Rmbg && onRefinedBlob && workBufferPre
+          ? new Uint8ClampedArray(workBufferPre)
+          : null;
+      const rmbgSrcForStage2 = wantsStage2Rmbg
+        ? { rgba: new Uint8ClampedArray(rmbgApiBytes), rw: rmbgApiW, rh: rmbgApiH }
+        : null;
 
       // Attach precomputed workBuffer directly
       onProgress("Refining Hair & Edge Matting...");
@@ -2254,12 +2236,128 @@ async function removeBackgroundInternal(
         stage1Blob = await encodeCanvasPng(canvas);
       }
 
-      if (inputKey && allHealthy) {
+      if (inputKey && stage1Healthy) {
         cacheResultBlob(`${inputKey}|${optKey}`, stage1Blob);
       }
       console.log(
-        `[SegPipeline] Mobile/Canvas all 3 models completed in ${((Date.now() - startTime) / 1000).toFixed(2)}s (${w}x${h}, rmbg=${Boolean(rmbgRes)}, modnet=${Boolean(modnetRes)}, mp=${Boolean(mpMasks)})`
+        `[SegPipeline] Mobile/Canvas Stage 1 completed in ${((Date.now() - startTime) / 1000).toFixed(2)}s (${w}x${h}, rmbg=${Boolean(rmbgRes)}, modnet=${Boolean(modnetRes)}, mp=${Boolean(mpMasks)}, stage2=${wantsStage2Rmbg})`
       );
+
+      // Silent Stage 2 on Mobile: fuse RMBG-1.4 with MODNet + MediaPipe in background matching Desktop quality.
+      // Falls back to local browser RMBG-1.4 worker when /api/remove-bg/rmbg is unavailable (e.g. Vercel).
+      if (wantsStage2Rmbg && rmbgSrcForStage2 && modCopyForStage2) {
+        setTimeout(() => {
+          void (async () => {
+            try {
+              let bgRmbg = await requestServerMatteRaw(
+                "/api/remove-bg/rmbg",
+                rmbgSrcForStage2.rgba,
+                rmbgSrcForStage2.rw,
+                rmbgSrcForStage2.rh,
+                18000
+              );
+              if (!bgRmbg && activeJobCount === 0) {
+                const workerCopy = new Uint8ClampedArray(rmbgSrcForStage2.rgba).buffer;
+                bgRmbg = await dispatchRmbgMobile(
+                  workerCopy,
+                  rmbgSrcForStage2.rw,
+                  rmbgSrcForStage2.rh
+                );
+              }
+              if (!bgRmbg) return;
+
+              if (inputKey) {
+                cacheModelBundle(inputKey, {
+                  rmbgRes: bgRmbg,
+                  modnetRes: modCopyForStage2,
+                  mpMasks: mpCopyForStage2,
+                });
+              }
+
+              if (
+                !onRefinedBlob ||
+                !fullCopyForStage2 ||
+                !doesRmbgMeaningfullyImprove(modCopyForStage2, bgRmbg)
+              ) {
+                return;
+              }
+
+              const rSend = cloneMatteRes(bgRmbg)!;
+              const mSend = cloneMatteRes(modCopyForStage2)!;
+              const pSend = cloneMpMasks(mpCopyForStage2);
+              const fBuf = fullCopyForStage2.buffer;
+              const wBuf = workCopyForStage2 ? workCopyForStage2.buffer : null;
+              const s2Transfers: Transferable[] = [fBuf, rSend.buffer, mSend.buffer];
+              if (wBuf) s2Transfers.push(wBuf);
+              if (pSend) {
+                s2Transfers.push(
+                  pSend.bg,
+                  pSend.hair,
+                  pSend.bodySkin,
+                  pSend.faceSkin,
+                  pSend.clothes,
+                  pSend.others
+                );
+              }
+
+              const s2Id = ++jobCounter;
+              const s2Worker = getRefineWorker();
+              const s2ProcessedBuf = await new Promise<ArrayBuffer>((res, rej) => {
+                refineJobs.set(s2Id, { resolve: res, reject: rej });
+                const s2Msg: RefineWorkerMessage = {
+                  type: "refine",
+                  id: s2Id,
+                  w,
+                  h,
+                  workW,
+                  workH,
+                  workBuffer: wBuf,
+                  fullBuffer: fBuf,
+                  rmbgRes: rSend,
+                  modnetRes: mSend,
+                  mpMasks: pSend,
+                  objectStrictness,
+                  isolateMainSubject,
+                  severTouchingObjects,
+                  removeBackgroundNoise,
+                  decontaminateHalos,
+                };
+                s2Worker.postMessage(s2Msg, s2Transfers);
+              });
+
+              const s2Canvas = document.createElement("canvas");
+              s2Canvas.width = w;
+              s2Canvas.height = h;
+              const s2Ctx = s2Canvas.getContext("2d", { willReadFrequently: true });
+              if (!s2Ctx) return;
+              s2Ctx.putImageData(new ImageData(new Uint8ClampedArray(s2ProcessedBuf), w, h), 0, 0);
+
+              let refinedBlob: Blob;
+              if (resolvedBgColor) {
+                const s2BgCanvas = document.createElement("canvas");
+                s2BgCanvas.width = w;
+                s2BgCanvas.height = h;
+                const s2BgCtx = s2BgCanvas.getContext("2d", { willReadFrequently: true });
+                if (!s2BgCtx) return;
+                s2BgCtx.fillStyle = resolvedBgColor;
+                s2BgCtx.fillRect(0, 0, w, h);
+                s2BgCtx.drawImage(s2Canvas, 0, 0);
+                refinedBlob = await encodeCanvasPng(s2BgCanvas);
+              } else {
+                refinedBlob = await encodeCanvasPng(s2Canvas);
+              }
+
+              if (inputKey) cacheResultBlob(`${inputKey}|${optKey}`, refinedBlob);
+              console.log(
+                `[SegPipeline] Mobile Stage 2 3-model RMBG-1.4 upgrade finished in ${((Date.now() - startTime) / 1000).toFixed(2)}s`
+              );
+              onRefinedBlob(refinedBlob);
+            } catch {
+              // Non-fatal background refinement failure; Stage 1 result remains active
+            }
+          })();
+        }, 80);
+      }
 
       return stage1Blob;
     }

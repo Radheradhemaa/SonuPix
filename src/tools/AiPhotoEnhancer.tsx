@@ -16,7 +16,6 @@ import {
 import { clearEnhancerModelCache, preloadEnhancerModels } from './ai-enhancer/services/modelLoader';
 import {
   exportEnhancedImage,
-  exportFromBlob,
   triggerDownload,
   type ExportResult,
 } from './ai-enhancer/services/imageExporter';
@@ -202,6 +201,7 @@ export default function AiPhotoEnhancer() {
         elapsedMs: enhanced.elapsedMs,
         warnings: enhanced.warnings,
       }));
+      scrollToPreview();
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
         setProgressState({
@@ -239,25 +239,13 @@ export default function AiPhotoEnhancer() {
       if (!result || !sourceInfo) return;
       setIsExporting(true);
       try {
-        const exp = result.enhancedCanvas
-          ? await exportEnhancedImage(
-              result.enhancedCanvas,
-              format,
-              sourceInfo.name,
-              result.width,
-              result.height
-            )
-          : result.enhancedJpgBlob
-            ? await exportFromBlob(
-                result.enhancedJpgBlob,
-                format,
-                sourceInfo.name,
-                result.width,
-                result.height
-              )
-            : (() => {
-                throw new Error('Enhanced image data is no longer available. Please enhance again.');
-              })();
+        const exp = await exportEnhancedImage(
+          result.enhancedCanvas,
+          format,
+          sourceInfo.name,
+          result.width,
+          result.height
+        );
         setLastExport((prev) => {
           if (prev) urlTrackerRef.current.revoke(prev.url);
           return exp;
@@ -293,7 +281,7 @@ export default function AiPhotoEnhancer() {
   }, []);
 
   return (
-    <div className="w-full flex flex-col flex-1 lg:min-h-0">
+    <div className="w-full flex flex-col flex-1 min-h-0">
       {/* Hidden input for Replace button */}
       <input
         ref={replaceInputRef}
@@ -315,11 +303,11 @@ export default function AiPhotoEnhancer() {
           error={uploadError}
         />
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_292px] gap-2 p-1 sm:p-1.5 items-start lg:items-stretch flex-1 lg:min-h-0 lg:h-full">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_310px] gap-2.5 p-2 sm:p-3 items-start flex-1 min-h-0">
           {/* LEFT: Pinned Live Before/After Comparison Preview + Top Zoom Bar */}
           <div
             ref={previewPaneRef}
-            className="order-1 lg:order-1 scroll-mt-11 preview-sticky-pane bg-surface border border-border rounded-lg p-1.5 sm:p-2 flex flex-col gap-1.5 lg:min-h-0 lg:h-full shadow-xs"
+            className="order-1 lg:order-1 scroll-mt-2 preview-sticky-pane bg-surface border border-border rounded-xl p-2 sm:p-2.5 flex flex-col gap-2 min-h-[300px] lg:h-[calc(100dvh-1.5rem)] lg:top-3 shadow-xs"
           >
             {uploadWarning && (
               <div className="rounded-lg border border-amber-300/70 bg-amber-50 dark:bg-amber-950/30 px-2.5 py-1.5 text-[11px] text-amber-800 dark:text-amber-200 shrink-0">
@@ -330,8 +318,6 @@ export default function AiPhotoEnhancer() {
             <ComparisonSlider
               originalUrl={result ? result.originalAlignedUrl : sourceInfo.objectUrl}
               enhancedUrl={result ? result.enhancedPreviewUrl : null}
-              aspectWidth={result ? result.width : sourceInfo.width}
-              aspectHeight={result ? result.height : sourceInfo.height}
               isProcessing={progressState.isProcessing}
               progress={progressState.progress}
               progressLabel={progressState.stageLabel}
