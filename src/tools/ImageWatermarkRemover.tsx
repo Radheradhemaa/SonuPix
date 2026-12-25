@@ -1520,7 +1520,7 @@ export default function ImageWatermarkRemover() {
           </div>
 
           {/* Left Interactive Canvas (Pinned) */}
-          <div className="lg:col-span-8 bg-surface border border-border rounded-xl p-3 sm:p-4 flex flex-col gap-2.5 shadow-sm order-1 lg:order-1 preview-sticky-pane">
+          <div className="lg:col-span-8 bg-surface border border-border rounded-lg p-2 sm:p-2.5 flex flex-col gap-2 shadow-sm order-1 lg:order-1 preview-sticky-pane">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold text-text-secondary">
                 {imgSize.w} × {imgSize.h} px • {maskCount > 0 ? 'Mask ready — click Remove Seamlessly' : 'Highlight watermark tightly for best match'}
@@ -1561,7 +1561,7 @@ export default function ImageWatermarkRemover() {
               </div>
             </div>
 
-            <div className="flex-1 overflow-auto bg-bg-secondary/60 rounded-xl p-2 sm:p-3 max-h-[460px] flex items-center justify-center">
+            <div className="flex-1 min-h-0 overflow-auto bg-bg-secondary/60 rounded-lg p-1.5 sm:p-2 flex items-center justify-center">
               <div
                 style={{
                   width: zoom === 1 ? '100%' : `${Math.round(zoom * 100)}%`,
@@ -1577,7 +1577,7 @@ export default function ImageWatermarkRemover() {
                   onPointerMove={handlePointerMove}
                   onPointerUp={handlePointerUp}
                   onPointerCancel={handlePointerUp}
-                  className="max-w-full max-h-[420px] w-auto h-auto rounded-lg shadow-xl cursor-crosshair touch-none"
+                  className="max-w-full max-h-[calc(100dvh-9.5rem)] w-auto h-auto rounded-lg shadow-lg cursor-crosshair touch-none"
                   style={zoom > 1 ? { maxHeight: 'none', width: '100%' } : undefined}
                 />
               </div>

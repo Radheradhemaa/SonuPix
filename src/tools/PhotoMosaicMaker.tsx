@@ -748,7 +748,7 @@ export default function PhotoMosaicMaker() {
             </div>
 
             {/* Live Canvas with Draggable Split & Zoom Inspect */}
-            <div className="flex-1 overflow-auto bg-bg-secondary/65 rounded-xl p-3 sm:p-5 flex items-center justify-center min-h-[380px] relative">
+            <div className="flex-1 min-h-0 overflow-auto bg-bg-secondary/65 rounded-lg p-1.5 sm:p-2.5 flex items-center justify-center relative">
               <div
                 ref={stageRef}
                 onMouseMove={handleStageMouseMove}
@@ -757,12 +757,12 @@ export default function PhotoMosaicMaker() {
                   width: zoom > 1 ? `${zoom * 100}%` : 'auto',
                   maxWidth: zoom > 1 ? 'none' : '100%',
                 }}
-                className="relative inline-block rounded-lg overflow-hidden shadow-2xl select-none cursor-crosshair"
+                className="relative inline-block rounded-lg overflow-hidden shadow-xl select-none cursor-crosshair"
               >
                 <canvas
                   ref={previewCanvasRef}
                   className="block max-w-full w-full h-auto"
-                  style={{ maxHeight: zoom === 1 ? '560px' : 'none', width: zoom === 1 ? 'auto' : '100%' }}
+                  style={{ maxHeight: zoom === 1 ? 'calc(100dvh - 10rem)' : 'none', width: zoom === 1 ? 'auto' : '100%' }}
                 />
 
                 {/* Original Image Overlay clipped by draggable split slider */}

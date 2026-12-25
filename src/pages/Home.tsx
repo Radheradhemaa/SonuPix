@@ -7,15 +7,17 @@ import type { LayoutOutletContext } from '../components/Layout';
 export default function Home() {
   const { openSidebar } = useOutletContext<LayoutOutletContext>();
 
-  const pageTitle = 'SonuPix – Image Tools Studio App';
-  const pageDescription = `Fast, private image tools studio app with ${tools.length} browser-based tools. Select a tool from the Image Tools menu to get started.`;
+  const imageCount = tools.filter((t) => t.c === 'image').length;
+  const pdfCount = tools.filter((t) => t.c === 'pdf').length;
+  const pageTitle = 'SonuPix – Image, PDF & QR Studio App';
+  const pageDescription = `Fast, private browser-based studio with ${imageCount} Image tools, ${pdfCount} PDF tools, and QR Code Generator. Select a tool from the menu to get started.`;
 
   return (
     <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 sm:px-6 py-10 sm:py-16">
       <SEO
         title={pageTitle}
         description={pageDescription}
-        keywords="SonuPix, image tools studio, ai background remover, passport photo maker, image compressor, image cropper"
+        keywords="SonuPix, image tools studio, pdf tools, ai photo enhancer, qr code generator, passport photo maker, merge pdf, edit pdf"
         url="https://www.sonupix.com/"
       />
 
@@ -26,17 +28,17 @@ export default function Home() {
 
         <div className="space-y-2">
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-text-primary">
-            SonuPix Image Studio
+            SonuPix Tools Studio
           </h1>
           <p className="text-sm sm:text-base text-text-secondary leading-relaxed">
-            Pick a tool from <strong className="text-text-primary font-semibold">Image Tools</strong> on the left to select your file, then edit in a full-space window.
+            Pick any tool from <strong className="text-text-primary font-semibold">Image Tools</strong>, <strong className="text-text-primary font-semibold">PDF Tools</strong>, or <strong className="text-text-primary font-semibold">QR Code Generator</strong> on the left to get started.
           </p>
         </div>
 
         {/* Desktop directional hint */}
         <div className="hidden lg:inline-flex items-center gap-2 text-xs font-semibold text-accent">
           <ArrowLeft className="w-4 h-4" />
-          <span>Select one of {tools.length} image tools to begin</span>
+          <span>{imageCount} Image · {pdfCount} PDF · QR Generator ready</span>
         </div>
 
         {/* Mobile trigger button */}
@@ -47,7 +49,7 @@ export default function Home() {
             className="btn bp gap-2 h-11 px-5 text-sm cursor-pointer"
           >
             <ImageIcon className="w-4 h-4" />
-            <span>Open Image Tools ({tools.length})</span>
+            <span>Open Tools ({tools.length})</span>
           </button>
         </div>
 

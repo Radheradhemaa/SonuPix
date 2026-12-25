@@ -89,28 +89,28 @@
 
 @layer components {
   .ws {
-    @apply bg-surface border border-border rounded-xl sm:rounded-[14px] p-2.5 sm:p-5 shadow-sm;
+    @apply bg-surface border border-border rounded-lg sm:rounded-xl p-2 sm:p-3.5 shadow-sm;
   }
   .fg {
-    @apply flex flex-col gap-1.5 sm:gap-[7px];
+    @apply flex flex-col gap-1 sm:gap-1.5;
   }
   .fl {
-    @apply text-xs sm:text-sm font-bold text-text-secondary;
+    @apply text-[11px] sm:text-xs font-bold text-text-secondary;
   }
   .fi {
-    @apply bg-bg-secondary border border-border rounded-[9px] px-3 py-2 sm:px-4 sm:py-2.5 text-sm sm:text-base text-text-primary focus:outline-none focus:ring-2 focus:ring-accent/50 transition-all max-w-full;
+    @apply bg-bg-secondary border border-border rounded-lg px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs sm:text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent/50 transition-all max-w-full;
   }
   .fta {
-    @apply bg-bg-secondary border border-border rounded-[9px] px-3 py-2 sm:px-4 sm:py-2.5 text-sm sm:text-base text-text-primary focus:outline-none focus:ring-2 focus:ring-accent/50 transition-all font-mono min-h-[96px] sm:min-h-[120px] resize-y max-w-full;
+    @apply bg-bg-secondary border border-border rounded-lg px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs sm:text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent/50 transition-all font-mono min-h-[80px] sm:min-h-[104px] resize-y max-w-full;
   }
   .fsl {
-    @apply bg-bg-secondary border border-border rounded-[9px] px-3 py-2 sm:px-4 sm:py-2.5 text-sm sm:text-base text-text-primary focus:outline-none focus:ring-2 focus:ring-accent/50 transition-all appearance-none bg-no-repeat bg-[url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%235c5248%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%226%209%2012%2015%2018%209%22%3E%3C%2Fpolyline%3E%3C%2Fsvg%3E')] bg-[position:right_0.75rem_center] bg-[length:1.1em_1.1em] pr-9 max-w-full;
+    @apply bg-bg-secondary border border-border rounded-lg px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs sm:text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent/50 transition-all appearance-none bg-no-repeat bg-[url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%235c5248%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%226%209%2012%2015%2018%209%22%3E%3C%2Fpolyline%3E%3C%2Fsvg%3E')] bg-[position:right_0.65rem_center] bg-[length:1em_1em] pr-8 max-w-full;
   }
   .frow {
-    @apply grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4;
+    @apply grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3;
   }
   .btn {
-    @apply inline-flex items-center justify-center rounded-[9px] px-3.5 py-2 sm:px-5 sm:py-2.5 text-sm sm:text-base font-semibold transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply inline-flex items-center justify-center rounded-lg px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-semibold transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed;
   }
   .btn.bp {
     @apply bg-accent text-white hover:bg-accent-hover shadow-sm hover:shadow-md hover:-translate-y-[1px];
@@ -122,10 +122,10 @@
     @apply bg-success text-white hover:bg-emerald-700 shadow-sm hover:shadow-md hover:-translate-y-[1px];
   }
   .brow {
-    @apply flex flex-wrap gap-2 sm:gap-3 mt-3 sm:mt-4;
+    @apply flex flex-wrap gap-1.5 sm:gap-2 mt-2 sm:mt-3;
   }
   .obox {
-    @apply bg-bg-secondary border border-border rounded-[9px] p-3 sm:p-4 relative min-h-[48px] sm:min-h-[60px];
+    @apply bg-bg-secondary border border-border rounded-lg p-2 sm:p-3 relative min-h-[42px] sm:min-h-[50px];
   }
   .otxt {
     @apply font-mono text-sm text-text-primary break-all whitespace-pre-wrap;
@@ -177,12 +177,12 @@
 
   /* --- UNIVERSAL TOOL LAYOUT SYSTEM --- */
   .tool-layout-container {
-    @apply flex-1 min-h-0 flex flex-col lg:flex-row w-full h-full overflow-hidden bg-bg-secondary/30;
+    @apply flex-1 min-h-0 flex flex-col lg:flex-row w-full lg:h-full overflow-hidden bg-bg-secondary/20;
   }
 
-  /* Right Panel - Settings/Controls (Independently Scrollable) */
+  /* Right Panel - Settings/Controls (Flexible Slim Rail) */
   .tool-sidebar {
-    @apply w-full lg:w-[280px] xl:w-[296px] bg-surface border-t lg:border-t-0 lg:border-l border-border flex flex-col z-10 shadow-sm transition-all duration-300;
+    @apply w-full lg:w-[272px] xl:w-[288px] bg-surface border-t lg:border-t-0 lg:border-l border-border flex flex-col z-10 shadow-xs transition-all duration-200;
     @apply order-2 lg:order-2;
     @apply flex-1 lg:flex-none min-h-0 overflow-hidden;
   }
@@ -194,9 +194,9 @@
     }
   }
 
-  /* Left/Center Panel - Preview Area (Pinned in Continuous View) */
+  /* Left/Center Panel - Preview Area (Auto-fit Available Viewport) */
   .tool-main-preview {
-    @apply flex-1 min-w-0 min-h-0 overflow-hidden relative bg-bg-secondary/50 flex flex-col justify-start transition-all duration-300;
+    @apply flex-1 min-w-0 min-h-0 overflow-hidden relative bg-bg-secondary/40 flex flex-col justify-center transition-all duration-200;
     @apply order-1 lg:order-1;
   }
 
@@ -210,13 +210,13 @@
     .tool-main-preview {
       flex: 0 0 auto;
       height: auto;
-      max-height: 44dvh;
+      max-height: 40dvh;
       @apply shrink-0 shadow-xs;
     }
     
     .tool-main-preview.is-cropping-mobile {
-      height: 46dvh;
-      max-height: 46dvh;
+      height: 42dvh;
+      max-height: 42dvh;
     }
   }
 
@@ -252,13 +252,13 @@
 
   /* Preview Content Fixes */
   .preview-content-wrapper {
-    @apply flex-1 relative flex items-center justify-center p-1 sm:p-2 overflow-auto no-scrollbar;
+    @apply flex-1 min-h-0 relative flex items-center justify-center p-1 sm:p-1.5 overflow-auto no-scrollbar;
   }
 
   .preview-content-wrapper img,
   .preview-content-wrapper > canvas,
   .preview-content-wrapper .main-preview-element {
-    @apply max-w-full max-h-full object-contain shadow-lg rounded-lg transition-transform duration-200;
+    @apply max-w-full max-h-full w-auto h-auto object-contain shadow-md rounded-lg transition-transform duration-150;
   }
   
   .pdf-editor-canvas-container canvas {
@@ -269,7 +269,7 @@
 
   /* Sidebar Content Wrapper - Always Smoothly Scrollable */
   .sidebar-content {
-    @apply flex-1 min-h-0 overflow-y-auto overscroll-contain p-2.5 sm:p-3 space-y-2.5 sm:space-y-3;
+    @apply flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 sm:p-2.5 space-y-2;
     scrollbar-width: thin;
     scrollbar-color: rgba(148, 163, 184, 0.55) transparent;
     -webkit-overflow-scrolling: touch;
@@ -294,12 +294,12 @@
 
   /* Sidebar Footer/Actions - Pinned at bottom of right settings bar */
   .sidebar-actions {
-    @apply shrink-0 p-2 sm:p-2.5 border-t border-border bg-surface/95 backdrop-blur-sm;
+    @apply shrink-0 p-1.5 sm:p-2 border-t border-border bg-surface/95 backdrop-blur-sm;
   }
 
   /* Reusable scrollable right-side settings panel for standalone tools */
   .settings-scroll-pane {
-    @apply overflow-y-auto overscroll-contain lg:max-h-[calc(100dvh-5.75rem)] lg:sticky lg:top-14;
+    @apply overflow-y-auto overscroll-contain lg:max-h-[calc(100dvh-4rem)] lg:sticky lg:top-0;
     scrollbar-width: thin;
     scrollbar-color: rgba(148, 163, 184, 0.55) transparent;
     -webkit-overflow-scrolling: touch;
@@ -324,7 +324,7 @@
 
   /* Reusable pinned left-side preview panel for standalone tools */
   .preview-sticky-pane {
-    @apply lg:sticky lg:top-14;
+    @apply lg:sticky lg:top-0 lg:max-h-[calc(100dvh-4rem)] min-h-0 flex flex-col;
   }
 
   /* Loading/Empty States */

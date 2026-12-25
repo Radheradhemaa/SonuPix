@@ -2143,7 +2143,7 @@ export default function BackgroundRemover() {
 
                 <div 
                   ref={previewContainerRef}
-                  className="relative w-full flex-1 min-h-[160px] max-h-[460px] bg-bg-secondary rounded-xl overflow-auto border border-border group shadow-inner p-2 sm:p-3"
+                  className="relative w-full flex-1 min-h-0 bg-bg-secondary rounded-lg overflow-auto border border-border group shadow-inner p-1.5 sm:p-2"
                 >
                   <div 
                     className="table mx-auto"

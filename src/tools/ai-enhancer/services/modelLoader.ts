@@ -1,6 +1,6 @@
 import * as ort from 'onnxruntime-web/webgpu';
 import type { ExecutionBackend, FaceModelId } from '../types';
-import { throwIfAborted } from '../utils/memoryManager';
+import { detectDeviceProfile, throwIfAborted } from '../utils/memoryManager';
 
 const CACHE_NAME = 'sonupix-ai-enhancer-models-v1';
 
@@ -8,6 +8,7 @@ export interface ModelSpec {
   id: string;
   label: string;
   localUrl?: string;
+  localParts?: string[];
   remoteUrl: string;
   approxBytes: number;
   license: string;
@@ -60,6 +61,80 @@ let webGpuSupportedCache: boolean | null = null;
 
 // Lazily held sessions (never preload heavy face models simultaneously)
 const sessionCache = new Map<string, { session: ort.InferenceSession; backend: ExecutionBackend }>();
+const inFlightModelBytes = new Map<string, Promise<ArrayBuffer>>();
+const inFlightSessions = new Map<string, Promise<{ session: ort.InferenceSession; backend: ExecutionBackend; spec: ModelSpec }>>();
+// Strictly serialize all InferenceSession.create calls so ORT never hits "multiple calls to 'initWasm()'"
+let sessionCreateQueue: Promise<unknown> = Promise.resolve();
+
+function enqueueSessionCreate<T>(task: () => Promise<T>): Promise<T> {
+  const run = sessionCreateQueue.then(task, task);
+  sessionCreateQueue = run.then(
+    () => undefined,
+    () => undefined
+  );
+  return run;
+}
+
+function isValidWasmBinary(buf: ArrayBuffer): boolean {
+  if (buf.byteLength < 8) return false;
+  const header = new Uint8Array(buf, 0, 4);
+  return header[0] === 0x00 && header[1] === 0x61 && header[2] === 0x73 && header[3] === 0x6d;
+}
+
+async function resolveOrtMjsUrl(mjsFallbackUrl: string): Promise<string> {
+  // In production builds (Vercel), prefer the real static /ort/*.mjs file when served
+  // with a JavaScript MIME type so no blob: URL is needed under strict browser/CSP policies.
+  if (import.meta.env.PROD) {
+    try {
+      const head = await fetch(mjsFallbackUrl, { method: 'HEAD', credentials: 'same-origin' });
+      const contentType = (head.headers.get('content-type') || '').toLowerCase();
+      if (head.ok && (contentType.includes('javascript') || contentType.includes('ecmascript'))) {
+        return mjsFallbackUrl;
+      }
+    } catch {
+      // Fall through to raw / fetch Blob wrapper
+    }
+  }
+
+  // Load the tiny 48KB MJS glue via Vite ?raw -> Blob URL so Vite dev (and hosts returning
+  // application/octet-stream for .mjs) never reject dynamic import().
+  try {
+    const mod = await import('onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?raw');
+    const rawSource = typeof mod.default === 'string' ? mod.default : '';
+    if (rawSource.length > 100) {
+      const patchedSource = rawSource.replaceAll(
+        'import.meta.url',
+        JSON.stringify(mjsFallbackUrl)
+      );
+      ortMjsBlobUrl = URL.createObjectURL(
+        new Blob([patchedSource], { type: 'text/javascript' })
+      );
+      return ortMjsBlobUrl;
+    }
+  } catch {
+    // Fallback: fetch raw text from /public/ort and wrap as Blob URL
+    try {
+      const res = await fetch(mjsFallbackUrl, { credentials: 'same-origin', cache: 'reload' });
+      if (res.ok) {
+        const text = await res.text();
+        if (text.length > 100 && !text.trimStart().startsWith('<')) {
+          const patchedSource = text.replaceAll(
+            'import.meta.url',
+            JSON.stringify(mjsFallbackUrl)
+          );
+          ortMjsBlobUrl = URL.createObjectURL(
+            new Blob([patchedSource], { type: 'text/javascript' })
+          );
+          return ortMjsBlobUrl;
+        }
+      }
+    } catch {
+      // Leave fallback URL as last resort
+    }
+  }
+
+  return mjsFallbackUrl;
+}
 
 export function configureOrtRuntime(): Promise<void> {
   if (ortInitPromise) return ortInitPromise;
@@ -69,54 +144,20 @@ export function configureOrtRuntime(): Promise<void> {
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
     const wasmAbsoluteUrl = `${origin}/ort/ort-wasm-simd-threaded.asyncify.wasm?v=${ORT_VERSION}`;
     const mjsFallbackUrl = `${origin}/ort/ort-wasm-simd-threaded.asyncify.mjs?v=${ORT_VERSION}`;
-
-    // Load the tiny 52KB MJS glue via Vite ?raw -> Blob URL so Vite dev never rejects
-    // dynamic import() of files inside /public/ort/*.mjs.
-    let mjsUrl = mjsFallbackUrl;
-    try {
-      const mod = await import('onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?raw');
-      const rawSource = typeof mod.default === 'string' ? mod.default : '';
-      if (rawSource.length > 100) {
-        const patchedSource = rawSource.replaceAll(
-          'import.meta.url',
-          JSON.stringify(mjsFallbackUrl)
-        );
-        ortMjsBlobUrl = URL.createObjectURL(
-          new Blob([patchedSource], { type: 'text/javascript' })
-        );
-        mjsUrl = ortMjsBlobUrl;
-      }
-    } catch {
-      // Fallback: fetch raw text from /public/ort and wrap as Blob URL
-      try {
-        const res = await fetch(mjsFallbackUrl, { credentials: 'same-origin', cache: 'reload' });
-        if (res.ok) {
-          const text = await res.text();
-          if (text.length > 100 && !text.trimStart().startsWith('<')) {
-            const patchedSource = text.replaceAll(
-              'import.meta.url',
-              JSON.stringify(mjsFallbackUrl)
-            );
-            ortMjsBlobUrl = URL.createObjectURL(
-              new Blob([patchedSource], { type: 'text/javascript' })
-            );
-            mjsUrl = ortMjsBlobUrl;
-          }
-        }
-      } catch {
-        // Leave fallback URL as last resort
-      }
-    }
+    const mjsUrl = await resolveOrtMjsUrl(mjsFallbackUrl);
 
     ort.env.wasm.wasmPaths = {
       wasm: wasmAbsoluteUrl,
       mjs: mjsUrl,
     };
-    // Enable threads only when cross-origin isolated; otherwise single-threaded SIMD avoids warnings/hangs
     const canThread = typeof crossOriginIsolated !== 'undefined' && crossOriginIsolated;
     ort.env.wasm.numThreads = canThread
       ? Math.min(4, Math.max(1, navigator.hardwareConcurrency || 2))
       : 1;
+    // CRITICAL for Vercel / Vite production builds: keep proxy=false so ORT does NOT try to
+    // spawn the code-split AiPhotoEnhancer chunk as an "ort-wasm-proxy-worker" (which crashes
+    // inside the worker on DOM imports and permanently locks initWasm() as failed).
+    // The pipeline already uses small tiled inference + yieldToMain() to keep the UI responsive.
     ort.env.wasm.proxy = false;
     ort.env.logLevel = 'error';
   })();
@@ -148,7 +189,12 @@ async function readFromCache(url: string): Promise<ArrayBuffer | null> {
     const cache = await caches.open(CACHE_NAME);
     const match = await cache.match(url);
     if (!match || !match.ok) return null;
-    return await match.arrayBuffer();
+    const buf = await match.arrayBuffer();
+    if (buf.byteLength < 10_000 || isHtmlFallbackBuffer(buf)) {
+      await cache.delete(url);
+      return null;
+    }
+    return buf;
   } catch {
     return null;
   }
@@ -158,7 +204,7 @@ async function writeToCache(url: string, buffer: ArrayBuffer): Promise<void> {
   try {
     if (typeof caches === 'undefined') return;
     const cache = await caches.open(CACHE_NAME);
-    const res = new Response(buffer.slice(0), {
+    const res = new Response(buffer, {
       headers: {
         'Content-Type': 'application/octet-stream',
         'Content-Length': String(buffer.byteLength),
@@ -227,6 +273,70 @@ async function fetchWithProgress(
   return combined.buffer;
 }
 
+function isHtmlFallbackBuffer(buf: ArrayBuffer): boolean {
+  const head = new TextDecoder().decode(new Uint8Array(buf.slice(0, 64))).trimStart().toLowerCase();
+  return head.startsWith('<!doctype') || head.startsWith('<html');
+}
+
+async function fetchPartsWithProgress(
+  parts: string[],
+  approxBytes: number,
+  modelId: string,
+  label: string,
+  onProgress?: (p: ModelLoadProgress) => void,
+  signal?: AbortSignal
+): Promise<ArrayBuffer> {
+  const loadedPerPart = parts.map(() => 0);
+  const approxPartBytes = Math.ceil(approxBytes / parts.length);
+  let lastEmit = 0;
+
+  const emitCombined = (force = false) => {
+    const now = performance.now();
+    const totalLoaded = loadedPerPart.reduce((sum, n) => sum + n, 0);
+    if (force || now - lastEmit > 80 || totalLoaded >= approxBytes) {
+      lastEmit = now;
+      onProgress?.({
+        modelId,
+        label,
+        loadedBytes: totalLoaded,
+        totalBytes: Math.max(approxBytes, totalLoaded),
+        fromCache: false,
+      });
+    }
+  };
+
+  const buffers = await Promise.all(
+    parts.map(async (partUrl, idx) => {
+      const partBuf = await fetchWithProgress(
+        partUrl,
+        approxPartBytes,
+        modelId,
+        label,
+        (p) => {
+          loadedPerPart[idx] = p.loadedBytes;
+          emitCombined();
+        },
+        signal
+      );
+      if (partBuf.byteLength < 10_000 || isHtmlFallbackBuffer(partBuf)) {
+        throw new Error(`Bundled model part ${partUrl} is unavailable.`);
+      }
+      loadedPerPart[idx] = partBuf.byteLength;
+      emitCombined(true);
+      return partBuf;
+    })
+  );
+
+  const totalLength = buffers.reduce((sum, b) => sum + b.byteLength, 0);
+  const combined = new Uint8Array(totalLength);
+  let offset = 0;
+  for (const buf of buffers) {
+    combined.set(new Uint8Array(buf), offset);
+    offset += buf.byteLength;
+  }
+  return combined.buffer;
+}
+
 async function fetchModelBytes(
   spec: ModelSpec,
   onProgress?: (p: ModelLoadProgress) => void,
@@ -234,7 +344,7 @@ async function fetchModelBytes(
 ): Promise<ArrayBuffer> {
   throwIfAborted(signal);
 
-  // 1) Check persistent browser Cache API first for remote/cached models
+  // 1) Check persistent browser Cache API first for instant repeat runs
   const cachedRemote = await readFromCache(spec.remoteUrl);
   if (cachedRemote && cachedRemote.byteLength > 10_000) {
     onProgress?.({
@@ -247,7 +357,7 @@ async function fetchModelBytes(
     return cachedRemote;
   }
 
-  // 2) Try bundled local asset first (instant & offline-ready)
+  // 2) Try bundled local asset first (instant & zero external download)
   if (spec.localUrl) {
     try {
       const buf = await fetchWithProgress(
@@ -258,12 +368,30 @@ async function fetchModelBytes(
         onProgress,
         signal
       );
+      if (buf.byteLength > 10_000 && !isHtmlFallbackBuffer(buf)) {
+        await writeToCache(spec.remoteUrl, buf);
+        return buf;
+      }
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') throw err;
+      // Fall through to local parts / remote Hugging Face URL
+    }
+  }
+
+  // 3) Try bundled multi-part local asset (kept < 100 MB per file for Git/hosting limits)
+  if (spec.localParts && spec.localParts.length > 0) {
+    try {
+      const buf = await fetchPartsWithProgress(
+        spec.localParts,
+        spec.approxBytes,
+        spec.id,
+        spec.label,
+        onProgress,
+        signal
+      );
       if (buf.byteLength > 10_000) {
-        // Basic sanity check: ensure Vite SPA fallback didn't return index.html
-        const head = new TextDecoder().decode(new Uint8Array(buf.slice(0, 64))).trimStart();
-        if (!head.startsWith('<!doctype') && !head.startsWith('<html')) {
-          return buf;
-        }
+        await writeToCache(spec.remoteUrl, buf);
+        return buf;
       }
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') throw err;
@@ -271,7 +399,7 @@ async function fetchModelBytes(
     }
   }
 
-  // 3) Download from verified Hugging Face URL & store in browser Cache API
+  // 4) Fallback: download from verified Hugging Face URL & store in browser Cache API
   const buf = await fetchWithProgress(
     spec.remoteUrl,
     spec.approxBytes,
@@ -283,8 +411,28 @@ async function fetchModelBytes(
   if (buf.byteLength < 10_000) {
     throw new Error(`Downloaded model file for ${spec.label} appears incomplete.`);
   }
-  void writeToCache(spec.remoteUrl, buf);
+  await writeToCache(spec.remoteUrl, buf);
   return buf;
+}
+
+async function loadModelBytesDeduplicated(
+  spec: ModelSpec,
+  onProgress?: (p: ModelLoadProgress) => void,
+  signal?: AbortSignal
+): Promise<ArrayBuffer> {
+  // Only share the in-flight promise when caller has no abort signal that could cancel another caller
+  if (!signal && inFlightModelBytes.has(spec.id)) {
+    return inFlightModelBytes.get(spec.id)!;
+  }
+  const promise = fetchModelBytes(spec, onProgress, signal).finally(() => {
+    if (inFlightModelBytes.get(spec.id) === promise) {
+      inFlightModelBytes.delete(spec.id);
+    }
+  });
+  if (!signal) {
+    inFlightModelBytes.set(spec.id, promise);
+  }
+  return promise;
 }
 
 export async function loadOnnxSession(
@@ -302,6 +450,9 @@ export async function loadOnnxSession(
   if (existing && (!options.forceWasm || existing.backend === 'wasm')) {
     return { session: existing.session, backend: existing.backend, spec };
   }
+  if (!options.forceWasm && !options.signal && inFlightSessions.has(spec.id)) {
+    return inFlightSessions.get(spec.id)!;
+  }
   if (existing && options.forceWasm && existing.backend === 'webgpu') {
     sessionCache.delete(spec.id);
     try {
@@ -311,66 +462,164 @@ export async function loadOnnxSession(
     }
   }
 
-  const buffer = await fetchModelBytes(spec, options.onProgress, options.signal);
-  throwIfAborted(options.signal);
+  const work = (async () => {
+    const buffer = await loadModelBytesDeduplicated(spec, options.onProgress, options.signal);
+    throwIfAborted(options.signal);
 
-  const tryWebGpu =
-    !options.forceWasm && (options.preferWebGpu ?? true) && (await isWebGpuAvailable());
-  const bytes = new Uint8Array(buffer);
+    return enqueueSessionCreate(async () => {
+      throwIfAborted(options.signal);
 
-  if (tryWebGpu) {
-    try {
-      const session = await ort.InferenceSession.create(bytes, {
-        executionProviders: ['webgpu'],
-        graphOptimizationLevel: 'all',
-      });
-      sessionCache.set(spec.id, { session, backend: 'webgpu' });
-      return { session, backend: 'webgpu', spec };
-    } catch (gpuErr) {
-      console.warn(`[AI Enhancer] WebGPU init failed for ${spec.id}, falling back to WASM:`, gpuErr);
-    }
+      // Re-check cache in case a queued call already created this exact session
+      const cachedNow = sessionCache.get(spec.id);
+      if (cachedNow && (!options.forceWasm || cachedNow.backend === 'wasm')) {
+        return { session: cachedNow.session, backend: cachedNow.backend, spec };
+      }
+
+      const tryWebGpu =
+        !options.forceWasm &&
+        !detectDeviceProfile().isMobile &&
+        !ort.env.wasm.proxy &&
+        (options.preferWebGpu ?? true) &&
+        (await isWebGpuAvailable());
+      const bytes = new Uint8Array(buffer);
+
+      if (tryWebGpu) {
+        try {
+          const session = await ort.InferenceSession.create(bytes, {
+            executionProviders: ['webgpu'],
+            graphOptimizationLevel: 'all',
+            logSeverityLevel: 3, // Error+ only (suppresses harmless VerifyEachNodeIsAssignedToAnEp warnings)
+          });
+          sessionCache.set(spec.id, { session, backend: 'webgpu' });
+          return { session, backend: 'webgpu' as ExecutionBackend, spec };
+        } catch (gpuErr) {
+          console.warn(`[AI Enhancer] WebGPU init failed for ${spec.id}, falling back to WASM:`, gpuErr);
+        }
+      }
+
+      throwIfAborted(options.signal);
+
+      const createWasmSession = async (modelBytes: Uint8Array = bytes) => {
+        const session = await ort.InferenceSession.create(modelBytes, {
+          executionProviders: ['wasm'],
+          graphOptimizationLevel: 'all',
+          logSeverityLevel: 3,
+        });
+        sessionCache.set(spec.id, { session, backend: 'wasm' });
+        return { session, backend: 'wasm' as ExecutionBackend, spec };
+      };
+
+      const getRetryBytes = async (): Promise<Uint8Array> =>
+        bytes.byteLength > 0
+          ? bytes
+          : new Uint8Array(
+              await loadModelBytesDeduplicated(spec, options.onProgress, options.signal)
+            );
+
+      try {
+        return await createWasmSession();
+      } catch (wasmErr) {
+        const firstMsg = wasmErr instanceof Error ? wasmErr.message : String(wasmErr);
+
+        // Recover cleanly if another ORT call finished initWasm() concurrently
+        if (/multiple calls to ['"]?initWasm/i.test(firstMsg)) {
+          await new Promise((r) => setTimeout(r, 250));
+          throwIfAborted(options.signal);
+          try {
+            return await createWasmSession(await getRetryBytes());
+          } catch (retryInitErr) {
+            if (retryInitErr instanceof DOMException && retryInitErr.name === 'AbortError') {
+              throw retryInitErr;
+            }
+          }
+        }
+
+        // Recover if proxy worker fails to spawn in a restricted environment
+        if (ort.env.wasm.proxy && /worker|proxy|script source|blob|import/i.test(firstMsg)) {
+          try {
+            ort.env.wasm.proxy = false;
+            return await createWasmSession(await getRetryBytes());
+          } catch (noProxyErr) {
+            if (noProxyErr instanceof DOMException && noProxyErr.name === 'AbortError') {
+              throw noProxyErr;
+            }
+          }
+        }
+
+        // Recover automatically if a browser had a stale/corrupt cached .wasm binary or URL resolution failed
+        if (
+          /null function|signature mismatch|magic word|instantiate|wasm|fetch|backend|network|mime/i.test(
+            firstMsg
+          )
+        ) {
+          try {
+            const origin = typeof window !== 'undefined' ? window.location.origin : '';
+            const res = await fetch(
+              `${origin}/ort/ort-wasm-simd-threaded.asyncify.wasm?v=1.31.1`,
+              { credentials: 'same-origin', cache: 'reload', signal: options.signal }
+            );
+            if (res.ok) {
+              const binary = await res.arrayBuffer();
+              if (isValidWasmBinary(binary)) {
+                ort.env.wasm.wasmBinary = binary;
+                return await createWasmSession(await getRetryBytes());
+              }
+            }
+          } catch (retryErr) {
+            if (retryErr instanceof DOMException && retryErr.name === 'AbortError') throw retryErr;
+            // Fall through to report error clearly
+          }
+        }
+
+        throw new Error(`Failed to initialize ${spec.label} on WebGPU/WASM: ${firstMsg}`);
+      }
+    });
+  })();
+
+  if (!options.forceWasm && !options.signal) {
+    inFlightSessions.set(spec.id, work);
+    void work.finally(() => {
+      if (inFlightSessions.get(spec.id) === work) {
+        inFlightSessions.delete(spec.id);
+      }
+    });
   }
 
-  throwIfAborted(options.signal);
+  return work;
+}
 
-  const createWasmSession = async () => {
-    const session = await ort.InferenceSession.create(bytes, {
-      executionProviders: ['wasm'],
-      graphOptimizationLevel: 'all',
-    });
-    sessionCache.set(spec.id, { session, backend: 'wasm' });
-    return { session, backend: 'wasm' as ExecutionBackend, spec };
-  };
-
+/**
+ * Quietly caches raw model bytes (YuNet, Real-ESRGAN, and selected face model)
+ * sequentially in the browser Cache API without calling initWasm() concurrently
+ * or compiling heavy ONNX graphs on upload.
+ */
+export async function preloadEnhancerModels(faceModel: FaceModelId): Promise<void> {
   try {
-    return await createWasmSession();
-  } catch (wasmErr) {
-    const firstMsg = wasmErr instanceof Error ? wasmErr.message : String(wasmErr);
-    // Recover automatically if a browser had a stale cached .wasm binary
-    if (/null function|signature mismatch|magic word|instantiate/i.test(firstMsg)) {
-      try {
-        const origin = typeof window !== 'undefined' ? window.location.origin : '';
-        const res = await fetch(
-          `${origin}/ort/ort-wasm-simd-threaded.asyncify.wasm?v=1.31.1`,
-          { cache: 'reload', signal: options.signal }
-        );
-        if (res.ok) {
-          ort.env.wasm.wasmBinary = await res.arrayBuffer();
-          return await createWasmSession();
-        }
-      } catch (retryErr) {
-        if (retryErr instanceof DOMException && retryErr.name === 'AbortError') throw retryErr;
-        // Fall through to report error clearly
+    await configureOrtRuntime();
+    const keys: Array<'yunet' | 'esrgan' | FaceModelId> = ['yunet', 'esrgan', faceModel];
+    const isMobile = detectDeviceProfile().isMobile;
+    for (const key of keys) {
+      const spec = ENHANCER_MODELS[key];
+      if (!spec || sessionCache.has(spec.id)) continue;
+      // Avoid stalling mobile devices with surprise large remote model downloads while idle;
+      // large remote models download on demand when the user taps Enhance.
+      const hasLocalAsset = Boolean(spec.localUrl || (spec.localParts && spec.localParts.length > 0));
+      if (isMobile && spec.approxBytes > 20 * 1024 * 1024 && !hasLocalAsset) continue;
+      if (isMobile && (key === 'restoreformer-int8' || key === 'gfpgan-fp16')) continue;
+      const cached = await readFromCache(spec.remoteUrl);
+      if (!cached) {
+        await loadModelBytesDeduplicated(spec).catch(() => {});
       }
     }
-    throw new Error(`Failed to initialize ${spec.label} on WebGPU/WASM: ${firstMsg}`);
+  } catch {
+    // Non-fatal background warm-up
   }
 }
 
 export async function isModelCached(key: 'esrgan' | 'yunet' | FaceModelId): Promise<boolean> {
   const spec = ENHANCER_MODELS[key];
   if (sessionCache.has(spec.id)) return true;
-  if (spec.localUrl) return true;
+  if (spec.localUrl || (spec.localParts && spec.localParts.length > 0)) return true;
   try {
     if (typeof caches === 'undefined') return false;
     const cache = await caches.open(CACHE_NAME);

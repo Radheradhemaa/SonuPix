@@ -62,6 +62,21 @@ const StickerSheetMaker = lazyWithRetry(() => import('../tools/StickerSheetMaker
 const ImageToAsciiArt = lazyWithRetry(() => import('../tools/ImageToAsciiArt'));
 const ImageWatermarkRemover = lazyWithRetry(() => import('../tools/ImageWatermarkRemover'));
 const WatermarkAdder = lazyWithRetry(() => import('../tools/WatermarkAdder'));
+const QrGenerator = lazyWithRetry(() => import('../tools/QrGenerator'));
+const PdfTools = lazyWithRetry(() => import('../tools/PdfTools'));
+const WordToPdfTool = lazyWithRetry(() => import('../tools/WordToPdfTool'));
+const AdvancedPdfEditor = lazyWithRetry(() => import('../tools/AdvancedPdfEditor'));
+const AdvancedPdfCropper = lazyWithRetry(() => import('../tools/AdvancedPdfCropper'));
+const PdfMetadataEditor = lazyWithRetry(() => import('../tools/PdfMetadataEditor'));
+const PdfImageExtractor = lazyWithRetry(() => import('../tools/PdfImageExtractor'));
+const PdfGrayscaleConverter = lazyWithRetry(() => import('../tools/PdfGrayscaleConverter'));
+const PdfWatermarkTool = lazyWithRetry(() => import('../tools/PdfWatermarkTool'));
+const PdfPageNumberDesigner = lazyWithRetry(() => import('../tools/PdfPageNumberDesigner'));
+const PdfBookletLayoutTools = lazyWithRetry(() => import('../tools/PdfBookletLayoutTools'));
+const PdfOrganizeTools = lazyWithRetry(() => import('../tools/PdfOrganizeTools'));
+const PdfSecurityAndContentTools = lazyWithRetry(() => import('../tools/PdfSecurityAndContentTools'));
+const PdfFormSignCompareTools = lazyWithRetry(() => import('../tools/PdfFormSignCompareTools'));
+const PdfInvoiceGenerator = lazyWithRetry(() => import('../tools/PdfInvoiceGenerator'));
 const GenericTool = lazyWithRetry(() => import('../tools/GenericTool'));
 
 const ToolLoader = () => (
@@ -75,7 +90,8 @@ const ToolLoader = () => (
 export default function ToolPage() {
   const { id } = useParams<{ id: string }>();
   const cleanId = id?.replace(/\/$/, '')?.trim()?.toLowerCase();
-  const tool = tools.find((t) => t.id.toLowerCase() === cleanId);
+  const resolvedId = cleanId === 'pdf-to-text' ? 'pdf-to-word' : cleanId;
+  const tool = tools.find((t) => t.id.toLowerCase() === resolvedId);
   const [copied, setCopied] = useState(false);
   const toolRef = useRef<HTMLDivElement>(null);
   const outletCtx = useOutletContext<LayoutOutletContext | undefined>();
@@ -96,9 +112,9 @@ export default function ToolPage() {
           url="https://www.sonupix.com/404"
           noindex
         />
-        <h1 className="text-xl font-bold text-text-primary">Image Tool Not Found</h1>
+        <h1 className="text-xl font-bold text-text-primary">Tool Not Found</h1>
         <p className="text-xs sm:text-sm text-text-secondary">
-          This tool is not available. Select an image tool from the left menu.
+          This tool is not available. Select a tool from the left menu.
         </p>
         <Link to="/" className="btn bp text-xs">
           Back to Home
@@ -132,12 +148,37 @@ export default function ToolPage() {
     if (tool.id === 'gif-maker') return <GifMaker />;
     if (tool.id === 'favicon-generator') return <FaviconGenerator />;
     if (tool.id === 'svg-to-png') return <SvgToPngConverter />;
+    if (tool.id === 'qr-code-generator') return <QrGenerator />;
+    if (tool.id === 'pdf-editor') return <AdvancedPdfEditor />;
+    if (tool.id === 'crop-pdf') return <AdvancedPdfCropper />;
+    if (tool.id === 'word-to-pdf') return <WordToPdfTool />;
+    if (tool.id === 'pdf-metadata-editor') return <PdfMetadataEditor />;
+    if (tool.id === 'pdf-image-extractor') return <PdfImageExtractor />;
+    if (tool.id === 'pdf-grayscale-converter') return <PdfGrayscaleConverter />;
+    if (tool.id === 'add-watermark-to-pdf' || tool.id === 'pdf-watermark') return <PdfWatermarkTool />;
+    if (tool.id === 'pdf-page-number-designer') return <PdfPageNumberDesigner />;
+    if (['pdf-booklet-maker', 'pdf-print-layout-optimizer', 'pdf-page-size-converter'].includes(tool.id)) {
+      return <PdfBookletLayoutTools key={tool.id} toolId={tool.id} />;
+    }
+    if (['pdf-page-reorder-studio', 'pdf-blank-page-remover', 'pdf-to-long-image'].includes(tool.id)) {
+      return <PdfOrganizeTools key={tool.id} toolId={tool.id} />;
+    }
+    if (['pdf-redaction-tool', 'pdf-bookmark-generator', 'pdf-to-editable-html'].includes(tool.id)) {
+      return <PdfSecurityAndContentTools key={tool.id} toolId={tool.id} />;
+    }
+    if (['pdf-form-filler', 'pdf-signature-studio', 'pdf-compare-tool'].includes(tool.id)) {
+      return <PdfFormSignCompareTools key={tool.id} toolId={tool.id} />;
+    }
+    if (tool.id === 'pdf-invoice-generator') return <PdfInvoiceGenerator />;
     if (tool.c === 'image') return <ImageTools toolId={tool.id} />;
+    if (tool.c === 'pdf') return <PdfTools toolId={tool.id} />;
     return <GenericTool tool={tool} />;
   };
 
   const toolUrl = `https://www.sonupix.com/${tool.id}`;
-  const seoProfile = getToolSeoProfile(tool, 'Image');
+  const categoryLabel =
+    tool.c === 'pdf' ? 'PDF' : tool.c === 'generator' ? 'Generator' : 'Image';
+  const seoProfile = getToolSeoProfile(tool, categoryLabel);
 
   const softwareSchema = {
     '@context': 'https://schema.org',
@@ -155,7 +196,7 @@ export default function ToolPage() {
     '@type': 'BreadcrumbList',
     itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://www.sonupix.com' },
-      { '@type': 'ListItem', position: 2, name: 'Image Tools', item: 'https://www.sonupix.com/' },
+      { '@type': 'ListItem', position: 2, name: `${categoryLabel} Tools`, item: tool.c === 'pdf' ? 'https://www.sonupix.com/pdf' : 'https://www.sonupix.com/' },
       { '@type': 'ListItem', position: 3, name: tool.n, item: toolUrl },
     ],
   };
@@ -183,8 +224,8 @@ export default function ToolPage() {
       ref={toolRef}
       className={
         isFreshToolWindow
-          ? 'min-h-[100dvh] w-full flex flex-col bg-bg text-text-primary'
-          : 'max-w-[1180px] mx-auto w-full px-2.5 sm:px-4 lg:px-5 py-2.5 sm:py-3.5 space-y-2.5 sm:space-y-3'
+          ? 'min-h-[100dvh] lg:h-[100dvh] lg:overflow-hidden w-full flex flex-col bg-bg text-text-primary'
+          : 'max-w-[1240px] mx-auto w-full px-1.5 sm:px-3 py-1.5 sm:py-2 space-y-1.5 sm:space-y-2'
       }
     >
       <SEO
@@ -200,8 +241,8 @@ export default function ToolPage() {
       <header
         className={
           isFreshToolWindow
-            ? 'sticky top-0 z-[70] h-12 bg-surface/95 backdrop-blur-md border-b border-border px-2.5 sm:px-4 flex items-center justify-between gap-2 shrink-0'
-            : 'flex items-center justify-between gap-2.5'
+            ? 'sticky top-0 z-[70] h-11 bg-surface/95 backdrop-blur-md border-b border-border px-2 sm:px-3 flex items-center justify-between gap-2 shrink-0'
+            : 'flex items-center justify-between gap-2 px-0.5'
         }
       >
         <div className="flex items-center gap-2 min-w-0">
@@ -316,7 +357,7 @@ export default function ToolPage() {
       <div
         className={
           isFreshToolWindow
-            ? 'flex-1 w-full flex flex-col min-h-0 px-2 sm:px-3 py-1.5 sm:py-2'
+            ? 'flex-1 w-full flex flex-col min-h-0 lg:overflow-hidden px-1.5 sm:px-2 py-1'
             : 'w-full'
         }
       >
@@ -324,9 +365,9 @@ export default function ToolPage() {
           className={
             isFreshToolWindow
               ? isPassportStudio
-                ? 'w-full flex-1 flex flex-col min-h-0'
-                : 'w-full flex-1 flex flex-col min-h-0 bg-surface border border-border rounded-xl p-2 sm:p-2.5 shadow-xs'
-              : 'bg-surface border border-border rounded-xl p-2 sm:p-3 shadow-xs'
+                ? 'w-full flex-1 flex flex-col min-h-0 lg:overflow-hidden'
+                : 'w-full flex-1 flex flex-col min-h-0 lg:overflow-y-auto lg:overflow-x-hidden bg-surface border border-border rounded-lg p-1.5 sm:p-2 shadow-xs'
+              : 'bg-surface border border-border rounded-lg p-1.5 sm:p-2.5 shadow-xs'
           }
         >
           <Suspense fallback={<ToolLoader />}>

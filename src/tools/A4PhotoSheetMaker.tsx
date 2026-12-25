@@ -474,7 +474,7 @@ export default function A4PhotoSheetMaker() {
         <div className="lg:col-span-8 space-y-3 min-w-0 order-1 lg:order-1 preview-sticky-pane">
           {/* A4 Live Sheet Area */}
           <div
-            className={`relative rounded-xl border-2 border-dashed transition-colors p-2.5 sm:p-4 flex flex-col items-center justify-center min-h-[280px] ${
+            className={`relative rounded-lg border-2 border-dashed transition-colors p-2 sm:p-2.5 flex flex-col items-center justify-center flex-1 min-h-0 ${
               isFileDragging
                 ? 'border-accent bg-accent/10'
                 : 'border-border bg-bg-secondary/50'
@@ -509,18 +509,21 @@ export default function A4PhotoSheetMaker() {
               </div>
             ) : (
               <>
-                <div className="w-full mb-2.5">
+                <div className="w-full mb-1.5 shrink-0">
                   <PreviewZoomBar zoom={previewZoom} onZoomChange={setPreviewZoom} />
                 </div>
-                <div className="w-full overflow-auto flex justify-center py-1 max-h-[65vh]">
+                <div className="w-full overflow-auto flex justify-center items-center py-0.5 flex-1 min-h-0 max-h-[calc(100dvh-9rem)]">
                   {/* Live Proportional A4 Paper */}
                   <div
-                    className="relative shadow-2xl border border-gray-300 dark:border-gray-600 transition-transform duration-150 overflow-hidden mx-auto shrink-0"
+                    className="relative shadow-xl border border-gray-300 dark:border-gray-600 transition-transform duration-150 overflow-hidden mx-auto shrink-0"
                     style={{
+                      height: '100%',
+                      maxHeight: 'calc(100dvh - 10rem)',
                       width:
                         settings.orientation === 'landscape'
                           ? 'min(100%, 720px)'
-                          : 'min(100%, 500px)',
+                          : 'auto',
+                      maxWidth: '100%',
                       aspectRatio: `${layout.pageWidthMm} / ${layout.pageHeightMm}`,
                       backgroundColor: settings.backgroundColor,
                       transform: `scale(${previewZoom})`,

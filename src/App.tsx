@@ -77,6 +77,8 @@ export default function App() {
                 <Route index element={<Home />} />
                 <Route path="image" element={<Home />} />
                 <Route path="image-tools" element={<Home />} />
+                <Route path="pdf" element={<Home />} />
+                <Route path="pdf-tools" element={<Home />} />
                 <Route path="about" element={<About />} />
                 <Route path="contact" element={<Contact />} />
                 <Route path="privacy" element={<Privacy />} />
