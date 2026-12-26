@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
-import { Download, ImageDown, Layout, Loader2, X, Scissors, Wand2, ArrowRight, ArrowLeft, Sparkles, Printer, Check, ZoomIn, ZoomOut, Maximize2, Minimize2, Expand, Undo, Redo, RefreshCw, Upload, FileText, Shirt, RotateCw, RotateCcw, FlipHorizontal2, Move, Eye, EyeOff, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Eraser, Paintbrush, Droplets, Sun, Grid, Gauge, Square, CircleDot, Smile } from 'lucide-react';
+import { Download, ImageDown, Layout, Loader2, X, Scissors, Wand2, ArrowRight, ArrowLeft, Sparkles, Printer, Check, ZoomIn, ZoomOut, Maximize2, Expand, Undo, Redo, RefreshCw, Upload, FileText, Shirt, RotateCw, RotateCcw, FlipHorizontal2, Move, Eye, EyeOff, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Eraser, Paintbrush, Droplets, Sun, Grid, Gauge, Square, CircleDot, Smile } from 'lucide-react';
 import jsPDF from 'jspdf';
 import ReactCrop, { type Crop as CropType, centerCrop, makeAspectCrop, PixelCrop } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
@@ -7,7 +7,15 @@ import PassportPhotoLanding, { LoveyoutoolsHeader, PassportSocialShareIcons, isS
 import AiScannerOverlay from '../components/AiScannerOverlay';
 import { removePassportBackground, preloadPassportSegmentation } from '../lib/passportBgRemoval';
 import { detectAutoAlignAndCrop, renderAlignedCanvas } from '../lib/autoAlignCrop';
-import { drawSteppedHighQuality, applyAcneHealAt, applySkinGlowAt } from '../lib/touchupCanvas';
+import {
+  drawSteppedHighQuality,
+  applyMagicEraseAt,
+  applyAcneHealAt,
+  applySkinGlowAt,
+  applySkinSmoothAt,
+  applyEdgeSmoothAt,
+  applyEdgeCleanAt,
+} from '../lib/touchupCanvas';
 import { useToolWindowMode } from '../contexts/FocusModeContext';
 import {
   SUIT_CATALOG,
@@ -99,7 +107,10 @@ export default function PassportPhotoMaker() {
     }
   }, []);
 
-  const closeTouchupFullView = useCallback(() => {
+  const commitTouchupFnRef = useRef<(exitManual?: boolean) => void>(() => {});
+
+  const closeTouchupFullView = useCallback((exitManual = false) => {
+    commitTouchupFnRef.current(exitManual);
     setIsTouchupFullView(false);
     setZoom(1);
     if (typeof window !== 'undefined' && fullViewHistoryPushedRef.current) {
@@ -696,6 +707,7 @@ export default function PassportPhotoMaker() {
   const [brushOpacity, setBrushOpacity] = useState(100);
   const [magicTolerance, setMagicTolerance] = useState(28);
   const [showTouchupChecker, setShowTouchupChecker] = useState(false);
+  const [isComparingOriginal, setIsComparingOriginal] = useState(false);
   const [isDrawing, setIsDrawing] = useState(false);
   const touchupCanvasRef = useRef<HTMLCanvasElement>(null);
   const workCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -922,7 +934,7 @@ export default function PassportPhotoMaker() {
   const cursorFadeTimerRef = useRef<any>(null);
 
   useEffect(() => {
-    if (!isManualMode || step !== 'edit') return;
+    if (!isManualMode || isTouchupFullView || step !== 'edit') return;
     const handleOutsideTouchupPointerDown = (e: PointerEvent) => {
       if (isDrawing) return;
       const target = e.target as HTMLElement | null;
@@ -937,7 +949,7 @@ export default function PassportPhotoMaker() {
     };
     document.addEventListener('pointerdown', handleOutsideTouchupPointerDown, true);
     return () => document.removeEventListener('pointerdown', handleOutsideTouchupPointerDown, true);
-  }, [isManualMode, step, isDrawing, touchupTarget]);
+  }, [isManualMode, isTouchupFullView, step, isDrawing, touchupTarget]);
 
   const updateTouchupCursor = (e: React.MouseEvent | React.TouchEvent, isTouch = false) => {
     if (cursorFadeTimerRef.current) clearTimeout(cursorFadeTimerRef.current);
@@ -960,7 +972,7 @@ export default function PassportPhotoMaker() {
     if (!canvas) return Math.max(12, brushSize);
     const rect = canvas.getBoundingClientRect();
     const scale = rect.width / nativeW;
-    return Math.max(8, Math.round(brushSize * scale));
+    return Math.max(12, Math.round(brushSize * scale));
   };
 
   // --- Manual Touchup Logic ---
@@ -1044,7 +1056,7 @@ export default function PassportPhotoMaker() {
       }
     }, 75);
     return () => clearTimeout(timer);
-  }, [zoom, selectedPreset, isManualMode, step]);
+  }, [zoom, selectedPreset, isManualMode, isTouchupFullView, previewViewport.width, previewViewport.height, step]);
 
   // Keep live suit layers synced in Manual Touchup whenever suit, transform, mask, or visibility changes
   useEffect(() => {
@@ -1157,15 +1169,31 @@ export default function PassportPhotoMaker() {
     if (srcW <= 0 || srcH <= 0 || dstW <= 0 || dstH <= 0) return;
 
     const half = stampSize / 2;
-    const sx = ((x - half) / dstW) * srcW;
-    const sy = ((y - half) / dstH) * srcH;
-    const sw = (stampSize / dstW) * srcW;
-    const sh = (stampSize / dstH) * srcH;
+    const dstLeft = x - half;
+    const dstTop = y - half;
+    const rawSx = (dstLeft / dstW) * srcW;
+    const rawSy = (dstTop / dstH) * srcH;
+    const rawSw = (stampSize / dstW) * srcW;
+    const rawSh = (stampSize / dstH) * srcH;
+
+    // Strictly clamp source rectangle inside [0, srcW] x [0, srcH] so edge strokes never fail on iOS/Safari
+    const sx = Math.max(0, rawSx);
+    const sy = Math.max(0, rawSy);
+    const sxEnd = Math.min(srcW, rawSx + rawSw);
+    const syEnd = Math.min(srcH, rawSy + rawSh);
+    const sw = sxEnd - sx;
+    const sh = syEnd - sy;
+    if (sw <= 0 || sh <= 0) return;
+
+    const dx = ((sx - rawSx) / rawSw) * stampSize;
+    const dy = ((sy - rawSy) / rawSh) * stampSize;
+    const dw = (sw / rawSw) * stampSize;
+    const dh = (sh / rawSh) * stampSize;
 
     sCtx.save();
     sCtx.globalCompositeOperation = 'source-over';
     sCtx.clearRect(0, 0, stampSize, stampSize);
-    sCtx.drawImage(sourceEl, sx, sy, sw, sh, 0, 0, stampSize, stampSize);
+    sCtx.drawImage(sourceEl, sx, sy, sw, sh, dx, dy, dw, dh);
     sCtx.globalCompositeOperation = 'destination-in';
     const grad = sCtx.createRadialGradient(half, half, innerR, half, half, r);
     grad.addColorStop(0, `rgba(0,0,0,${alpha})`);
@@ -1176,7 +1204,7 @@ export default function PassportPhotoMaker() {
 
     ctx.save();
     ctx.globalCompositeOperation = 'source-over';
-    ctx.drawImage(stamp, x - half, y - half);
+    ctx.drawImage(stamp, dstLeft, dstTop);
     ctx.restore();
   };
 
@@ -1194,32 +1222,27 @@ export default function PassportPhotoMaker() {
     opacityPct = 100
   ) => {
     const r = Math.max(1, lineW / 2);
-    if (softnessPct <= 2 && opacityPct >= 99) {
+    if (mode === 'erase' && softnessPct <= 2 && opacityPct >= 99) {
+      ctx.save();
       ctx.beginPath();
       ctx.moveTo(x1, y1);
       ctx.lineTo(x2, y2);
       ctx.lineWidth = lineW;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      if (mode === 'erase') {
-        ctx.globalCompositeOperation = 'destination-out';
-        ctx.strokeStyle = 'rgba(0,0,0,1)';
-        ctx.stroke();
-      } else if (pattern) {
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.strokeStyle = pattern;
-        ctx.stroke();
-      }
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.strokeStyle = 'rgba(0,0,0,1)';
+      ctx.stroke();
+      ctx.restore();
       return;
     }
 
     const dx = x2 - x1;
     const dy = y2 - y1;
     const dist = Math.hypot(dx, dy);
-    const step = Math.max(1.5, r * 0.28);
+    const step = Math.max(1.5, r * 0.25);
     const steps = Math.max(1, Math.ceil(dist / step));
-    // Scale per-stamp opacity slightly so overlapping stamps do not overshoot abruptly
-    const effectiveOpacity = opacityPct < 99 ? Math.max(8, opacityPct * 0.42) : 100;
+    const effectiveOpacity = opacityPct < 99 ? Math.max(10, opacityPct * 0.48) : 100;
     for (let i = 1; i <= steps; i++) {
       const t = i / steps;
       stampSoftBrushDot(
@@ -1236,71 +1259,6 @@ export default function PassportPhotoMaker() {
     }
   };
 
-  const applyMagicEraseAt = (workCanvas: HTMLCanvasElement, px: number, py: number, tolerance: number): boolean => {
-    const w = workCanvas.width;
-    const h = workCanvas.height;
-    const sx = Math.max(0, Math.min(w - 1, Math.round(px)));
-    const sy = Math.max(0, Math.min(h - 1, Math.round(py)));
-    const ctx = workCanvas.getContext('2d');
-    if (!ctx) return false;
-
-    const imgData = ctx.getImageData(0, 0, w, h);
-    const data = imgData.data;
-    const seedIdx = (sy * w + sx) * 4;
-    if (data[seedIdx + 3] < 12) return false;
-
-    const sr = data[seedIdx];
-    const sg = data[seedIdx + 1];
-    const sb = data[seedIdx + 2];
-    const maxDist = Math.max(10, tolerance * 2.75);
-    const softDist = maxDist * 0.72;
-    const maxDistSq = maxDist * maxDist;
-
-    const visited = new Uint8Array(w * h);
-    const queue = new Int32Array(w * h);
-    let head = 0;
-    let tail = 0;
-    const startCell = sy * w + sx;
-    queue[tail++] = startCell;
-    visited[startCell] = 1;
-
-    let modified = 0;
-    while (head < tail) {
-      const cell = queue[head++];
-      const idx = cell * 4;
-      const a = data[idx + 3];
-      if (a < 8) continue;
-
-      const dr = data[idx] - sr;
-      const dg = data[idx + 1] - sg;
-      const db = data[idx + 2] - sb;
-      const distSq = dr * dr + dg * dg + db * db;
-      if (distSq > maxDistSq) continue;
-
-      const dist = Math.sqrt(distSq);
-      if (dist <= softDist) {
-        data[idx + 3] = 0;
-      } else {
-        const keepFactor = (dist - softDist) / Math.max(1e-3, maxDist - softDist);
-        data[idx + 3] = Math.min(a, Math.round(a * keepFactor * 0.65));
-      }
-      modified++;
-
-      const cx = cell % w;
-      const cy = (cell - cx) / w;
-      if (cx > 0 && !visited[cell - 1]) { visited[cell - 1] = 1; queue[tail++] = cell - 1; }
-      if (cx < w - 1 && !visited[cell + 1]) { visited[cell + 1] = 1; queue[tail++] = cell + 1; }
-      if (cy > 0 && !visited[cell - w]) { visited[cell - w] = 1; queue[tail++] = cell - w; }
-      if (cy < h - 1 && !visited[cell + w]) { visited[cell + w] = 1; queue[tail++] = cell + w; }
-    }
-
-    if (modified > 0) {
-      ctx.putImageData(imgData, 0, 0);
-      return true;
-    }
-    return false;
-  };
-
   const applyPixelTouchupAt = (
     workCanvas: HTMLCanvasElement,
     cx: number,
@@ -1309,191 +1267,9 @@ export default function PassportPhotoMaker() {
     strengthPct: number,
     tool: 'smooth' | 'dehalo' | 'retouch'
   ): boolean => {
-    const ctx = workCanvas.getContext('2d');
-    if (!ctx) return false;
-    const w = workCanvas.width;
-    const h = workCanvas.height;
-    const pad = tool === 'dehalo' ? 8 : 5;
-    const r = Math.max(3, radius);
-    const x0 = Math.max(0, Math.floor(cx - r - pad));
-    const y0 = Math.max(0, Math.floor(cy - r - pad));
-    const x1 = Math.min(w, Math.ceil(cx + r + pad));
-    const y1 = Math.min(h, Math.ceil(cy + r + pad));
-    const pw = x1 - x0;
-    const ph = y1 - y0;
-    if (pw < 3 || ph < 3) return false;
-
-    const imgData = ctx.getImageData(x0, y0, pw, ph);
-    const src = imgData.data;
-    const out = new Uint8ClampedArray(src);
-    const strength = Math.max(0.15, Math.min(1, strengthPct / 100));
-    const rSq = r * r;
-    let changed = false;
-
-    for (let py = 1; py < ph - 1; py++) {
-      const gy = y0 + py;
-      const dy = gy - cy;
-      for (let px = 1; px < pw - 1; px++) {
-        const gx = x0 + px;
-        const dx = gx - cx;
-        const dSq = dx * dx + dy * dy;
-        if (dSq > rSq) continue;
-
-        const falloff = 1 - Math.sqrt(dSq) / r;
-        const brushW = Math.min(1, falloff * 1.45) * strength;
-        const idx = (py * pw + px) * 4;
-        const a = src[idx + 3];
-
-        if (tool === 'smooth') {
-          // Only smooth boundary pixels near transparency transitions
-          let minA = a;
-          let maxA = a;
-          let sumA = 0;
-          let sumR = 0;
-          let sumG = 0;
-          let sumB = 0;
-          let fgW = 0;
-          let kW = 0;
-          for (let ky = -1; ky <= 1; ky++) {
-            for (let kx = -1; kx <= 1; kx++) {
-              const weight = kx === 0 && ky === 0 ? 4 : (kx === 0 || ky === 0 ? 2 : 1);
-              const nIdx = ((py + ky) * pw + (px + kx)) * 4;
-              const na = src[nIdx + 3];
-              if (na < minA) minA = na;
-              if (na > maxA) maxA = na;
-              sumA += na * weight;
-              kW += weight;
-              if (na > 20) {
-                const cw = weight * (na / 255);
-                sumR += src[nIdx] * cw;
-                sumG += src[nIdx + 1] * cw;
-                sumB += src[nIdx + 2] * cw;
-                fgW += cw;
-              }
-            }
-          }
-          if (maxA - minA < 14 && (a === 0 || a === 255)) continue;
-
-          const avgA = sumA / kW;
-          const nextA = Math.round(a + (avgA - a) * brushW * 0.72);
-          out[idx + 3] = nextA;
-          if (fgW > 0 && a > 0 && a < 245) {
-            out[idx] = Math.round(src[idx] + (sumR / fgW - src[idx]) * brushW * 0.5);
-            out[idx + 1] = Math.round(src[idx + 1] + (sumG / fgW - src[idx + 1]) * brushW * 0.5);
-            out[idx + 2] = Math.round(src[idx + 2] + (sumB / fgW - src[idx + 2]) * brushW * 0.5);
-          }
-          changed = true;
-        } else if (tool === 'dehalo') {
-          if (a === 0) continue;
-          // Check if pixel is within 4px of transparency
-          let nearBg = a < 248;
-          if (!nearBg) {
-            for (let oy = -3; oy <= 3 && !nearBg; oy += 3) {
-              for (let ox = -3; ox <= 3; ox += 3) {
-                const ny = Math.max(0, Math.min(ph - 1, py + oy));
-                const nx = Math.max(0, Math.min(pw - 1, px + ox));
-                if (src[(ny * pw + nx) * 4 + 3] < 40) {
-                  nearBg = true;
-                  break;
-                }
-              }
-            }
-          }
-          if (!nearBg) continue;
-
-          // Sample deepest clean interior foreground pixels nearby
-          let bestR = 0;
-          let bestG = 0;
-          let bestB = 0;
-          let bestCount = 0;
-          for (let oy = -6; oy <= 6; oy += 2) {
-            const ny = py + oy;
-            if (ny < 0 || ny >= ph) continue;
-            for (let ox = -6; ox <= 6; ox += 2) {
-              const nx = px + ox;
-              if (nx < 0 || nx >= pw) continue;
-              const nIdx = (ny * pw + nx) * 4;
-              if (src[nIdx + 3] >= 248) {
-                // Verify neighbor itself is interior (not touching bg)
-                const iy0 = Math.max(0, ny - 2);
-                const iy1 = Math.min(ph - 1, ny + 2);
-                const ix0 = Math.max(0, nx - 2);
-                const ix1 = Math.min(pw - 1, nx + 2);
-                if (
-                  src[(iy0 * pw + nx) * 4 + 3] >= 230 &&
-                  src[(iy1 * pw + nx) * 4 + 3] >= 230 &&
-                  src[(ny * pw + ix0) * 4 + 3] >= 230 &&
-                  src[(ny * pw + ix1) * 4 + 3] >= 230
-                ) {
-                  bestR += src[nIdx];
-                  bestG += src[nIdx + 1];
-                  bestB += src[nIdx + 2];
-                  bestCount++;
-                }
-              }
-            }
-          }
-          if (bestCount > 0) {
-            const targetR = bestR / bestCount;
-            const targetG = bestG / bestCount;
-            const targetB = bestB / bestCount;
-            const blend = brushW * (a < 230 ? 0.85 : 0.65);
-            out[idx] = Math.round(src[idx] + (targetR - src[idx]) * blend);
-            out[idx + 1] = Math.round(src[idx + 1] + (targetG - src[idx + 1]) * blend);
-            out[idx + 2] = Math.round(src[idx + 2] + (targetB - src[idx + 2]) * blend);
-            if (a < 18 && strength > 0.65) {
-              out[idx + 3] = Math.round(a * (1 - 0.5 * brushW));
-            }
-            changed = true;
-          }
-        } else if (tool === 'retouch') {
-          if (a < 200) continue;
-          const cr = src[idx];
-          const cg = src[idx + 1];
-          const cb = src[idx + 2];
-          let sumR = 0;
-          let sumG = 0;
-          let sumB = 0;
-          let wSum = 0;
-          for (let oy = -3; oy <= 3; oy++) {
-            const ny = py + oy;
-            if (ny < 0 || ny >= ph) continue;
-            for (let ox = -3; ox <= 3; ox++) {
-              const nx = px + ox;
-              if (nx < 0 || nx >= pw) continue;
-              const nIdx = (ny * pw + nx) * 4;
-              if (src[nIdx + 3] < 200) continue;
-              const colorDiff =
-                Math.abs(src[nIdx] - cr) +
-                Math.abs(src[nIdx + 1] - cg) +
-                Math.abs(src[nIdx + 2] - cb);
-              // Edge-preserving threshold so eyes/brows/collar edges stay crisp
-              if (colorDiff > 72) continue;
-              const spatialW = ox === 0 && oy === 0 ? 1.5 : 1 / (1 + (ox * ox + oy * oy) * 0.2);
-              const rangeW = 1 - colorDiff / 80;
-              const weight = spatialW * rangeW;
-              sumR += src[nIdx] * weight;
-              sumG += src[nIdx + 1] * weight;
-              sumB += src[nIdx + 2] * weight;
-              wSum += weight;
-            }
-          }
-          if (wSum > 0) {
-            const blend = brushW * 0.68;
-            out[idx] = Math.round(cr + (sumR / wSum - cr) * blend);
-            out[idx + 1] = Math.round(cg + (sumG / wSum - cg) * blend);
-            out[idx + 2] = Math.round(cb + (sumB / wSum - cb) * blend);
-            changed = true;
-          }
-        }
-      }
-    }
-
-    if (changed) {
-      imgData.data.set(out);
-      ctx.putImageData(imgData, x0, y0);
-    }
-    return changed;
+    if (tool === 'smooth') return applyEdgeSmoothAt(workCanvas, cx, cy, radius, strengthPct);
+    if (tool === 'dehalo') return applyEdgeCleanAt(workCanvas, cx, cy, radius, strengthPct);
+    return applySkinSmoothAt(workCanvas, cx, cy, radius, strengthPct);
   };
 
   const syncFastWorkToDisplay = (workCanvas: HTMLCanvasElement, displayCanvas: HTMLCanvasElement) => {
@@ -1755,7 +1531,7 @@ export default function PassportPhotoMaker() {
     ) {
       const anchor = lastPixelStampPosRef.current || lastPosRef.current;
       const dist = Math.hypot(currentPos.x - anchor.x, currentPos.y - anchor.y);
-      const minStep = Math.max(3, brushSize * (touchupTool === 'acne-remove' ? 0.36 : 0.24));
+      const minStep = Math.max(3, brushSize * (touchupTool === 'acne-remove' ? 0.42 : 0.28));
       if (dist >= minStep) {
         const modified =
           touchupTool === 'acne-remove'
@@ -1819,6 +1595,43 @@ export default function PassportPhotoMaker() {
     }
     lastPosRef.current = currentPos;
   };
+
+  commitTouchupFnRef.current = (exitManual = false) => {
+    if (didTouchupModifyRef.current && workCanvasRef.current && workCanvasRef.current.width > 0) {
+      didTouchupModifyRef.current = false;
+      if (touchupTarget === 'suit' && processedSuit) {
+        const maskUrl = suitEraseMaskRef.current ? suitEraseMaskRef.current.toDataURL('image/png') : '';
+        addToSuitMaskHistory(maskUrl);
+        setSuitMaskVersion((v) => v + 1);
+      } else {
+        const result = workCanvasRef.current.toDataURL('image/png', 1.0);
+        isDrawingUpdateRef.current = true;
+        setBgRemovedImageSrc(result);
+        addToHistory(result);
+      }
+    }
+    setIsDrawing(false);
+    lastPosRef.current = null;
+    lastPixelStampPosRef.current = null;
+    setIsComparingOriginal(false);
+    setTouchupCursor(null);
+    if (exitManual) {
+      setIsManualMode(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!isDrawing) return;
+    const finishStroke = () => stopDrawing();
+    window.addEventListener('mouseup', finishStroke);
+    window.addEventListener('touchend', finishStroke);
+    window.addEventListener('touchcancel', finishStroke);
+    return () => {
+      window.removeEventListener('mouseup', finishStroke);
+      window.removeEventListener('touchend', finishStroke);
+      window.removeEventListener('touchcancel', finishStroke);
+    };
+  }, [isDrawing]);
 
   const stopDrawing = () => {
     if (isDrawing && workCanvasRef.current) {
@@ -6039,11 +5852,11 @@ export default function PassportPhotoMaker() {
             >
               {/* Optional Full View Header Bar (only shown when user opens Full View) */}
               {isTouchupFullView && (
-                <div className="shrink-0 flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-white/95 border border-slate-200/80 shadow-sm">
+                <div className="shrink-0 flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-white/95 border border-slate-200/80 shadow-sm" data-touchup-keep-open="true">
                   <div className="flex items-center gap-2 min-w-0">
                     <button
                       type="button"
-                      onClick={closeTouchupFullView}
+                      onClick={() => closeTouchupFullView(false)}
                       className="h-8 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
                       aria-label="Back to touchup editor"
                     >
@@ -6055,14 +5868,14 @@ export default function PassportPhotoMaker() {
                         Touchup Full View
                       </div>
                       <div className="text-[10px] font-semibold text-[#EA580C] truncate">
-                        {touchupTool === 'erase' && 'Erase'}
-                        {touchupTool === 'restore' && 'Restore'}
-                        {touchupTool === 'magic-erase' && 'Magic Erase'}
-                        {touchupTool === 'smooth' && 'Edge Smooth'}
-                        {touchupTool === 'dehalo' && 'Edge Clean'}
-                        {touchupTool === 'retouch' && 'Skin Smooth'}
-                        {touchupTool === 'acne-remove' && 'Acne Remove'}
-                        {touchupTool === 'skin-glow' && 'Skin Glow'}
+                        {touchupTool === 'erase' && 'Erase — Remove background or stray edges'}
+                        {touchupTool === 'restore' && 'Restore — Bring back original photo'}
+                        {touchupTool === 'magic-erase' && 'Magic Erase — Tap matching color'}
+                        {touchupTool === 'smooth' && 'Smooth — Soften edges & surface'}
+                        {touchupTool === 'dehalo' && 'Edge Clean — Remove white/color fringe'}
+                        {touchupTool === 'retouch' && 'Skin Smooth — Natural studio retouch'}
+                        {touchupTool === 'acne-remove' && 'Acne Remove — Tap pimples & spots'}
+                        {touchupTool === 'skin-glow' && 'Skin Glow — Lift shadows & brighten'}
                       </div>
                     </div>
                   </div>
@@ -6097,12 +5910,13 @@ export default function PassportPhotoMaker() {
                     </button>
                     <button
                       type="button"
-                      onClick={closeTouchupFullView}
-                      className="w-8 h-8 flex items-center justify-center rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer"
-                      title="Exit Full View (Esc)"
-                      aria-label="Exit Full View"
+                      onClick={() => closeTouchupFullView(true)}
+                      className="h-8 px-3 rounded-lg bg-[#F97316] hover:bg-[#EA580C] text-white text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer shadow-xs"
+                      title="Save & Exit Full View"
+                      aria-label="Done"
                     >
-                      <Minimize2 className="w-4 h-4" />
+                      <Check className="w-4 h-4" />
+                      <span>Done</span>
                     </button>
                   </div>
                 </div>
@@ -6882,10 +6696,11 @@ export default function PassportPhotoMaker() {
                 )}
               </div>
 
-              {/* Compact Bottom Touchup Toolbar inside Full View */}
+              {/* Pro Bottom Touchup Toolbar inside Full View */}
               {isTouchupFullView && (
-                <div className="shrink-0 rounded-xl bg-white/95 border border-slate-200/80 px-2.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-sm" data-touchup-keep-open="true">
-                  <div className="flex items-center gap-1 overflow-x-auto pb-0.5 sm:pb-0">
+                <div className="shrink-0 rounded-xl bg-white/95 border border-slate-200/80 px-2.5 py-2 flex flex-col gap-2 shadow-sm" data-touchup-keep-open="true">
+                  {/* Row 1: All 8 Studio Touchup Tools */}
+                  <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
                     {processedSuit && (
                       <button
                         type="button"
@@ -6937,9 +6752,9 @@ export default function PassportPhotoMaker() {
                               setTouchupTarget('photo');
                             }
                           }}
-                          className={`px-2 py-1.5 rounded-lg border text-[11px] font-semibold flex items-center gap-1 shrink-0 transition-colors cursor-pointer ${
+                          className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold flex items-center gap-1 shrink-0 transition-colors cursor-pointer ${
                             active
-                              ? 'bg-orange-50 border-[#F97316] text-[#EA580C]'
+                              ? 'bg-[#F97316] border-[#F97316] text-white shadow-xs'
                               : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
                           }`}
                         >
@@ -6949,31 +6764,146 @@ export default function PassportPhotoMaker() {
                       );
                     })}
                   </div>
-                  <div className="flex items-center gap-2 shrink-0 sm:pl-2 sm:border-l sm:border-slate-200">
-                    <span className="text-[11px] font-semibold text-slate-600 whitespace-nowrap">
-                      Size <strong className="text-[#EA580C] tabular-nums">{brushSize}px</strong>
-                    </span>
-                    <input
-                      type="range"
-                      min="5"
-                      max="100"
-                      value={brushSize}
-                      onChange={(e) => setBrushSize(Number(e.target.value))}
-                      className="flex-1 sm:w-28 accent-[#F97316] cursor-pointer"
-                      aria-label="Full view brush size"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowTouchupChecker((v) => !v)}
-                      className={`px-2 py-1 rounded-lg border text-[11px] font-semibold shrink-0 cursor-pointer ${
-                        showTouchupChecker
-                          ? 'bg-slate-800 text-white border-slate-800'
-                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                      }`}
-                      title="Toggle transparent checker background"
-                    >
-                      <Grid className="w-3.5 h-3.5" />
-                    </button>
+
+                  {/* Row 2: Contextual Live Sliders + Hold-to-Compare + Checker */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70">
+                    {touchupTool === 'magic-erase' ? (
+                      <div className="flex flex-1 flex-wrap items-center gap-2 min-w-0">
+                        <span className="text-[11px] font-semibold text-slate-700 whitespace-nowrap">
+                          Tolerance <strong className="text-[#EA580C] tabular-nums">{magicTolerance}</strong>
+                        </span>
+                        <input
+                          type="range"
+                          min="5"
+                          max="75"
+                          value={magicTolerance}
+                          onChange={(e) => setMagicTolerance(Number(e.target.value))}
+                          className="w-24 sm:w-36 accent-[#F97316] cursor-pointer"
+                          aria-label="Magic erase tolerance"
+                        />
+                        <div className="flex items-center gap-1">
+                          {[15, 28, 48].map((val) => (
+                            <button
+                              key={val}
+                              type="button"
+                              onClick={() => setMagicTolerance(val)}
+                              className={`px-2 py-0.5 rounded-md border text-[10px] font-bold cursor-pointer ${
+                                magicTolerance === val
+                                  ? 'bg-[#F97316] text-white border-[#F97316]'
+                                  : 'bg-slate-50 text-slate-700 border-slate-200'
+                              }`}
+                            >
+                              {val}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex flex-1 flex-wrap items-center gap-x-3 gap-y-1.5 min-w-0">
+                        <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 whitespace-nowrap">
+                          <span>Size <strong className="text-[#EA580C] tabular-nums">{brushSize}px</strong></span>
+                          <input
+                            type="range"
+                            min="5"
+                            max={Math.max(120, Math.round((canvasDims?.width || 800) * 0.25))}
+                            value={brushSize}
+                            onChange={(e) => setBrushSize(Number(e.target.value))}
+                            className="w-20 sm:w-28 accent-[#F97316] cursor-pointer"
+                            aria-label="Full view brush size"
+                          />
+                        </label>
+                        {(touchupTool === 'erase' || touchupTool === 'restore') && (
+                          <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 whitespace-nowrap">
+                            <span>Soft <strong className="text-[#EA580C] tabular-nums">{brushSoftness}%</strong></span>
+                            <input
+                              type="range"
+                              min="0"
+                              max="100"
+                              value={brushSoftness}
+                              onChange={(e) => setBrushSoftness(Number(e.target.value))}
+                              className="w-16 sm:w-24 accent-[#F97316] cursor-pointer"
+                              aria-label="Brush softness"
+                            />
+                          </label>
+                        )}
+                        <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 whitespace-nowrap">
+                          <span>
+                            {touchupTool === 'erase' || touchupTool === 'restore' ? 'Opacity' : 'Strength'}{' '}
+                            <strong className="text-[#EA580C] tabular-nums">{brushOpacity}%</strong>
+                          </span>
+                          <input
+                            type="range"
+                            min="20"
+                            max="100"
+                            value={brushOpacity}
+                            onChange={(e) => setBrushOpacity(Number(e.target.value))}
+                            className="w-16 sm:w-24 accent-[#F97316] cursor-pointer"
+                            aria-label="Brush strength or opacity"
+                          />
+                        </label>
+                      </div>
+                    )}
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onPointerDown={() => {
+                          setIsComparingOriginal(true);
+                          const display = touchupCanvasRef.current;
+                          const orig = origDisplayCanvasRef.current;
+                          if (display && orig && orig.width > 0) {
+                            syncFastWorkToDisplay(orig, display);
+                          }
+                        }}
+                        onPointerUp={() => {
+                          setIsComparingOriginal(false);
+                          const display = touchupCanvasRef.current;
+                          const work = workCanvasRef.current;
+                          if (display && work && work.width > 0) {
+                            syncFastWorkToDisplay(work, display);
+                          }
+                        }}
+                        onPointerLeave={() => {
+                          if (!isComparingOriginal) return;
+                          setIsComparingOriginal(false);
+                          const display = touchupCanvasRef.current;
+                          const work = workCanvasRef.current;
+                          if (display && work && work.width > 0) {
+                            syncFastWorkToDisplay(work, display);
+                          }
+                        }}
+                        onPointerCancel={() => {
+                          setIsComparingOriginal(false);
+                          const display = touchupCanvasRef.current;
+                          const work = workCanvasRef.current;
+                          if (display && work && work.width > 0) {
+                            syncFastWorkToDisplay(work, display);
+                          }
+                        }}
+                        className={`h-7 px-2 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer select-none ${
+                          isComparingOriginal
+                            ? 'bg-[#0F172A] text-white border-[#0F172A]'
+                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                        }`}
+                        title="Hold to compare original photo"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>{isComparingOriginal ? 'Original' : 'Compare'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowTouchupChecker((v) => !v)}
+                        className={`h-7 px-2 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer ${
+                          showTouchupChecker
+                            ? 'bg-slate-800 text-white border-slate-800'
+                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                        }`}
+                        title="Toggle transparent checker background"
+                        aria-label="Toggle transparent grid"
+                      >
+                        <Grid className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}

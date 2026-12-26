@@ -488,7 +488,19 @@ async function startServer() {
         })
       );
     }
-    app.use(express.static(distPath, { index: false, maxAge: "7d" }));
+    app.use(
+      express.static(distPath, {
+        index: false,
+        maxAge: "7d",
+        setHeaders(res, filePath) {
+          if (/(?:sw|registerSW)\.js$/i.test(filePath)) {
+            res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+          } else if (/manifest\.(?:webmanifest|json)$/i.test(filePath)) {
+            res.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
+          }
+        },
+      })
+    );
 
     app.use((req, res) => {
       if (req.method !== "GET" && req.method !== "HEAD") {

@@ -92,9 +92,12 @@
     <link rel="preload" as="image" href="/logo-header.webp" fetchpriority="high" />
     <link rel="preload" as="image" href="/pwa-icons/icon-512.png" fetchpriority="high" />
 
-    <!-- Instant Theme & Critical Shell Styles (matches Layout.tsx & Home.tsx) -->
+    <!-- Instant Theme, Early PWA Install Capture & Critical Shell Styles (matches Layout.tsx & Home.tsx) -->
     <script>
       (function(){try{var d=localStorage.getItem('sonupix-dk');if(d==='true'||(!d&&window.matchMedia('(prefers-color-scheme:dark)').matches)){document.documentElement.classList.add('dark');}}catch(e){}})();
+      window.__spxDeferredInstallPrompt=null;
+      window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__spxDeferredInstallPrompt=e;window.dispatchEvent(new Event('sonupix-install-ready'));});
+      window.addEventListener('appinstalled',function(){window.__spxDeferredInstallPrompt=null;});
     </script>
     <style id="spx-critical">
       :root{--spx-bg:#f5f3ef;--spx-surface:#ffffff;--spx-bg2:#edeae3;--spx-t1:#18120e;--spx-t2:#5c5248;--spx-tm:#8f8377;--spx-ac:#e8501a;--spx-bd:#ddd8ce}

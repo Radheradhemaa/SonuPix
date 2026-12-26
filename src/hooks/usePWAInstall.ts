@@ -5,8 +5,16 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
+declare global {
+  interface Window {
+    __spxDeferredInstallPrompt?: BeforeInstallPromptEvent | null;
+  }
+}
+
 export function usePWAInstall() {
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(() =>
+    typeof window !== 'undefined' ? window.__spxDeferredInstallPrompt ?? null : null
+  );
   const [isInstalled, setIsInstalled] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
   const [isAndroid, setIsAndroid] = useState(false);
@@ -27,12 +35,26 @@ export function usePWAInstall() {
     setIsIOS(iosDevice);
     setIsAndroid(/Android/i.test(ua));
 
+    // Pick up any event captured synchronously in index.html before React mounted
+    if (window.__spxDeferredInstallPrompt) {
+      setDeferredPrompt(window.__spxDeferredInstallPrompt);
+    }
+
+    const syncFromWindow = () => {
+      if (window.__spxDeferredInstallPrompt) {
+        setDeferredPrompt(window.__spxDeferredInstallPrompt);
+      }
+    };
+
     const handleBeforeInstall = (e: Event) => {
       e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
+      const promptEvent = e as BeforeInstallPromptEvent;
+      window.__spxDeferredInstallPrompt = promptEvent;
+      setDeferredPrompt(promptEvent);
     };
 
     const handleInstalled = () => {
+      window.__spxDeferredInstallPrompt = null;
       setIsInstalled(true);
       setDeferredPrompt(null);
     };
@@ -41,11 +63,13 @@ export function usePWAInstall() {
       setIsInstalled(checkStandalone());
     };
 
+    window.addEventListener('sonupix-install-ready', syncFromWindow);
     window.addEventListener('beforeinstallprompt', handleBeforeInstall);
     window.addEventListener('appinstalled', handleInstalled);
     standaloneMedia.addEventListener('change', handleDisplayModeChange);
 
     return () => {
+      window.removeEventListener('sonupix-install-ready', syncFromWindow);
       window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
       window.removeEventListener('appinstalled', handleInstalled);
       standaloneMedia.removeEventListener('change', handleDisplayModeChange);
@@ -53,10 +77,12 @@ export function usePWAInstall() {
   }, []);
 
   const promptInstall = useCallback(async () => {
-    if (!deferredPrompt) return false;
+    const promptEvent = deferredPrompt ?? window.__spxDeferredInstallPrompt ?? null;
+    if (!promptEvent) return false;
     try {
-      await deferredPrompt.prompt();
-      const { outcome } = await deferredPrompt.userChoice;
+      await promptEvent.prompt();
+      const { outcome } = await promptEvent.userChoice;
+      window.__spxDeferredInstallPrompt = null;
       setDeferredPrompt(null);
       if (outcome === 'accepted') {
         setIsInstalled(true);
@@ -64,6 +90,7 @@ export function usePWAInstall() {
       }
       return false;
     } catch {
+      window.__spxDeferredInstallPrompt = null;
       setDeferredPrompt(null);
       return false;
     }
