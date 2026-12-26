@@ -1309,13 +1309,13 @@ export default function QrGenerator() {
   };
 
   return (
-    <div className="tool-layout-container">
+    <div className="w-full flex flex-col lg:flex-row lg:h-[calc(100dvh-7.25rem)] lg:min-h-[540px] lg:overflow-hidden bg-bg-secondary/20 rounded-lg gap-0">
       {/* Hidden Offscreen Canvas for Rendering */}
       <canvas ref={exportCanvasRef} className="hidden" />
 
-      {/* Left Controls (Sidebar) */}
-      <aside className="tool-sidebar">
-        <div className="sidebar-header p-4 border-b border-border flex items-center justify-between">
+      {/* Settings Sidebar (Independently Scrollable) */}
+      <aside className="order-2 lg:order-2 w-full lg:w-[320px] xl:w-[340px] lg:h-full max-h-[80dvh] lg:max-h-none min-h-0 shrink-0 bg-surface border-t lg:border-t-0 lg:border-l border-border flex flex-col z-10 shadow-xs overflow-hidden">
+        <div className="sidebar-header shrink-0 p-3.5 sm:p-4 border-b border-border flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-xl bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
               <QrCode className="w-4 h-4" />
@@ -1331,7 +1331,7 @@ export default function QrGenerator() {
         </div>
 
         {/* Sidebar Navigation Tabs */}
-        <div className="flex items-center gap-1 p-2 bg-bg-secondary/60 border-b border-border overflow-x-auto no-scrollbar">
+        <div className="shrink-0 flex items-center gap-1 p-2 bg-bg-secondary/60 border-b border-border overflow-x-auto no-scrollbar">
           {[
             { id: 'content', label: 'Content', icon: LinkIcon },
             { id: 'security', label: 'Security', icon: Lock },
@@ -1360,7 +1360,7 @@ export default function QrGenerator() {
           ))}
         </div>
 
-        <div className="sidebar-content custom-scrollbar p-5 space-y-6">
+        <div className="sidebar-content flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-5 space-y-5">
           {/* Fast Scan Optimizer Banner */}
           <div className="p-3 rounded-2xl bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-blue-500/10 border border-emerald-500/25 relative overflow-hidden">
             <div className="flex items-center justify-between gap-2">
@@ -2001,7 +2001,7 @@ export default function QrGenerator() {
               </div>
 
               {colorMode === 'presets' ? (
-                <div className="grid grid-cols-2 gap-2 max-h-[260px] overflow-y-auto pr-1 custom-scrollbar">
+                <div className="grid grid-cols-2 gap-2">
                   {COLOR_PRESETS.map((preset) => {
                     const isSelected = !isTransparentBg && fgColor.toLowerCase() === preset.fg.toLowerCase() && bgColor.toLowerCase() === preset.bg.toLowerCase();
                     return (
@@ -2334,7 +2334,7 @@ export default function QrGenerator() {
         </div>
 
         {/* Sidebar Bottom Actions (Download & Print) */}
-        <div className="sidebar-actions p-4 border-t border-border bg-surface flex flex-col gap-2">
+        <div className="sidebar-actions shrink-0 p-3.5 sm:p-4 border-t border-border bg-surface flex flex-col gap-2">
           <div className="flex gap-2">
             {(["png", "svg", "jpeg"] as const).map((fmt) => (
               <button 
@@ -2364,12 +2364,12 @@ export default function QrGenerator() {
         </div>
       </aside>
 
-      {/* Right Main Preview Area */}
-      <main className="tool-main-preview">
-        <div className="preview-content-wrapper p-3 sm:p-5 lg:p-6 flex flex-col gap-4">
+      {/* Main Preview Area (Independently & Fully Scrollable) */}
+      <main className="order-1 lg:order-1 flex-1 min-w-0 min-h-0 lg:h-full max-h-[65dvh] lg:max-h-none bg-bg-secondary/40 flex flex-col overflow-hidden">
+        <div className="sidebar-content flex-1 min-h-0 w-full p-3 sm:p-4 lg:p-5 flex flex-col gap-3.5 overflow-y-auto overflow-x-auto overscroll-contain">
           
           {/* Top Dedicated Toolbar (Positioned naturally in flow - NEVER overlaps QR Code or frame text) */}
-          <div className="w-full bg-surface p-3 sm:p-3.5 rounded-2xl border border-border shadow-xs flex flex-wrap items-center justify-between gap-2.5">
+          <div className="w-full shrink-0 bg-surface p-3 sm:p-3.5 rounded-2xl border border-border shadow-xs flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="px-3 py-1 rounded-full bg-bg-secondary border border-border text-xs font-bold text-text-primary shadow-2xs flex items-center gap-1.5">
                 <QrCode className="w-3.5 h-3.5 text-accent" />
@@ -2418,14 +2418,14 @@ export default function QrGenerator() {
             </div>
           </div>
 
-          {/* Central Preview Showcase Card */}
-          <div className="flex-1 min-h-0 w-full flex flex-col items-center justify-center p-2 sm:p-4 bg-bg-secondary/40 rounded-xl border border-border shadow-inner overflow-auto custom-scrollbar">
+          {/* Central Preview Showcase Card (flows inside full preview scroll pane — zero top clipping) */}
+          <div className="w-full shrink-0 flex flex-col items-center p-3 sm:p-5 bg-bg-secondary/40 rounded-xl border border-border shadow-inner">
             
             {/* LIVE PREVIEW CONTAINER: FRAMED OR CLEAN */}
-            <div className="flex items-center justify-center p-2 sm:p-4 w-full max-w-full">
+            <div className="flex items-center p-2 sm:p-3 w-full max-w-full overflow-x-auto">
               {/* FRAME WRAPPER */}
               <div 
-                className={`transition-all duration-300 relative max-w-full ${
+                className={`mx-auto transition-all duration-300 relative max-w-full ${
                   frameStyle === 'none' 
                     ? 'p-4 sm:p-5 rounded-2xl bg-surface border border-border shadow-md' 
                     : frameStyle === 'header-banner'
