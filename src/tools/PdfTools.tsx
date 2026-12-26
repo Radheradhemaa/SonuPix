@@ -1039,8 +1039,8 @@ export default function PdfTools({ toolId }: { toolId: string }) {
             </div>
             
             {toolId === 'pdf-reader-online' && files.length > 0 && (
-              <div className="mt-2 flex-1 min-h-[340px] h-[calc(100dvh-13rem)]">
-                <iframe src={URL.createObjectURL(files[0])} className="w-full h-full rounded-lg border border-border" />
+              <div className="mt-2 p-3 rounded-lg border border-border bg-bg-secondary/40 text-xs text-text-secondary">
+                PDF Reader Online opens documents directly in the canvas-based viewer.
               </div>
             )}
 

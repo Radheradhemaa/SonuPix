@@ -77,6 +77,7 @@ const PdfOrganizeTools = lazyWithRetry(() => import('../tools/PdfOrganizeTools')
 const PdfSecurityAndContentTools = lazyWithRetry(() => import('../tools/PdfSecurityAndContentTools'));
 const PdfFormSignCompareTools = lazyWithRetry(() => import('../tools/PdfFormSignCompareTools'));
 const PdfInvoiceGenerator = lazyWithRetry(() => import('../tools/PdfInvoiceGenerator'));
+const PdfReaderStudio = lazyWithRetry(() => import('../tools/pdfReader/PdfReaderStudio'));
 const GenericTool = lazyWithRetry(() => import('../tools/GenericTool'));
 
 const ToolLoader = () => (
@@ -170,6 +171,7 @@ export default function ToolPage() {
       return <PdfFormSignCompareTools key={tool.id} toolId={tool.id} />;
     }
     if (tool.id === 'pdf-invoice-generator') return <PdfInvoiceGenerator />;
+    if (tool.id === 'pdf-reader-online') return <PdfReaderStudio />;
     if (tool.c === 'image') return <ImageTools toolId={tool.id} />;
     if (tool.c === 'pdf') return <PdfTools toolId={tool.id} />;
     return <GenericTool tool={tool} />;
