@@ -8,7 +8,10 @@ import AiScannerOverlay from '../components/AiScannerOverlay';
 import { removePassportBackground, preloadPassportSegmentation } from '../lib/passportBgRemoval';
 import { detectAutoAlignAndCrop, renderAlignedCanvas } from '../lib/autoAlignCrop';
 import {
+  computeCrispDisplaySize,
   drawSteppedHighQuality,
+  stampSoftBrushDot,
+  paintBrushSegment,
   applyMagicEraseAt,
   applyAcneHealAt,
   applySkinGlowAt,
@@ -718,7 +721,7 @@ export default function PassportPhotoMaker() {
   const lastPosRef = useRef<{x: number, y: number} | null>(null);
   const lastPixelStampPosRef = useRef<{x: number, y: number} | null>(null);
   const didTouchupModifyRef = useRef(false);
-  const softStampCanvasRef = useRef<HTMLCanvasElement | null>(null);
+
   const isDrawingUpdateRef = useRef(false);
   const [canvasDims, setCanvasDims] = useState<{ width: number; height: number } | null>(null);
   const [isPreviewLightingOpen, setIsPreviewLightingOpen] = useState(false);
@@ -910,9 +913,7 @@ export default function PassportPhotoMaker() {
 
     const dims = nativeW && nativeH ? { width: nativeW, height: nativeH } : { width: workCanvas.width, height: workCanvas.height };
     const { canvasCssW, canvasCssH } = getManualCanvasCssDims(dims);
-    const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 3) : 1;
-    const targetW = Math.max(1, Math.round(canvasCssW * dpr));
-    const targetH = Math.max(1, Math.round(canvasCssH * dpr));
+    const { targetW, targetH } = computeCrispDisplaySize(dims.width, dims.height, canvasCssW, canvasCssH);
 
     drawSteppedHighQuality(workCanvas, displayCanvas, targetW, targetH);
     syncTouchupSuitOverlays(targetW, targetH);
@@ -1038,9 +1039,9 @@ export default function PassportPhotoMaker() {
       initCanvas();
       return () => { isMounted = false; };
     }
-  }, [isManualMode, step, bgRemovedImageSrc]); // Now depends on bgRemovedImageSrc to update when AI finishes
+  }, [isManualMode, step, croppedImageSrc, bgRemovedImageSrc]); // Re-syncs if crop finishes async or BG removal updates
 
-  // Keep visible HiDPI canvas razor-sharp when zooming or changing preset in manual mode (debounced on zoom for 60fps pinch/slider)
+  // Keep visible HiDPI canvas razor-sharp when zooming or changing preset in manual mode
   const prevManualZoomRef = useRef(zoom);
   useEffect(() => {
     if (!(isManualMode && step === 'edit' && workCanvasRef.current && workCanvasRef.current.width > 0)) return;
@@ -1054,7 +1055,7 @@ export default function PassportPhotoMaker() {
       if (isManualMode && step === 'edit' && workCanvasRef.current && workCanvasRef.current.width > 0) {
         syncDisplayCanvas();
       }
-    }, 75);
+    }, 16);
     return () => clearTimeout(timer);
   }, [zoom, selectedPreset, isManualMode, isTouchupFullView, previewViewport.width, previewViewport.height, step]);
 
@@ -1091,173 +1092,7 @@ export default function PassportPhotoMaker() {
     };
   };
 
-  const stampSoftBrushDot = (
-    ctx: CanvasRenderingContext2D,
-    x: number,
-    y: number,
-    radius: number,
-    mode: 'erase' | 'restore',
-    pattern: CanvasPattern | null,
-    sourceEl: HTMLImageElement | HTMLCanvasElement | null,
-    softnessPct: number,
-    opacityPct: number
-  ) => {
-    const r = Math.max(1, radius);
-    const alpha = Math.max(0.05, Math.min(1, opacityPct / 100));
-    const soft = Math.max(0, Math.min(100, softnessPct)) / 100;
 
-    if (soft <= 0.02 && alpha >= 0.99) {
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      if (mode === 'erase') {
-        ctx.globalCompositeOperation = 'destination-out';
-        ctx.fillStyle = 'rgba(0,0,0,1)';
-        ctx.fill();
-      } else if (pattern) {
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.fillStyle = pattern;
-        ctx.fill();
-      }
-      return;
-    }
-
-    const innerR = Math.max(0, r * (1 - soft));
-
-    if (mode === 'erase') {
-      ctx.save();
-      ctx.globalCompositeOperation = 'destination-out';
-      const grad = ctx.createRadialGradient(x, y, innerR, x, y, r);
-      grad.addColorStop(0, `rgba(0,0,0,${alpha})`);
-      grad.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-      return;
-    }
-
-    // Soft / partial opacity Restore using offscreen stamp canvas
-    if (!sourceEl) {
-      if (pattern) {
-        ctx.save();
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.globalAlpha = alpha;
-        ctx.beginPath();
-        ctx.arc(x, y, r, 0, Math.PI * 2);
-        ctx.fillStyle = pattern;
-        ctx.fill();
-        ctx.restore();
-      }
-      return;
-    }
-
-    const stampSize = Math.max(4, Math.ceil(r * 2) + 2);
-    if (!softStampCanvasRef.current) {
-      softStampCanvasRef.current = document.createElement('canvas');
-    }
-    const stamp = softStampCanvasRef.current;
-    if (stamp.width !== stampSize) stamp.width = stampSize;
-    if (stamp.height !== stampSize) stamp.height = stampSize;
-    const sCtx = stamp.getContext('2d');
-    if (!sCtx) return;
-
-    const srcW = sourceEl instanceof HTMLImageElement ? (sourceEl.naturalWidth || sourceEl.width) : sourceEl.width;
-    const srcH = sourceEl instanceof HTMLImageElement ? (sourceEl.naturalHeight || sourceEl.height) : sourceEl.height;
-    const dstW = ctx.canvas.width;
-    const dstH = ctx.canvas.height;
-    if (srcW <= 0 || srcH <= 0 || dstW <= 0 || dstH <= 0) return;
-
-    const half = stampSize / 2;
-    const dstLeft = x - half;
-    const dstTop = y - half;
-    const rawSx = (dstLeft / dstW) * srcW;
-    const rawSy = (dstTop / dstH) * srcH;
-    const rawSw = (stampSize / dstW) * srcW;
-    const rawSh = (stampSize / dstH) * srcH;
-
-    // Strictly clamp source rectangle inside [0, srcW] x [0, srcH] so edge strokes never fail on iOS/Safari
-    const sx = Math.max(0, rawSx);
-    const sy = Math.max(0, rawSy);
-    const sxEnd = Math.min(srcW, rawSx + rawSw);
-    const syEnd = Math.min(srcH, rawSy + rawSh);
-    const sw = sxEnd - sx;
-    const sh = syEnd - sy;
-    if (sw <= 0 || sh <= 0) return;
-
-    const dx = ((sx - rawSx) / rawSw) * stampSize;
-    const dy = ((sy - rawSy) / rawSh) * stampSize;
-    const dw = (sw / rawSw) * stampSize;
-    const dh = (sh / rawSh) * stampSize;
-
-    sCtx.save();
-    sCtx.globalCompositeOperation = 'source-over';
-    sCtx.clearRect(0, 0, stampSize, stampSize);
-    sCtx.drawImage(sourceEl, sx, sy, sw, sh, dx, dy, dw, dh);
-    sCtx.globalCompositeOperation = 'destination-in';
-    const grad = sCtx.createRadialGradient(half, half, innerR, half, half, r);
-    grad.addColorStop(0, `rgba(0,0,0,${alpha})`);
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
-    sCtx.fillStyle = grad;
-    sCtx.fillRect(0, 0, stampSize, stampSize);
-    sCtx.restore();
-
-    ctx.save();
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.drawImage(stamp, dstLeft, dstTop);
-    ctx.restore();
-  };
-
-  const paintBrushSegment = (
-    ctx: CanvasRenderingContext2D,
-    x1: number,
-    y1: number,
-    x2: number,
-    y2: number,
-    lineW: number,
-    mode: 'erase' | 'restore',
-    pattern: CanvasPattern | null,
-    sourceEl: HTMLImageElement | HTMLCanvasElement | null = null,
-    softnessPct = 0,
-    opacityPct = 100
-  ) => {
-    const r = Math.max(1, lineW / 2);
-    if (mode === 'erase' && softnessPct <= 2 && opacityPct >= 99) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
-      ctx.lineWidth = lineW;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.globalCompositeOperation = 'destination-out';
-      ctx.strokeStyle = 'rgba(0,0,0,1)';
-      ctx.stroke();
-      ctx.restore();
-      return;
-    }
-
-    const dx = x2 - x1;
-    const dy = y2 - y1;
-    const dist = Math.hypot(dx, dy);
-    const step = Math.max(1.5, r * 0.25);
-    const steps = Math.max(1, Math.ceil(dist / step));
-    const effectiveOpacity = opacityPct < 99 ? Math.max(10, opacityPct * 0.48) : 100;
-    for (let i = 1; i <= steps; i++) {
-      const t = i / steps;
-      stampSoftBrushDot(
-        ctx,
-        x1 + dx * t,
-        y1 + dy * t,
-        r,
-        mode,
-        pattern,
-        sourceEl,
-        softnessPct,
-        effectiveOpacity
-      );
-    }
-  };
 
   const applyPixelTouchupAt = (
     workCanvas: HTMLCanvasElement,
@@ -1273,15 +1108,8 @@ export default function PassportPhotoMaker() {
   };
 
   const syncFastWorkToDisplay = (workCanvas: HTMLCanvasElement, displayCanvas: HTMLCanvasElement) => {
-    const dCtx = displayCanvas.getContext('2d');
-    if (!dCtx) return;
-    dCtx.save();
-    dCtx.globalCompositeOperation = 'source-over';
-    dCtx.clearRect(0, 0, displayCanvas.width, displayCanvas.height);
-    dCtx.imageSmoothingEnabled = true;
-    dCtx.imageSmoothingQuality = 'high';
-    dCtx.drawImage(workCanvas, 0, 0, displayCanvas.width, displayCanvas.height);
-    dCtx.restore();
+    if (displayCanvas.width <= 0 || displayCanvas.height <= 0) return;
+    drawSteppedHighQuality(workCanvas, displayCanvas, displayCanvas.width, displayCanvas.height);
   };
 
   const ensureSuitEraseMask = (width: number, height: number): HTMLCanvasElement => {
@@ -2026,13 +1854,13 @@ export default function PassportPhotoMaker() {
     } catch (error) {
       if (uploadSessionRef.current !== sessionToken) return;
       console.error("BG Removal Error:", error);
-      let errorMessage = error instanceof Error ? error.message : "AI background removal failed.";
+      let errorMessage = error instanceof Error ? error.message : "Background removal failed.";
       if (errorMessage.includes('Failed to fetch')) {
-        errorMessage = "Network Error: Failed to download AI models. Please check your internet connection and try again.";
+        errorMessage = "Network Error: Please check your internet connection and try again.";
       } else if (errorMessage.includes('Resource') && errorMessage.includes('not found')) {
-        errorMessage = "AI Model Error: Could not load background removal models. Please refresh and try again.";
+        errorMessage = "Unable to process right now. Please refresh and try again.";
       } else if (errorMessage.includes('processing failed')) {
-        errorMessage = "AI Processing Error: Background removal failed. Please try again.";
+        errorMessage = "Background removal failed. Please try again.";
       }
       setProcessingError(errorMessage);
     } finally {
@@ -4914,11 +4742,14 @@ export default function PassportPhotoMaker() {
                         className="flex-1 py-2 px-2.5 bg-[#0F172A] hover:bg-slate-800 text-white rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 disabled:opacity-60 shadow-xs cursor-pointer"
                       >
                         {isProcessing ? (
-                          <span>{statusText || 'Processing...'}</span>
+                          <span className="inline-flex items-center gap-1.5">
+                            <Sparkles className="w-3.5 h-3.5 text-[#F97316] animate-pulse" />
+                            Removing background...
+                          </span>
                         ) : (
                           <>
                             <Sparkles className="w-3.5 h-3.5 text-[#F97316]" />
-                            <span>AI Auto Remove</span>
+                            <span>Auto Remove BG</span>
                           </>
                         )}
                       </button>
@@ -5123,7 +4954,7 @@ export default function PassportPhotoMaker() {
                         <input
                           type="range"
                           min="5"
-                          max="100"
+                          max={Math.max(120, Math.round((canvasDims?.width || 800) * 0.2))}
                           value={brushSize}
                           onChange={(e) => {
                             setIsManualMode(true);
@@ -6514,6 +6345,7 @@ export default function PassportPhotoMaker() {
                                 imageRendering: 'auto',
                               }}
                             />
+                            {isProcessing && <AiScannerOverlay statusText={statusText} />}
                           </div>
                         </div>
                       ) : (

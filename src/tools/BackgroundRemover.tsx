@@ -1,12 +1,23 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { Upload, Download, Loader2, X, Wand2, Image as ImageIcon, Check, Trash2, Eraser, Paintbrush, Sliders, Sparkles, RefreshCw, Undo, Redo, Maximize2, Crop as CropIcon, RotateCcw, RotateCw, ZoomIn, ZoomOut, Target, MousePointerClick } from 'lucide-react';
+import { Upload, Download, Loader2, X, Wand2, Image as ImageIcon, Check, Trash2, Eraser, Paintbrush, Sliders, Sparkles, RefreshCw, Undo, Redo, Maximize2, Crop as CropIcon, RotateCcw, RotateCw, ZoomIn, ZoomOut, Target, MousePointerClick, Droplets, CircleDot, Sun, Smile, Eye } from 'lucide-react';
 import ReactCrop, { Crop, PixelCrop, centerCrop, makeAspectCrop } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
 import ToolLayout from '../components/tool-system/ToolLayout';
 import AiScannerOverlay from '../components/AiScannerOverlay';
 import { removeBackground as runBgRemoval, ensurePreloaded, magicEraseObjectAtPoint, BgRemovalOptions } from '../lib/bgRemoval';
 import { detectAutoAlignAndCrop, renderAlignedCanvas } from '../lib/autoAlignCrop';
-import { drawSteppedHighQuality } from '../lib/touchupCanvas';
+import {
+  computeCrispDisplaySize,
+  drawSteppedHighQuality,
+  stampSoftBrushDot,
+  paintBrushSegment,
+  applyMagicEraseAt,
+  applyAcneHealAt,
+  applySkinGlowAt,
+  applySkinSmoothAt,
+  applyEdgeSmoothAt,
+  applyEdgeCleanAt,
+} from '../lib/touchupCanvas';
 
 function ToolFileSync({
   file,
@@ -55,8 +66,11 @@ export default function BackgroundRemover() {
   useEffect(() => {
     isManualModeRef.current = isManualMode;
   }, [isManualMode]);
-  const [brushMode, setBrushMode] = useState<'erase' | 'restore' | 'magic'>('erase');
+  const [brushMode, setBrushMode] = useState<'erase' | 'restore' | 'magic' | 'smooth' | 'dehalo' | 'acne-remove' | 'retouch' | 'skin-glow'>('erase');
   const [brushSize, setBrushSize] = useState(25);
+  const [brushSoftness, setBrushSoftness] = useState(40);
+  const [brushOpacity, setBrushOpacity] = useState(100);
+  const [isComparingOriginal, setIsComparingOriginal] = useState(false);
   const [magicEraserTolerance, setMagicEraserTolerance] = useState(35);
   const [zoom, setZoom] = useState(1);
   const [imageDims, setImageDims] = useState<{ width: number; height: number } | null>(null);
@@ -95,6 +109,8 @@ export default function BackgroundRemover() {
   const displayRestorePatternRef = useRef<CanvasPattern | null>(null);
   const originalImgRef = useRef<HTMLImageElement | null>(null);
   const lastPosRef = useRef<{x: number, y: number} | null>(null);
+  const lastPixelStampPosRef = useRef<{x: number, y: number} | null>(null);
+  const didTouchupModifyRef = useRef(false);
   const isDrawingUpdateRef = useRef(false);
 
   // History for Undo
@@ -459,9 +475,7 @@ export default function BackgroundRemover() {
 
     const dims = nativeW && nativeH ? { width: nativeW, height: nativeH } : { width: workCanvas.width, height: workCanvas.height };
     const { displayW, displayH } = getManualDisplayDims(dims);
-    const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 3) : 1;
-    const targetW = Math.max(1, Math.round(displayW * dpr));
-    const targetH = Math.max(1, Math.round(displayH * dpr));
+    const { targetW, targetH } = computeCrispDisplaySize(dims.width, dims.height, displayW, displayH);
 
     drawSteppedHighQuality(workCanvas, displayCanvas, targetW, targetH);
 
@@ -618,13 +632,13 @@ export default function BackgroundRemover() {
     } catch (error) {
       if (bgJobIdRef.current !== jobId) return;
       console.error("BG Removal Error:", error);
-      let errorMessage = error instanceof Error ? error.message : "AI background removal failed.";
+      let errorMessage = error instanceof Error ? error.message : "Background removal failed.";
       if (errorMessage.includes('Failed to fetch')) {
-        errorMessage = "Network Error: Failed to download AI models. Please check your internet connection and try again. If the issue persists, try clearing your browser cache and refreshing the page.";
+        errorMessage = "Network Error: Please check your internet connection and try again.";
       } else if (errorMessage.includes('Resource') && errorMessage.includes('not found')) {
-        errorMessage = "AI Model Error: Could not load background removal models. Please try refreshing the page or clearing your browser cache. If the issue persists, try a different browser or force-refresh (Ctrl+F5).";
+        errorMessage = "Unable to process right now. Please refresh and try again.";
       } else if (errorMessage.includes('processing failed')) {
-        errorMessage = "AI Processing Error: The background removal process failed. Please try refreshing the page or clearing your browser cache.";
+        errorMessage = "Background removal failed. Please try again.";
       }
       setProcessingError(errorMessage);
     } finally {
@@ -765,7 +779,7 @@ export default function BackgroundRemover() {
     if (!canvas) return Math.max(12, brushSize);
     const rect = canvas.getBoundingClientRect();
     const scale = rect.width / nativeW;
-    return Math.max(8, Math.round(brushSize * scale));
+    return Math.max(12, Math.round(brushSize * scale));
   };
 
   const getCoords = (e: React.MouseEvent | React.TouchEvent) => {
@@ -794,98 +808,149 @@ export default function BackgroundRemover() {
     };
   };
 
-  const paintBrushDot = (
-    ctx: CanvasRenderingContext2D,
-    x: number,
-    y: number,
-    radius: number,
-    mode: 'erase' | 'restore',
-    pattern: CanvasPattern | null
-  ) => {
-    ctx.beginPath();
-    ctx.arc(x, y, radius, 0, Math.PI * 2);
-    if (mode === 'erase') {
-      ctx.globalCompositeOperation = 'destination-out';
-      ctx.fillStyle = 'rgba(0,0,0,1)';
-      ctx.fill();
-    } else if (pattern) {
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.fillStyle = pattern;
-      ctx.fill();
-    }
+  const syncFastWorkToDisplay = (workCanvas: HTMLCanvasElement, displayCanvas: HTMLCanvasElement) => {
+    if (displayCanvas.width <= 0 || displayCanvas.height <= 0) return;
+    drawSteppedHighQuality(workCanvas, displayCanvas, displayCanvas.width, displayCanvas.height);
   };
 
-  const paintBrushSegment = (
-    ctx: CanvasRenderingContext2D,
-    x1: number,
-    y1: number,
-    x2: number,
-    y2: number,
-    lineW: number,
-    mode: 'erase' | 'restore',
-    pattern: CanvasPattern | null
-  ) => {
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.lineWidth = lineW;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    if (mode === 'erase') {
-      ctx.globalCompositeOperation = 'destination-out';
-      ctx.strokeStyle = 'rgba(0,0,0,1)';
-      ctx.stroke();
-    } else if (pattern) {
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.strokeStyle = pattern;
-      ctx.stroke();
-    }
+  const applyPixelTouchupAt = (
+    workCanvas: HTMLCanvasElement,
+    cx: number,
+    cy: number,
+    radius: number,
+    strengthPct: number,
+    tool: 'smooth' | 'dehalo' | 'retouch'
+  ): boolean => {
+    if (tool === 'smooth') return applyEdgeSmoothAt(workCanvas, cx, cy, radius, strengthPct);
+    if (tool === 'dehalo') return applyEdgeCleanAt(workCanvas, cx, cy, radius, strengthPct);
+    return applySkinSmoothAt(workCanvas, cx, cy, radius, strengthPct);
   };
 
   const startDrawing = (e: React.MouseEvent | React.TouchEvent) => {
-    if (brushMode === 'magic') return;
     if (e.cancelable) e.preventDefault();
     updateTouchupCursor(e, 'touches' in e);
     const pos = getCoords(e);
     if (!pos || !workCanvasRef.current || !canvasRef.current) return;
     setIsDrawing(true);
     lastPosRef.current = pos;
+    lastPixelStampPosRef.current = pos;
+    didTouchupModifyRef.current = false;
 
     const workCanvas = workCanvasRef.current;
     const displayCanvas = canvasRef.current;
+
+    if (brushMode === 'magic') {
+      const modified = applyMagicEraseAt(workCanvas, pos.x, pos.y, magicEraserTolerance);
+      if (modified) {
+        didTouchupModifyRef.current = true;
+        syncFastWorkToDisplay(workCanvas, displayCanvas);
+      }
+      return;
+    }
+
+    if (brushMode === 'acne-remove') {
+      const modified = applyAcneHealAt(workCanvas, pos.x, pos.y, brushSize / 2, brushOpacity);
+      if (modified) {
+        didTouchupModifyRef.current = true;
+        syncFastWorkToDisplay(workCanvas, displayCanvas);
+      }
+      return;
+    }
+
+    if (brushMode === 'skin-glow') {
+      const modified = applySkinGlowAt(workCanvas, pos.x, pos.y, brushSize / 2, brushOpacity);
+      if (modified) {
+        didTouchupModifyRef.current = true;
+        syncFastWorkToDisplay(workCanvas, displayCanvas);
+      }
+      return;
+    }
+
+    if (brushMode === 'smooth' || brushMode === 'dehalo' || brushMode === 'retouch') {
+      const modified = applyPixelTouchupAt(workCanvas, pos.x, pos.y, brushSize / 2, brushOpacity, brushMode);
+      if (modified) {
+        didTouchupModifyRef.current = true;
+        syncFastWorkToDisplay(workCanvas, displayCanvas);
+      }
+      return;
+    }
+
     const workCtx = workCanvas.getContext('2d');
     const displayCtx = displayCanvas.getContext('2d');
+    didTouchupModifyRef.current = true;
 
     if (workCtx) {
-      paintBrushDot(workCtx, pos.x, pos.y, brushSize / 2, brushMode, workRestorePatternRef.current);
+      stampSoftBrushDot(
+        workCtx,
+        pos.x,
+        pos.y,
+        brushSize / 2,
+        brushMode,
+        workRestorePatternRef.current,
+        originalImgRef.current,
+        brushSoftness,
+        brushOpacity
+      );
     }
     if (displayCtx && workCanvas.width > 0 && workCanvas.height > 0) {
       const dxScale = displayCanvas.width / workCanvas.width;
       const dyScale = displayCanvas.height / workCanvas.height;
-      paintBrushDot(
+      stampSoftBrushDot(
         displayCtx,
         pos.x * dxScale,
         pos.y * dyScale,
         (brushSize / 2) * dxScale,
         brushMode,
-        displayRestorePatternRef.current
+        displayRestorePatternRef.current,
+        origDisplayCanvasRef.current,
+        brushSoftness,
+        brushOpacity
       );
     }
   };
 
   const draw = (e: React.MouseEvent | React.TouchEvent) => {
-    if (brushMode === 'magic') return;
     if (e.cancelable) e.preventDefault();
     updateTouchupCursor(e, 'touches' in e);
     if (!isDrawing || !lastPosRef.current || !workCanvasRef.current || !canvasRef.current) return;
+    if (brushMode === 'magic') return;
 
     const pos = getCoords(e);
     if (!pos) return;
 
     const workCanvas = workCanvasRef.current;
     const displayCanvas = canvasRef.current;
+
+    if (
+      brushMode === 'smooth' ||
+      brushMode === 'dehalo' ||
+      brushMode === 'retouch' ||
+      brushMode === 'acne-remove' ||
+      brushMode === 'skin-glow'
+    ) {
+      const anchor = lastPixelStampPosRef.current || lastPosRef.current;
+      const dist = Math.hypot(pos.x - anchor.x, pos.y - anchor.y);
+      const minStep = Math.max(3, brushSize * (brushMode === 'acne-remove' ? 0.42 : 0.28));
+      if (dist >= minStep) {
+        const modified =
+          brushMode === 'acne-remove'
+            ? applyAcneHealAt(workCanvas, pos.x, pos.y, brushSize / 2, brushOpacity)
+            : brushMode === 'skin-glow'
+              ? applySkinGlowAt(workCanvas, pos.x, pos.y, brushSize / 2, brushOpacity)
+              : applyPixelTouchupAt(workCanvas, pos.x, pos.y, brushSize / 2, brushOpacity, brushMode);
+        if (modified) {
+          didTouchupModifyRef.current = true;
+          syncFastWorkToDisplay(workCanvas, displayCanvas);
+        }
+        lastPixelStampPosRef.current = pos;
+      }
+      lastPosRef.current = pos;
+      return;
+    }
+
     const workCtx = workCanvas.getContext('2d');
     const displayCtx = displayCanvas.getContext('2d');
+    didTouchupModifyRef.current = true;
 
     if (workCtx) {
       paintBrushSegment(
@@ -896,7 +961,10 @@ export default function BackgroundRemover() {
         pos.y,
         brushSize,
         brushMode,
-        workRestorePatternRef.current
+        workRestorePatternRef.current,
+        originalImgRef.current,
+        brushSoftness,
+        brushOpacity
       );
     }
     if (displayCtx && workCanvas.width > 0 && workCanvas.height > 0) {
@@ -910,7 +978,10 @@ export default function BackgroundRemover() {
         pos.y * dyScale,
         Math.max(1, brushSize * dxScale),
         brushMode,
-        displayRestorePatternRef.current
+        displayRestorePatternRef.current,
+        origDisplayCanvasRef.current,
+        brushSoftness,
+        brushOpacity
       );
     }
 
@@ -921,17 +992,50 @@ export default function BackgroundRemover() {
     if (isDrawing && workCanvasRef.current) {
       setIsDrawing(false);
       lastPosRef.current = null;
-      const result = workCanvasRef.current.toDataURL('image/png');
-      isDrawingUpdateRef.current = true;
-      setResultImage(result);
-      addToHistory(result);
-      syncDisplayCanvas();
+      lastPixelStampPosRef.current = null;
+      if (didTouchupModifyRef.current) {
+        didTouchupModifyRef.current = false;
+        const result = workCanvasRef.current.toDataURL('image/png', 1.0);
+        isDrawingUpdateRef.current = true;
+        setResultImage(result);
+        addToHistory(result);
+        syncDisplayCanvas();
+      }
     }
     if (cursorFadeTimerRef.current) clearTimeout(cursorFadeTimerRef.current);
     cursorFadeTimerRef.current = setTimeout(() => {
       setTouchupCursor(null);
     }, 450);
   };
+
+  const commitAndExitManualMode = () => {
+    if (didTouchupModifyRef.current && workCanvasRef.current && workCanvasRef.current.width > 0) {
+      didTouchupModifyRef.current = false;
+      const result = workCanvasRef.current.toDataURL('image/png', 1.0);
+      isDrawingUpdateRef.current = true;
+      setResultImage(result);
+      addToHistory(result);
+    }
+    setIsDrawing(false);
+    lastPosRef.current = null;
+    lastPixelStampPosRef.current = null;
+    setIsComparingOriginal(false);
+    setTouchupCursor(null);
+    setIsManualMode(false);
+  };
+
+  useEffect(() => {
+    if (!isDrawing) return;
+    const finishStroke = () => stopDrawing();
+    window.addEventListener('mouseup', finishStroke);
+    window.addEventListener('touchend', finishStroke);
+    window.addEventListener('touchcancel', finishStroke);
+    return () => {
+      window.removeEventListener('mouseup', finishStroke);
+      window.removeEventListener('touchend', finishStroke);
+      window.removeEventListener('touchcancel', finishStroke);
+    };
+  }, [isDrawing]);
 
   const resultImgRef = useRef<HTMLImageElement | null>(null);
 
@@ -1275,7 +1379,7 @@ export default function BackgroundRemover() {
   return (
     <ToolLayout
       title="AI Background Remover"
-      description="Fast, studio-quality background removal powered by MODNet AI for crisp hair, edge matting, and clean cutouts in seconds."
+      description="Fast, studio-quality background removal for crisp hair, edge matting, and clean cutouts in seconds."
       toolId="background-remover"
       acceptedFileTypes={['image/*']}
       onDownload={downloadImage}
@@ -1469,13 +1573,13 @@ export default function BackgroundRemover() {
                   ) : !resultImage ? (
                       <div className="space-y-4">
                         <h3 className="font-bold text-lg flex items-center gap-2 text-text-primary">
-                          <Wand2 className="w-5 h-5 text-accent" /> AI Processing
+                          <Wand2 className="w-5 h-5 text-accent" /> Background Removal
                         </h3>
                         
                         <div className="space-y-2">
-                          <label className="text-[10px] font-bold text-text-muted uppercase tracking-wider">Background Removal</label>
+                          <label className="text-[10px] font-bold text-text-muted uppercase tracking-wider">Instant Cutout</label>
                           <p className="text-[10px] text-text-muted px-1">
-                            Ultra-fast AI processing optimized for speed.
+                            Clean one-tap background removal while preserving full photo quality.
                           </p>
                         </div>
 
@@ -1485,11 +1589,14 @@ export default function BackgroundRemover() {
                           className={`w-full btn py-4 rounded-2xl gap-2 text-lg shadow-lg ${processingError ? 'bg-red-500 hover:bg-red-600 text-white shadow-red-500/20' : 'bp shadow-accent/20'}`}
                         >
                           {isProcessing ? (
-                            <span>{statusText || 'Processing...'}</span>
+                            <span className="inline-flex items-center gap-2">
+                              <Sparkles className="w-4 h-4 animate-pulse" />
+                              Removing background...
+                            </span>
                           ) : processingError ? (
                             <>
                               <RefreshCw className="w-5 h-5" />
-                              Retry AI Removal
+                              Retry Background Removal
                             </>
                           ) : (
                             <>
@@ -1511,7 +1618,7 @@ export default function BackgroundRemover() {
                               <X className="w-4 h-4" />
                             </div>
                             <div className="space-y-1">
-                              <p className="font-bold">AI Processing Failed</p>
+                              <p className="font-bold">Processing Failed</p>
                               <p className="text-xs opacity-80 leading-relaxed">{processingError}</p>
                             </div>
                           </div>
@@ -1530,111 +1637,97 @@ export default function BackgroundRemover() {
                         </div>
                       )}
                       <p className="text-xs text-text-muted text-center">
-                        Our AI will analyze your image and remove the background with high precision.
+                        Cleanly removes backgrounds in seconds while keeping full original image quality.
                       </p>
                     </div>
                   ) : (
                     <>
                       {/* Manual Mode Controls */}
                       {isManualMode ? (
-                        <div className="space-y-6 animate-in fade-in slide-in-from-right-4">
+                        <div className="space-y-4 animate-in fade-in slide-in-from-right-4">
                           <div className="flex items-center justify-between">
-                            <h3 className="font-bold text-lg flex items-center gap-2 text-text-primary">
-                              <Eraser className="w-5 h-5 text-accent" /> Touchup & Eraser
+                            <h3 className="font-bold text-base sm:text-lg flex items-center gap-2 text-text-primary">
+                              <Sparkles className="w-5 h-5 text-accent" /> Studio Touchup
                             </h3>
-                            <button onClick={() => setIsManualMode(false)} className="p-1 hover:bg-bg-secondary rounded-full transition-colors">
-                              <X className="w-5 h-5 text-text-muted" />
+                            <button
+                              type="button"
+                              onClick={commitAndExitManualMode}
+                              className="px-3 py-1 rounded-lg bg-accent text-white text-xs font-bold hover:opacity-90 transition-opacity inline-flex items-center gap-1"
+                            >
+                              <Check className="w-3.5 h-3.5" /> Done
                             </button>
                           </div>
 
-                          <div className="grid grid-cols-3 bg-bg-secondary rounded-xl p-1 gap-1">
-                            <button 
-                              onClick={() => setBrushMode('magic')}
-                              className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-bold transition-all ${brushMode === 'magic' ? 'bg-accent text-white shadow-md' : 'text-text-muted hover:text-text-primary'}`}
-                              title="Click on any unwanted background object to remove it instantly"
-                            >
-                              <Wand2 className="w-3.5 h-3.5" /> Magic Eraser
-                            </button>
-                            <button 
-                              onClick={() => setBrushMode('erase')}
-                              className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-bold transition-all ${brushMode === 'erase' ? 'bg-accent text-white shadow-md' : 'text-text-muted hover:text-text-primary'}`}
-                            >
-                              <Eraser className="w-3.5 h-3.5" /> Erase
-                            </button>
-                            <button 
-                              onClick={() => setBrushMode('restore')}
-                              className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-bold transition-all ${brushMode === 'restore' ? 'bg-accent text-white shadow-md' : 'text-text-muted hover:text-text-primary'}`}
-                            >
-                              <Paintbrush className="w-3.5 h-3.5" /> Restore
-                            </button>
+                          <div className="grid grid-cols-4 gap-1.5">
+                            {(
+                              [
+                                { id: 'erase', label: 'Erase', icon: Eraser },
+                                { id: 'restore', label: 'Restore', icon: Paintbrush },
+                                { id: 'magic', label: 'Magic', icon: Wand2 },
+                                { id: 'smooth', label: 'Smooth', icon: Droplets },
+                                { id: 'dehalo', label: 'Clean', icon: Sparkles },
+                                { id: 'acne-remove', label: 'Acne', icon: CircleDot },
+                                { id: 'retouch', label: 'Skin', icon: Sun },
+                                { id: 'skin-glow', label: 'Glow', icon: Smile },
+                              ] as const
+                            ).map((tool) => {
+                              const Icon = tool.icon;
+                              const isActive = brushMode === tool.id;
+                              return (
+                                <button
+                                  key={tool.id}
+                                  type="button"
+                                  onClick={() => setBrushMode(tool.id)}
+                                  className={`flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl border text-[10px] font-bold transition-all ${
+                                    isActive
+                                      ? 'bg-accent text-white border-accent shadow-md'
+                                      : 'bg-bg-secondary text-text-muted border-border/60 hover:text-text-primary hover:border-accent/50'
+                                  }`}
+                                >
+                                  <Icon className="w-3.5 h-3.5" />
+                                  <span>{tool.label}</span>
+                                </button>
+                              );
+                            })}
                           </div>
+
+                          <p className="text-[11px] text-text-muted leading-snug">
+                            {brushMode === 'erase' && 'Brush to erase leftover background or unwanted edges at full resolution.'}
+                            {brushMode === 'restore' && 'Brush to restore missing hair, ears, clothes, or original details cleanly.'}
+                            {brushMode === 'magic' && 'Tap any leftover background spot to erase matching color instantly.'}
+                            {brushMode === 'smooth' && 'Brush along rough hair or shoulder borders to soften edges smoothly.'}
+                            {brushMode === 'dehalo' && 'Brush over white or colored fringe along edges to clean halos.'}
+                            {brushMode === 'acne-remove' && 'Tap or brush directly over pimples or dark spots — matches face skin seamlessly.'}
+                            {brushMode === 'retouch' && 'Brush gently over skin to even texture and reduce glare while keeping pores crisp.'}
+                            {brushMode === 'skin-glow' && 'Brush under eyes or shadowed skin for natural studio radiance.'}
+                          </p>
 
                           {brushMode === 'magic' ? (
                             <div className="space-y-3 p-3.5 bg-accent/5 border border-accent/20 rounded-xl">
                               <div className="flex justify-between text-xs font-bold text-accent">
-                                <span className="flex items-center gap-1.5"><MousePointerClick className="w-3.5 h-3.5" /> 1-Click Magic Object Eraser</span>
-                                <span>{magicEraserTolerance} tol</span>
+                                <span className="flex items-center gap-1.5"><MousePointerClick className="w-3.5 h-3.5" /> Color Tolerance</span>
+                                <span>{magicEraserTolerance}</span>
                               </div>
-                              <p className="text-[10px] text-text-muted leading-relaxed">
-                                Simply click or tap on any remaining chair, table, shadow, or background object in the preview to erase it completely!
-                              </p>
                               <input 
                                 type="range" 
-                                min="10" max="80" 
+                                min="8" max="80" 
                                 value={magicEraserTolerance} 
                                 onChange={(e) => setMagicEraserTolerance(parseInt(e.target.value))}
                                 className="w-full h-1.5 bg-bg-secondary rounded-lg appearance-none cursor-pointer accent-accent"
                               />
-                            </div>
-                          ) : (
-                            <div className="space-y-3.5 p-3.5 bg-accent/5 border border-accent/20 rounded-2xl">
-                              <div className="flex items-center gap-3">
-                                {/* Visual Round Brush Shape Preview */}
-                                <div className="w-12 h-12 rounded-xl bg-surface border border-border shadow-xs flex items-center justify-center shrink-0 relative overflow-hidden" title="Live Round Shape Brush Preview">
-                                  <div 
-                                    className="rounded-full border-2 border-white shadow-sm ring-1 ring-black/40 transition-all duration-75 flex items-center justify-center"
-                                    style={{ 
-                                      width: `${Math.min(42, Math.max(8, brushSize * 0.42))}px`, 
-                                      height: `${Math.min(42, Math.max(8, brushSize * 0.42))}px`,
-                                      backgroundColor: brushMode === 'erase' ? 'rgba(239, 68, 68, 0.4)' : 'rgba(59, 130, 246, 0.4)'
-                                    }}
-                                  >
-                                    <div className="w-1 h-1 rounded-full bg-white shadow-xs" />
-                                  </div>
-                                </div>
-                                <div className="flex-1 space-y-1">
-                                  <div className="flex justify-between text-xs font-bold text-text-primary">
-                                    <span className="flex items-center gap-1.5">
-                                      <span className="w-2 h-2 rounded-full bg-accent inline-block" />
-                                      Round Brush Size
-                                    </span>
-                                    <span className="text-accent font-extrabold">{brushSize}px</span>
-                                  </div>
-                                  <input 
-                                    type="range" 
-                                    min="5" max="100" 
-                                    value={brushSize} 
-                                    onChange={(e) => setBrushSize(parseInt(e.target.value))}
-                                    className="w-full h-1.5 bg-bg-secondary rounded-lg appearance-none cursor-pointer accent-accent"
-                                  />
-                                </div>
-                              </div>
-
-                              {/* Quick Preset Buttons for Smartphone & Desktop */}
-                              <div className="flex items-center gap-1.5">
+                              <div className="grid grid-cols-3 gap-1.5">
                                 {[
-                                  { label: '10px', val: 10 },
-                                  { label: '25px', val: 25 },
-                                  { label: '45px', val: 45 },
-                                  { label: '70px', val: 70 },
+                                  { label: 'Gentle', val: 16 },
+                                  { label: 'Normal', val: 32 },
+                                  { label: 'Wide', val: 52 },
                                 ].map((preset) => (
                                   <button
                                     key={preset.val}
                                     type="button"
-                                    onClick={() => setBrushSize(preset.val)}
-                                    className={`flex-1 py-1 px-1 text-[10px] font-bold rounded-lg border transition-all text-center ${
-                                      brushSize === preset.val 
-                                        ? 'bg-accent text-white border-accent shadow-xs' 
+                                    onClick={() => setMagicEraserTolerance(preset.val)}
+                                    className={`py-1 px-1 text-[10px] font-bold rounded-lg border transition-all ${
+                                      magicEraserTolerance === preset.val
+                                        ? 'bg-accent text-white border-accent'
                                         : 'bg-surface text-text-secondary border-border hover:border-accent'
                                     }`}
                                   >
@@ -1643,27 +1736,152 @@ export default function BackgroundRemover() {
                                 ))}
                               </div>
                             </div>
+                          ) : (
+                            <div className="space-y-3 p-3.5 bg-accent/5 border border-accent/20 rounded-2xl">
+                              <div className="flex items-center gap-3">
+                                <div className="w-12 h-12 rounded-xl bg-surface border border-border shadow-xs flex items-center justify-center shrink-0 relative overflow-hidden" title="Live Round Shape Brush Preview">
+                                  <div 
+                                    className="rounded-full border-2 border-white shadow-sm ring-1 ring-black/40 transition-all duration-75 flex items-center justify-center"
+                                    style={{ 
+                                      width: `${Math.min(42, Math.max(8, brushSize * 0.42))}px`, 
+                                      height: `${Math.min(42, Math.max(8, brushSize * 0.42))}px`,
+                                      backgroundColor:
+                                        brushMode === 'restore'
+                                          ? 'rgba(59, 130, 246, 0.45)'
+                                          : brushMode === 'smooth'
+                                            ? 'rgba(139, 92, 246, 0.45)'
+                                            : brushMode === 'dehalo'
+                                              ? 'rgba(16, 185, 129, 0.45)'
+                                              : brushMode === 'acne-remove'
+                                                ? 'rgba(244, 63, 94, 0.45)'
+                                                : brushMode === 'retouch'
+                                                  ? 'rgba(245, 158, 11, 0.45)'
+                                                  : brushMode === 'skin-glow'
+                                                    ? 'rgba(234, 179, 8, 0.45)'
+                                                    : 'rgba(239, 68, 68, 0.45)'
+                                    }}
+                                  >
+                                    <div className="w-1 h-1 rounded-full bg-white shadow-xs" />
+                                  </div>
+                                </div>
+                                <div className="flex-1 space-y-1">
+                                  <div className="flex justify-between text-xs font-bold text-text-primary">
+                                    <span>Brush Size</span>
+                                    <span className="text-accent font-extrabold tabular-nums">{brushSize}px</span>
+                                  </div>
+                                  <input 
+                                    type="range" 
+                                    min="5"
+                                    max={Math.max(120, Math.round((imageDims?.width || 800) * 0.2))}
+                                    value={brushSize} 
+                                    onChange={(e) => setBrushSize(parseInt(e.target.value))}
+                                    className="w-full h-1.5 bg-bg-secondary rounded-lg appearance-none cursor-pointer accent-accent"
+                                  />
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-1.5">
+                                {[10, 25, 45, 70].map((val) => (
+                                  <button
+                                    key={val}
+                                    type="button"
+                                    onClick={() => setBrushSize(val)}
+                                    className={`flex-1 py-1 px-1 text-[10px] font-bold rounded-lg border transition-all text-center ${
+                                      brushSize === val 
+                                        ? 'bg-accent text-white border-accent shadow-xs' 
+                                        : 'bg-surface text-text-secondary border-border hover:border-accent'
+                                    }`}
+                                  >
+                                    {val}px
+                                  </button>
+                                ))}
+                              </div>
+
+                              {(brushMode === 'erase' || brushMode === 'restore') && (
+                                <div className="space-y-1 pt-1">
+                                  <div className="flex justify-between text-xs font-bold text-text-primary">
+                                    <span>Softness (Feather)</span>
+                                    <span className="text-accent tabular-nums">{brushSoftness}%</span>
+                                  </div>
+                                  <input
+                                    type="range"
+                                    min="0" max="100"
+                                    value={brushSoftness}
+                                    onChange={(e) => setBrushSoftness(parseInt(e.target.value))}
+                                    className="w-full h-1.5 bg-bg-secondary rounded-lg appearance-none cursor-pointer accent-accent"
+                                  />
+                                </div>
+                              )}
+
+                              <div className="space-y-1">
+                                <div className="flex justify-between text-xs font-bold text-text-primary">
+                                  <span>{brushMode === 'erase' || brushMode === 'restore' ? 'Opacity' : 'Strength'}</span>
+                                  <span className="text-accent tabular-nums">{brushOpacity}%</span>
+                                </div>
+                                <input
+                                  type="range"
+                                  min="20" max="100"
+                                  value={brushOpacity}
+                                  onChange={(e) => setBrushOpacity(parseInt(e.target.value))}
+                                  className="w-full h-1.5 bg-bg-secondary rounded-lg appearance-none cursor-pointer accent-accent"
+                                />
+                              </div>
+                            </div>
                           )}
 
-                          <div className="grid grid-cols-2 gap-3">
-                            <button onClick={undo} disabled={historyIndex < 0} className="btn bs2 py-3 rounded-xl gap-2 disabled:opacity-50 text-xs">
-                              <Undo className="w-4 h-4" /> Undo
+                          <div className="grid grid-cols-3 gap-2">
+                            <button onClick={undo} disabled={historyIndex <= 0} className="btn bs2 py-2.5 rounded-xl gap-1.5 disabled:opacity-50 text-xs">
+                              <Undo className="w-3.5 h-3.5" /> Undo
                             </button>
-                            <button onClick={redo} disabled={historyIndex >= history.length - 1} className="btn bs2 py-3 rounded-xl gap-2 disabled:opacity-50 text-xs">
-                              <Redo className="w-4 h-4" /> Redo
+                            <button onClick={redo} disabled={historyIndex >= history.length - 1} className="btn bs2 py-2.5 rounded-xl gap-1.5 disabled:opacity-50 text-xs">
+                              <Redo className="w-3.5 h-3.5" /> Redo
+                            </button>
+                            <button
+                              type="button"
+                              onPointerDown={() => {
+                                setIsComparingOriginal(true);
+                                if (canvasRef.current && origDisplayCanvasRef.current) {
+                                  syncFastWorkToDisplay(origDisplayCanvasRef.current, canvasRef.current);
+                                }
+                              }}
+                              onPointerUp={() => {
+                                setIsComparingOriginal(false);
+                                if (canvasRef.current && workCanvasRef.current) {
+                                  syncFastWorkToDisplay(workCanvasRef.current, canvasRef.current);
+                                }
+                              }}
+                              onPointerLeave={() => {
+                                if (!isComparingOriginal) return;
+                                setIsComparingOriginal(false);
+                                if (canvasRef.current && workCanvasRef.current) {
+                                  syncFastWorkToDisplay(workCanvasRef.current, canvasRef.current);
+                                }
+                              }}
+                              onPointerCancel={() => {
+                                setIsComparingOriginal(false);
+                                if (canvasRef.current && workCanvasRef.current) {
+                                  syncFastWorkToDisplay(workCanvasRef.current, canvasRef.current);
+                                }
+                              }}
+                              className={`btn py-2.5 rounded-xl gap-1 text-xs select-none ${
+                                isComparingOriginal ? 'bg-slate-900 text-white' : 'bs2'
+                              }`}
+                              title="Hold to compare original image"
+                            >
+                              <Eye className="w-3.5 h-3.5" /> {isComparingOriginal ? 'Orig' : 'Compare'}
                             </button>
                           </div>
                         </div>
                       ) : (
                         <div className="space-y-6 animate-in fade-in slide-in-from-right-4">
-                          {/* MODNet Edge & Matting Controls */}
+                          {/* Edge & Matting Controls */}
                           <div className="p-3.5 bg-accent/5 border border-accent/20 rounded-2xl space-y-4">
                             <div className="flex items-center justify-between">
                               <h4 className="font-bold text-sm text-text-primary flex items-center gap-1.5">
                                 <Target className="w-4 h-4 text-accent" /> Edge & Matting Precision
                               </h4>
                               <span className="text-[10px] bg-accent/10 text-accent font-bold px-2 py-0.5 rounded-full">
-                                MODNet AI
+                                Studio HD
                               </span>
                             </div>
 
@@ -1942,7 +2160,7 @@ export default function BackgroundRemover() {
               {/* Sidebar Actions */}
               <div className="sidebar-actions">
                 {isManualMode ? (
-                  <button onClick={() => setIsManualMode(false)} className="w-full btn bp py-3 rounded-xl font-bold">
+                  <button onClick={commitAndExitManualMode} className="w-full btn bp py-3 rounded-xl font-bold">
                     Done Touchup
                   </button>
                 ) : (
@@ -2092,8 +2310,7 @@ export default function BackgroundRemover() {
                           onTouchStart={(e) => { updateTouchupCursor(e, true); startDrawing(e); }}
                           onTouchMove={(e) => { updateTouchupCursor(e, true); draw(e); }}
                           onTouchEnd={stopDrawing}
-                          onClick={handleMagicEraserClick}
-                          className={`${brushMode === 'magic' ? 'cursor-pointer' : 'cursor-none'} relative z-10 select-none touch-none block shrink-0`}
+                          className={`${brushMode === 'magic' ? 'cursor-crosshair' : 'cursor-none'} relative z-10 select-none touch-none block shrink-0`}
                           style={{
                             width: `${displayW}px`,
                             height: `${displayH}px`,
@@ -2102,6 +2319,7 @@ export default function BackgroundRemover() {
                             imageRendering: 'auto'
                           }}
                         />
+                        {isProcessing && <AiScannerOverlay statusText={statusText} />}
                       </div>
                       );
                     })() : (() => {
@@ -2183,7 +2401,20 @@ export default function BackgroundRemover() {
                         height: `${getBrushRenderedDiameter()}px`,
                         border: '2px solid rgba(255, 255, 255, 0.95)',
                         boxShadow: '0 0 0 1px rgba(0, 0, 0, 0.8), 0 0 12px rgba(0, 0, 0, 0.4)',
-                        backgroundColor: brushMode === 'erase' ? 'rgba(239, 68, 68, 0.3)' : 'rgba(59, 130, 246, 0.3)',
+                        backgroundColor:
+                          brushMode === 'restore'
+                            ? 'rgba(59, 130, 246, 0.3)'
+                            : brushMode === 'smooth'
+                              ? 'rgba(139, 92, 246, 0.3)'
+                              : brushMode === 'dehalo'
+                                ? 'rgba(16, 185, 129, 0.3)'
+                                : brushMode === 'acne-remove'
+                                  ? 'rgba(244, 63, 94, 0.3)'
+                                  : brushMode === 'retouch'
+                                    ? 'rgba(245, 158, 11, 0.3)'
+                                    : brushMode === 'skin-glow'
+                                      ? 'rgba(234, 179, 8, 0.3)'
+                                      : 'rgba(239, 68, 68, 0.3)',
                       }}
                     >
                       <div className="absolute inset-0 m-auto w-1.5 h-1.5 rounded-full bg-white shadow-xs ring-1 ring-black/70" />

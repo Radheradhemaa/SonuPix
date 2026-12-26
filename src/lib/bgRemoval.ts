@@ -1156,7 +1156,7 @@ async function collectModelsWithinBudget(
   while (!rmbgVal && !modnetVal && (!rmbgDone || !modnetDone)) {
     const waitMs = hardCeilingDeadline - Date.now();
     if (waitMs <= 0) {
-      throw new Error("AI model loading timed out. Please check your internet connection and try again.");
+      throw new Error("Background removal timed out. Please check your internet connection and try again.");
     }
     let timedOut = false;
     await Promise.race([
@@ -1170,7 +1170,7 @@ async function collectModelsWithinBudget(
       ),
     ]);
     if (timedOut && !rmbgVal && !modnetVal) {
-      throw new Error("AI model loading timed out. Please check your internet connection and try again.");
+      throw new Error("Background removal timed out. Please check your internet connection and try again.");
     }
   }
 
@@ -1330,11 +1330,7 @@ async function removeBackgroundInternal(
   const baseDeadline = startTime + budgetWindowMs;
   const minRmbgWaitDeadline = startTime + (webGpuRmbgHot ? 720 : 120);
   const nonHumanDeadline = startTime + (serverBgAvailable === false ? 25000 : 12000);
-  onProgress(
-    serverBgAvailable === false
-      ? "Loading AI Models & Analyzing Subject..."
-      : "Analyzing Subject & Edges..."
-  );
+  onProgress("Removing background...");
 
   const maxSafeDim = mobile ? 896 : 1120;
   const workMax = mobile ? 448 : 512;

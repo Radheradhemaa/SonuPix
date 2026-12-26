@@ -373,64 +373,84 @@
     text-decoration-line: none !important;
   }
 
-  /* AI Background Removal Scanner Animation (compositor-only transform) */
-  .ai-scanner-grid {
-    background-image:
-      linear-gradient(to right, rgba(255, 255, 255, 0.14) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(255, 255, 255, 0.14) 1px, transparent 1px);
-    background-size: 22px 22px;
-  }
-
-  .ai-scanner-sweep {
-    position: absolute;
-    inset: 0;
-    will-change: transform;
-    animation: ai-scanner-sweep 1.5s cubic-bezier(0.45, 0, 0.55, 1) infinite;
-  }
-
-  .ai-scanner-band {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: -28px;
-    height: 56px;
-    display: flex;
-    align-items: center;
-    background: linear-gradient(
-      to bottom,
-      transparent 0%,
-      rgba(232, 80, 26, 0.24) 50%,
-      transparent 100%
+  /* Magic Star Background Removal Animation (compositor-only transform & opacity) */
+  .magic-star-aura {
+    background: radial-gradient(
+      circle at 50% 48%,
+      rgba(251, 146, 60, 0.28) 0%,
+      rgba(249, 115, 22, 0.12) 32%,
+      rgba(255, 255, 255, 0) 68%
     );
+    will-change: transform, opacity;
+    animation: magic-star-aura-pulse 2.2s ease-in-out infinite;
   }
 
-  .ai-scanner-beam {
-    width: 100%;
-    height: 2px;
-    background: linear-gradient(
-      to right,
-      rgba(232, 80, 26, 0.2) 0%,
-      #ff7a45 20%,
-      #ffffff 50%,
-      #ff7a45 80%,
-      rgba(232, 80, 26, 0.2) 100%
-    );
-    box-shadow: 0 0 12px 2px rgba(232, 80, 26, 0.85), 0 0 24px 4px rgba(232, 80, 26, 0.4);
+  .magic-star-main {
+    will-change: transform, opacity;
+    animation: magic-star-hero 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    filter: drop-shadow(0 0 14px rgba(251, 191, 36, 0.9)) drop-shadow(0 0 28px rgba(249, 115, 22, 0.65));
   }
 
-  @keyframes ai-scanner-sweep {
+  .magic-star-ring {
+    will-change: transform, opacity;
+    animation: magic-star-ring-spin 6s linear infinite;
+  }
+
+  .magic-star-twinkle {
+    will-change: transform, opacity;
+    animation: magic-star-twinkle 1.6s ease-in-out infinite;
+    filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.85)) drop-shadow(0 0 12px rgba(251, 191, 36, 0.7));
+  }
+
+  @keyframes magic-star-aura-pulse {
     0%, 100% {
-      transform: translate3d(0, -94%, 0);
+      transform: scale(0.92);
+      opacity: 0.65;
     }
     50% {
-      transform: translate3d(0, -6%, 0);
+      transform: scale(1.12);
+      opacity: 1;
+    }
+  }
+
+  @keyframes magic-star-hero {
+    0%, 100% {
+      transform: scale(0.88) rotate(-8deg);
+      opacity: 0.88;
+    }
+    50% {
+      transform: scale(1.14) rotate(8deg);
+      opacity: 1;
+    }
+  }
+
+  @keyframes magic-star-ring-spin {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes magic-star-twinkle {
+    0%, 100% {
+      transform: scale(0.35) rotate(0deg);
+      opacity: 0.15;
+    }
+    50% {
+      transform: scale(1.15) rotate(22deg);
+      opacity: 1;
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .ai-scanner-sweep {
+    .magic-star-aura,
+    .magic-star-main,
+    .magic-star-ring,
+    .magic-star-twinkle {
       animation: none;
-      transform: translate3d(0, -50%, 0);
+      opacity: 0.9;
     }
   }
 }
