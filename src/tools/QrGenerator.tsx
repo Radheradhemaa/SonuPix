@@ -7,6 +7,7 @@ import QRCodeStyling, {
   GradientType
 } from 'qr-code-styling';
 import PrintSheetModal from './PrintSheetModal';
+import { useToolWindowMode } from '../contexts/FocusModeContext';
 import { 
   Download, Link as LinkIcon, Type, Phone, Mail, Wifi, MessageSquare, 
   User, MessageCircle, Image as ImageIcon, Settings, Palette, Trash2, 
@@ -377,6 +378,8 @@ const QUICK_CTA_SUGGESTIONS = [
 ];
 
 export default function QrGenerator() {
+  useToolWindowMode(true);
+
   // Navigation tabs in sidebar
   const [activeSidebarTab, setActiveSidebarTab] = useState<'content' | 'frames' | 'shapes' | 'colors' | 'logo' | 'security' | 'settings'>('content');
 
@@ -1309,12 +1312,12 @@ export default function QrGenerator() {
   };
 
   return (
-    <div className="w-full flex flex-col lg:flex-row lg:h-[calc(100dvh-7.25rem)] lg:min-h-[540px] lg:overflow-hidden bg-bg-secondary/20 rounded-lg gap-0">
+    <div className="w-full flex flex-col lg:flex-row lg:flex-1 lg:h-full lg:min-h-0 lg:overflow-hidden bg-bg-secondary/20 border border-border rounded-lg gap-0">
       {/* Hidden Offscreen Canvas for Rendering */}
       <canvas ref={exportCanvasRef} className="hidden" />
 
       {/* Settings Sidebar (Independently Scrollable) */}
-      <aside className="order-2 lg:order-2 w-full lg:w-[320px] xl:w-[340px] lg:h-full max-h-[80dvh] lg:max-h-none min-h-0 shrink-0 bg-surface border-t lg:border-t-0 lg:border-l border-border flex flex-col z-10 shadow-xs overflow-hidden">
+      <aside className="order-2 lg:order-2 w-full lg:w-[400px] xl:w-[440px] 2xl:w-[460px] lg:h-full max-h-[80dvh] lg:max-h-none min-h-0 shrink-0 bg-surface border-t lg:border-t-0 lg:border-l border-border flex flex-col z-10 shadow-xs overflow-hidden">
         <div className="sidebar-header shrink-0 p-3.5 sm:p-4 border-b border-border flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-xl bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
@@ -1331,7 +1334,7 @@ export default function QrGenerator() {
         </div>
 
         {/* Sidebar Navigation Tabs */}
-        <div className="shrink-0 flex items-center gap-1 p-2 bg-bg-secondary/60 border-b border-border overflow-x-auto no-scrollbar">
+        <div className="shrink-0 flex flex-wrap items-center gap-1.5 p-2 bg-bg-secondary/60 border-b border-border">
           {[
             { id: 'content', label: 'Content', icon: LinkIcon },
             { id: 'security', label: 'Security', icon: Lock },
@@ -1345,7 +1348,7 @@ export default function QrGenerator() {
               key={tab.id}
               type="button"
               onClick={() => setActiveSidebarTab(tab.id as any)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
                 activeSidebarTab === tab.id
                   ? 'bg-accent text-white shadow-xs'
                   : 'text-text-secondary hover:text-text-primary hover:bg-surface'

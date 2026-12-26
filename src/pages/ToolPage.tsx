@@ -96,7 +96,7 @@ export default function ToolPage() {
   const [copied, setCopied] = useState(false);
   const toolRef = useRef<HTMLDivElement>(null);
   const outletCtx = useOutletContext<LayoutOutletContext | undefined>();
-  const isPassportStudio = tool?.id === 'passport-photo-maker';
+  const isFullHeightStudio = tool?.id === 'passport-photo-maker' || tool?.id === 'qr-code-generator';
 
   const isFreshToolWindow = Boolean(outletCtx?.isFreshToolWindow);
 
@@ -366,7 +366,7 @@ export default function ToolPage() {
         <div
           className={
             isFreshToolWindow
-              ? isPassportStudio
+              ? isFullHeightStudio
                 ? 'w-full flex-1 flex flex-col min-h-0 lg:overflow-hidden'
                 : 'w-full flex-1 flex flex-col min-h-0 lg:overflow-y-auto lg:overflow-x-hidden bg-surface border border-border rounded-lg p-1 sm:p-1.5 shadow-xs'
               : 'bg-surface border border-border rounded-lg p-1.5 sm:p-2 shadow-xs'
