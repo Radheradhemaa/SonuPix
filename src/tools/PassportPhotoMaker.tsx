@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
-import { Download, ImageDown, Layout, Loader2, X, Scissors, Wand2, ArrowRight, ArrowLeft, Sparkles, Printer, Check, ZoomIn, ZoomOut, Maximize2, Undo, Redo, RefreshCw, Upload, FileText, Shirt, RotateCw, RotateCcw, FlipHorizontal2, Move, Eye, EyeOff, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Eraser, Paintbrush, Droplets, Sun, Grid, Gauge, Square, CircleDot, Smile } from 'lucide-react';
+import { Download, ImageDown, Layout, Loader2, X, Scissors, Wand2, ArrowRight, ArrowLeft, Sparkles, Printer, Check, ZoomIn, ZoomOut, Maximize2, Minimize2, Expand, Undo, Redo, RefreshCw, Upload, FileText, Shirt, RotateCw, RotateCcw, FlipHorizontal2, Move, Eye, EyeOff, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Eraser, Paintbrush, Droplets, Sun, Grid, Gauge, Square, CircleDot, Smile } from 'lucide-react';
 import jsPDF from 'jspdf';
 import ReactCrop, { type Crop as CropType, centerCrop, makeAspectCrop, PixelCrop } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
@@ -8,6 +8,7 @@ import AiScannerOverlay from '../components/AiScannerOverlay';
 import { removePassportBackground, preloadPassportSegmentation } from '../lib/passportBgRemoval';
 import { detectAutoAlignAndCrop, renderAlignedCanvas } from '../lib/autoAlignCrop';
 import { drawSteppedHighQuality, applyAcneHealAt, applySkinGlowAt } from '../lib/touchupCanvas';
+import { useToolWindowMode } from '../contexts/FocusModeContext';
 import {
   SUIT_CATALOG,
   DEFAULT_SUIT_TRANSFORM,
@@ -73,6 +74,76 @@ export default function PassportPhotoMaker() {
   
   // Image States
   const [imageSrc, setImageSrc] = useState<string | null>(null);
+  const [isTouchupFullView, setIsTouchupFullView] = useState(false);
+  const fullViewHistoryPushedRef = useRef(false);
+
+  // Open Passport Photo Maker in a fresh full-space window once an image is selected
+  useToolWindowMode(Boolean(imageSrc));
+
+  const openTouchupFullView = useCallback(() => {
+    setIsPreviewTouchupOpen(false);
+    setIsPreviewLightingOpen(false);
+    setIsPreviewDpiOpen(false);
+    setIsPreviewBorderOpen(false);
+    setActiveEditTool('touchup');
+    setIsManualMode(true);
+    setZoom(1);
+    setIsTouchupFullView(true);
+    if (typeof window !== 'undefined' && !fullViewHistoryPushedRef.current) {
+      try {
+        window.history.pushState({ sonupixTouchupFullView: true }, '');
+        fullViewHistoryPushedRef.current = true;
+      } catch {
+        // Ignore history restrictions in sandboxed iframes
+      }
+    }
+  }, []);
+
+  const closeTouchupFullView = useCallback(() => {
+    setIsTouchupFullView(false);
+    setZoom(1);
+    if (typeof window !== 'undefined' && fullViewHistoryPushedRef.current) {
+      fullViewHistoryPushedRef.current = false;
+      try {
+        if ((window.history.state as { sonupixTouchupFullView?: boolean } | null)?.sonupixTouchupFullView) {
+          window.history.back();
+        }
+      } catch {
+        // Ignore history restrictions
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isTouchupFullView) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeTouchupFullView();
+      }
+    };
+    const handlePop = () => {
+      fullViewHistoryPushedRef.current = false;
+      setIsTouchupFullView(false);
+      setZoom(1);
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', handleKey);
+    window.addEventListener('popstate', handlePop);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKey);
+      window.removeEventListener('popstate', handlePop);
+    };
+  }, [isTouchupFullView, closeTouchupFullView]);
+
+  useEffect(() => {
+    if (isTouchupFullView && (step !== 'edit' || !imageSrc)) {
+      setIsTouchupFullView(false);
+      fullViewHistoryPushedRef.current = false;
+    }
+  }, [isTouchupFullView, step, imageSrc]);
   const [isPreparingImage, setIsPreparingImage] = useState(false);
   const [imageLoadError, setImageLoadError] = useState<string | null>(null);
   const activeObjectUrlRef = useRef<string | null>(null);
@@ -449,7 +520,7 @@ export default function PassportPhotoMaker() {
     const observer = new ResizeObserver(updateSize);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [editorState, step, imageSrc]);
+  }, [editorState, step, imageSrc, isTouchupFullView]);
 
   // Smartphone 2-finger pinch-to-zoom & pan + Desktop Ctrl/Trackpad wheel zoom + Space/Middle-drag pan + +/- shortcuts
   useEffect(() => {
@@ -764,10 +835,14 @@ export default function PassportPhotoMaker() {
 
   const getManualCanvasCssDims = (dims: { width: number; height: number } | null) => {
     const isNarrow = previewViewport.width < 640 || (typeof window !== 'undefined' && window.innerWidth < 768);
-    const padX = isNarrow ? 16 : 28;
-    const padY = isNarrow ? 16 : 28;
-    const availW = Math.min(isNarrow ? 240 : 340, Math.max(140, (previewViewport.width || (isNarrow ? 260 : 380)) - padX));
-    const availH = Math.min(isNarrow ? 200 : 270, Math.max(140, (previewViewport.height || (isNarrow ? 200 : 280)) - padY));
+    const padX = isTouchupFullView ? (isNarrow ? 16 : 36) : (isNarrow ? 16 : 28);
+    const padY = isTouchupFullView ? (isNarrow ? 16 : 28) : (isNarrow ? 16 : 28);
+    const availW = isTouchupFullView
+      ? Math.max(160, (previewViewport.width || (isNarrow ? 300 : 640)) - padX)
+      : Math.min(isNarrow ? 240 : 340, Math.max(140, (previewViewport.width || (isNarrow ? 260 : 380)) - padX));
+    const availH = isTouchupFullView
+      ? Math.max(160, (previewViewport.height || (isNarrow ? 360 : 560)) - padY)
+      : Math.min(isNarrow ? 200 : 270, Math.max(140, (previewViewport.height || (isNarrow ? 200 : 280)) - padY));
     const presetRatio = selectedPreset.id !== 'free'
       ? selectedPreset.width / selectedPreset.height
       : (dims ? dims.width / dims.height : (completedCrop && completedCrop.height ? completedCrop.width / completedCrop.height : 35 / 45));
@@ -4107,6 +4182,8 @@ export default function PassportPhotoMaker() {
   );
 
   const onReset = useCallback(() => {
+    setIsTouchupFullView(false);
+    fullViewHistoryPushedRef.current = false;
     handleSelectedFile(null);
     setActiveFileName('');
     setEditorState('BEFORE');
@@ -5953,17 +6030,93 @@ export default function PassportPhotoMaker() {
 
             {/* --- RIGHT COLUMN: STUDIO PREVIEW CARD + RIGHT-SIDE SETTINGS PANEL ON DESKTOP --- */}
             <div className="lg:col-span-8 order-1 lg:order-2 flex flex-col lg:flex-row items-stretch lg:items-start lg:justify-start gap-3 min-w-0">
-            <main className="w-full max-w-[560px] mx-auto lg:mx-0 lg:flex-1 min-w-0 bg-white border border-slate-200/90 rounded-xl p-2 sm:p-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col">
-              
-              {/* Top Preview Controls Bar (Row 1: Zoom + Print/Download Sheet right beside Zoom; Row 2: Contextual Tools) */}
-              <div className="relative pb-2 mb-2 border-b border-slate-100 flex flex-col gap-1.5 shrink-0">
+            <main
+              className={
+                isTouchupFullView
+                  ? 'fixed inset-0 z-[120] w-screen h-[100dvh] max-w-none m-0 rounded-none border-0 bg-[#0F172A] p-2 sm:p-3 flex flex-col gap-2 overflow-hidden'
+                  : 'w-full max-w-[560px] mx-auto lg:mx-0 lg:flex-1 min-w-0 bg-white border border-slate-200/90 rounded-xl p-2 sm:p-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col'
+              }
+            >
+              {/* Optional Full View Header Bar (only shown when user opens Full View) */}
+              {isTouchupFullView && (
+                <div className="shrink-0 flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-white/95 border border-slate-200/80 shadow-sm">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <button
+                      type="button"
+                      onClick={closeTouchupFullView}
+                      className="h-8 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+                      aria-label="Back to touchup editor"
+                    >
+                      <ArrowLeft className="w-4 h-4" />
+                      <span>Back</span>
+                    </button>
+                    <div className="min-w-0">
+                      <div className="text-xs sm:text-sm font-bold text-[#0F172A] truncate">
+                        Touchup Full View
+                      </div>
+                      <div className="text-[10px] font-semibold text-[#EA580C] truncate">
+                        {touchupTool === 'erase' && 'Erase'}
+                        {touchupTool === 'restore' && 'Restore'}
+                        {touchupTool === 'magic-erase' && 'Magic Erase'}
+                        {touchupTool === 'smooth' && 'Edge Smooth'}
+                        {touchupTool === 'dehalo' && 'Edge Clean'}
+                        {touchupTool === 'retouch' && 'Skin Smooth'}
+                        {touchupTool === 'acne-remove' && 'Acne Remove'}
+                        {touchupTool === 'skin-glow' && 'Skin Glow'}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0" data-touchup-keep-open="true">
+                    <button
+                      type="button"
+                      onClick={undo}
+                      disabled={
+                        isManualMode && touchupTarget === 'suit' && processedSuit
+                          ? suitMaskHistoryIndex <= 0
+                          : historyIndex <= 0
+                      }
+                      className="w-8 h-8 flex items-center justify-center rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 disabled:opacity-35 transition-colors cursor-pointer"
+                      title="Undo"
+                      aria-label="Undo"
+                    >
+                      <Undo className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={redo}
+                      disabled={
+                        isManualMode && touchupTarget === 'suit' && processedSuit
+                          ? suitMaskHistoryIndex >= suitMaskHistory.length - 1
+                          : historyIndex >= history.length - 1
+                      }
+                      className="w-8 h-8 flex items-center justify-center rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 disabled:opacity-35 transition-colors cursor-pointer"
+                      title="Redo"
+                      aria-label="Redo"
+                    >
+                      <Redo className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={closeTouchupFullView}
+                      className="w-8 h-8 flex items-center justify-center rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer"
+                      title="Exit Full View (Esc)"
+                      aria-label="Exit Full View"
+                    >
+                      <Minimize2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Top Preview Controls Bar (Row 1: Zoom + Optional Full View + Print/Download Sheet; Row 2: Contextual Tools) */}
+              <div className={`relative ${isTouchupFullView ? 'px-2 py-1.5 rounded-xl bg-white/95 border border-slate-200/80' : 'pb-2 mb-2 border-b border-slate-100'} flex flex-col gap-1.5 shrink-0`}>
                 <div className="flex flex-wrap items-center justify-between gap-1.5 min-w-0">
                   <div className="flex flex-wrap min-[380px]:flex-nowrap items-center gap-1 sm:gap-1.5 min-w-0">
                     <div className="flex items-center gap-0.5 bg-slate-50 border border-slate-200/80 px-1 py-0.5 rounded-lg shrink-0" data-touchup-keep-open="true">
                       <button
                         type="button"
-                        onClick={() => applyZoom(zoom - (zoom > 1.5 ? 0.25 : 0.15))}
-                        disabled={zoom <= 0.31}
+                        onClick={() => applyZoom(zoom - (zoom <= 0.5 ? 0.1 : zoom > 1.5 ? 0.25 : 0.15))}
+                        disabled={zoom <= 0.11}
                         className="w-6 h-6 sm:w-[24px] sm:h-[26px] flex items-center justify-center hover:bg-slate-200/70 rounded text-slate-700 transition-colors disabled:opacity-35 touch-manipulation cursor-pointer"
                         title="Zoom Out (-)"
                         aria-label="Zoom Out"
@@ -5973,8 +6126,8 @@ export default function PassportPhotoMaker() {
 
                       <input
                         type="range"
-                        min="0.3"
-                        max="4"
+                        min="0.1"
+                        max="5"
                         step="0.05"
                         value={zoom}
                         onChange={(e) => applyZoom(parseFloat(e.target.value))}
@@ -5984,8 +6137,8 @@ export default function PassportPhotoMaker() {
 
                       <button
                         type="button"
-                        onClick={() => applyZoom(zoom + (zoom >= 1.5 ? 0.25 : 0.15))}
-                        disabled={zoom >= 3.99}
+                        onClick={() => applyZoom(zoom + (zoom < 0.5 ? 0.1 : zoom >= 1.5 ? 0.25 : 0.15))}
+                        disabled={zoom >= 4.99}
                         className="w-6 h-6 sm:w-[24px] sm:h-[26px] flex items-center justify-center hover:bg-slate-200/70 rounded text-slate-700 transition-colors disabled:opacity-35 touch-manipulation cursor-pointer"
                         title="Zoom In (+)"
                         aria-label="Zoom In"
@@ -6015,7 +6168,20 @@ export default function PassportPhotoMaker() {
                       </button>
                     </div>
 
-                    {(step === 'edit' || step === 'print') && (
+                    {step === 'edit' && !isTouchupFullView && (
+                      <button
+                        type="button"
+                        onClick={openTouchupFullView}
+                        className="h-7 sm:h-[28px] px-1.5 sm:px-2 rounded-md text-[10.5px] sm:text-[11px] font-semibold bg-slate-50 hover:bg-orange-50 text-slate-700 hover:text-[#EA580C] border border-slate-200 hover:border-[#F97316]/40 flex items-center justify-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                        title="Optional: Open Touchup in Full View"
+                        aria-label="Open Touchup in Full View"
+                      >
+                        <Expand className="w-3.5 h-3.5 text-[#F97316] shrink-0" />
+                        <span className="hidden min-[440px]:inline">Full View</span>
+                      </button>
+                    )}
+
+                    {(step === 'edit' || step === 'print') && !isTouchupFullView && (
                       <div className="flex items-center gap-1 shrink-0">
                         <button
                           type="button"
@@ -6127,7 +6293,7 @@ export default function PassportPhotoMaker() {
                   )}
                 </div>
 
-                {(step === 'edit' || step === 'print') && (
+                {(step === 'edit' || step === 'print') && !isTouchupFullView && (
                   <div className="w-full min-w-0 flex flex-wrap items-center justify-between gap-1 sm:gap-1.5">
                     <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
                       {step === 'edit' && (
@@ -6311,19 +6477,21 @@ export default function PassportPhotoMaker() {
               </div>
 
               {/* Preview Stage with Left Back Button and Right Next Button */}
-              <div className="flex items-stretch gap-1.5 sm:gap-2 flex-1">
-                <button
-                  type="button"
-                  onClick={handleStudioBack}
-                  className="self-center flex flex-col items-center justify-center gap-0.5 w-10 sm:w-[54px] py-2.5 sm:py-3 px-1 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:border-slate-300 text-slate-700 hover:text-[#0F172A] transition-all shrink-0 cursor-pointer shadow-xs"
-                  title={activeStudioStep === 1 ? 'Cancel and return to upload' : 'Go to previous step'}
-                  aria-label={activeStudioStep === 1 ? 'Cancel' : 'Back'}
-                >
-                  <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                  <span className="text-[10px] font-bold leading-tight whitespace-nowrap">
-                    {activeStudioStep === 1 ? 'Cancel' : 'Back'}
-                  </span>
-                </button>
+              <div className="flex items-stretch gap-1.5 sm:gap-2 flex-1 min-h-0">
+                {!isTouchupFullView && (
+                  <button
+                    type="button"
+                    onClick={handleStudioBack}
+                    className="self-center flex flex-col items-center justify-center gap-0.5 w-10 sm:w-[54px] py-2.5 sm:py-3 px-1 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:border-slate-300 text-slate-700 hover:text-[#0F172A] transition-all shrink-0 cursor-pointer shadow-xs"
+                    title={activeStudioStep === 1 ? 'Cancel and return to upload' : 'Go to previous step'}
+                    aria-label={activeStudioStep === 1 ? 'Cancel' : 'Back'}
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                    <span className="text-[10px] font-bold leading-tight whitespace-nowrap">
+                      {activeStudioStep === 1 ? 'Cancel' : 'Back'}
+                    </span>
+                  </button>
+                )}
 
                 {/* Neutral Slate Studio Stage (supports 2-finger pinch/pan & Ctrl+wheel zoom) */}
                 <div
@@ -6335,7 +6503,11 @@ export default function PassportPhotoMaker() {
                     applyZoom(zoom > 1.35 ? 1 : 2, e.clientX, e.clientY);
                   }}
                   style={{ touchAction: isManualMode ? 'none' : 'pan-x pan-y' }}
-                  className="flex-1 min-w-0 h-[27dvh] min-h-[190px] max-h-[250px] sm:h-[290px] sm:max-h-[310px] lg:h-[325px] lg:min-h-[300px] lg:max-h-[340px] overflow-auto p-2 sm:p-3 bg-[#F1F5F9] border border-slate-200/80 rounded-lg overscroll-contain"
+                  className={
+                    isTouchupFullView
+                      ? 'flex-1 min-w-0 min-h-0 overflow-auto p-2 sm:p-4 bg-[#1e293b] border border-slate-700/80 rounded-xl overscroll-contain'
+                      : 'flex-1 min-w-0 h-[27dvh] min-h-[190px] max-h-[250px] sm:h-[290px] sm:max-h-[310px] lg:h-[325px] lg:min-h-[300px] lg:max-h-[340px] overflow-auto p-2 sm:p-3 bg-[#F1F5F9] border border-slate-200/80 rounded-lg overscroll-contain'
+                  }
                 >
                   <div className="min-h-full flex items-center justify-center m-auto w-max min-w-full">
                   
@@ -6689,30 +6861,128 @@ export default function PassportPhotoMaker() {
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleStudioNext}
-                  disabled={isStudioNextDisabled}
-                  className="self-center flex flex-col items-center justify-center gap-0.5 w-10 sm:w-[54px] py-2.5 sm:py-3 px-1 rounded-xl bg-[#F97316] hover:bg-[#EA580C] active:bg-[#C2410C] text-white transition-all shrink-0 cursor-pointer shadow-sm disabled:opacity-45 disabled:cursor-not-allowed"
-                  title={studioNextTitle}
-                  aria-label={studioNextTitle}
-                >
-                  {activeStudioStep === 5 ? (
-                    <Download className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                  ) : (
-                    <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                  )}
-                  <span className="text-[10px] font-bold leading-tight whitespace-nowrap">
-                    {activeStudioStep === 5 ? (paperSize.id === 'single' ? 'Save' : 'Export') : 'Next'}
-                  </span>
-                </button>
+                {!isTouchupFullView && (
+                  <button
+                    type="button"
+                    onClick={handleStudioNext}
+                    disabled={isStudioNextDisabled}
+                    className="self-center flex flex-col items-center justify-center gap-0.5 w-10 sm:w-[54px] py-2.5 sm:py-3 px-1 rounded-xl bg-[#F97316] hover:bg-[#EA580C] active:bg-[#C2410C] text-white transition-all shrink-0 cursor-pointer shadow-sm disabled:opacity-45 disabled:cursor-not-allowed"
+                    title={studioNextTitle}
+                    aria-label={studioNextTitle}
+                  >
+                    {activeStudioStep === 5 ? (
+                      <Download className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                    ) : (
+                      <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                    )}
+                    <span className="text-[10px] font-bold leading-tight whitespace-nowrap">
+                      {activeStudioStep === 5 ? (paperSize.id === 'single' ? 'Save' : 'Export') : 'Next'}
+                    </span>
+                  </button>
+                )}
               </div>
+
+              {/* Compact Bottom Touchup Toolbar inside Full View */}
+              {isTouchupFullView && (
+                <div className="shrink-0 rounded-xl bg-white/95 border border-slate-200/80 px-2.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-sm" data-touchup-keep-open="true">
+                  <div className="flex items-center gap-1 overflow-x-auto pb-0.5 sm:pb-0">
+                    {processedSuit && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTouchupTarget((t) => {
+                            const next = t === 'photo' ? 'suit' : 'photo';
+                            if (next === 'suit' && touchupTool !== 'erase' && touchupTool !== 'restore') {
+                              setTouchupTool('erase');
+                              setBrushMode('erase');
+                            }
+                            return next;
+                          });
+                        }}
+                        className={`px-2 py-1.5 rounded-lg border text-[11px] font-semibold flex items-center gap-1 shrink-0 cursor-pointer ${
+                          touchupTarget === 'suit'
+                            ? 'bg-orange-50 border-[#F97316] text-[#EA580C]'
+                            : 'bg-slate-50 border-slate-200 text-slate-700'
+                        }`}
+                      >
+                        <Shirt className="w-3.5 h-3.5" />
+                        <span>{touchupTarget === 'suit' ? 'Suit' : 'Photo'}</span>
+                      </button>
+                    )}
+                    {(
+                      [
+                        { id: 'erase', label: 'Erase', icon: Eraser, suitSupported: true },
+                        { id: 'restore', label: 'Restore', icon: Paintbrush, suitSupported: true },
+                        { id: 'magic-erase', label: 'Magic', icon: Wand2, suitSupported: false },
+                        { id: 'smooth', label: 'Smooth', icon: Droplets, suitSupported: false },
+                        { id: 'dehalo', label: 'Clean', icon: Sparkles, suitSupported: false },
+                        { id: 'acne-remove', label: 'Acne', icon: CircleDot, suitSupported: false },
+                        { id: 'retouch', label: 'Skin', icon: Sun, suitSupported: false },
+                        { id: 'skin-glow', label: 'Glow', icon: Smile, suitSupported: false },
+                      ] as const
+                    ).map((tool) => {
+                      const Icon = tool.icon;
+                      const active = touchupTool === tool.id;
+                      return (
+                        <button
+                          key={tool.id}
+                          type="button"
+                          onClick={() => {
+                            setActiveEditTool('touchup');
+                            setIsManualMode(true);
+                            setTouchupTool(tool.id);
+                            if (tool.id === 'restore') setBrushMode('restore');
+                            else if (tool.id === 'erase') setBrushMode('erase');
+                            if (!tool.suitSupported && touchupTarget === 'suit') {
+                              setTouchupTarget('photo');
+                            }
+                          }}
+                          className={`px-2 py-1.5 rounded-lg border text-[11px] font-semibold flex items-center gap-1 shrink-0 transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-orange-50 border-[#F97316] text-[#EA580C]'
+                              : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                          }`}
+                        >
+                          <Icon className="w-3.5 h-3.5 shrink-0" />
+                          <span>{tool.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0 sm:pl-2 sm:border-l sm:border-slate-200">
+                    <span className="text-[11px] font-semibold text-slate-600 whitespace-nowrap">
+                      Size <strong className="text-[#EA580C] tabular-nums">{brushSize}px</strong>
+                    </span>
+                    <input
+                      type="range"
+                      min="5"
+                      max="100"
+                      value={brushSize}
+                      onChange={(e) => setBrushSize(Number(e.target.value))}
+                      className="flex-1 sm:w-28 accent-[#F97316] cursor-pointer"
+                      aria-label="Full view brush size"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowTouchupChecker((v) => !v)}
+                      className={`px-2 py-1 rounded-lg border text-[11px] font-semibold shrink-0 cursor-pointer ${
+                        showTouchupChecker
+                          ? 'bg-slate-800 text-white border-slate-800'
+                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                      }`}
+                      title="Toggle transparent checker background"
+                    >
+                      <Grid className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* Round Shape Brush / Magic Target Cursor Overlay for Desktop & Mobile Touch (fixed viewport, unaffected by zoom/scroll) */}
               {step === 'edit' && isManualMode && touchupCursor && (
                 touchupTool === 'magic-erase' && touchupTarget === 'photo' ? (
                   <div
-                    className="pointer-events-none fixed z-50 w-6 h-6 -translate-x-1/2 -translate-y-1/2 select-none"
+                    className="pointer-events-none fixed z-[130] w-6 h-6 -translate-x-1/2 -translate-y-1/2 select-none"
                     style={{
                       left: `${touchupCursor.x}px`,
                       top: `${touchupCursor.y}px`,
@@ -6724,7 +6994,7 @@ export default function PassportPhotoMaker() {
                   </div>
                 ) : (
                   <div
-                    className="pointer-events-none fixed z-50 rounded-full -translate-x-1/2 -translate-y-1/2 select-none transition-transform duration-75"
+                    className="pointer-events-none fixed z-[130] rounded-full -translate-x-1/2 -translate-y-1/2 select-none transition-transform duration-75"
                     style={{
                       left: `${touchupCursor.x}px`,
                       top: `${touchupCursor.y}px`,
