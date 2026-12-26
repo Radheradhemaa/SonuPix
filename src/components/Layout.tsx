@@ -10,7 +10,6 @@ import {
   Home as HomeIcon,
   Image as ImageIcon,
   FileText,
-  QrCode,
 } from 'lucide-react';
 import { Helmet } from 'react-helmet-async';
 import { tools } from '../data/tools';
@@ -22,6 +21,7 @@ import { useFocusMode } from '../contexts/FocusModeContext';
 
 export interface LayoutOutletContext {
   openSidebar: () => void;
+  openSidebarCategory: (category: 'image' | 'pdf') => void;
   isDark: boolean;
   toggleTheme: () => void;
   isFreshToolWindow: boolean;
@@ -121,7 +121,6 @@ export default function Layout() {
 
   const imageTools = useMemo(() => tools.filter((t) => t.c === 'image'), []);
   const pdfTools = useMemo(() => tools.filter((t) => t.c === 'pdf'), []);
-  const qrTool = useMemo(() => tools.find((t) => t.id === 'qr-code-generator'), []);
 
   const filteredImageTools = useMemo(() => {
     const q = sidebarFilter.trim().toLowerCase();
@@ -139,13 +138,6 @@ export default function Layout() {
     );
   }, [sidebarFilter, pdfTools]);
 
-  const showQrInSidebar = useMemo(() => {
-    if (!qrTool) return false;
-    const q = sidebarFilter.trim().toLowerCase();
-    if (!q) return true;
-    return qrTool.n.toLowerCase().includes(q) || qrTool.d.toLowerCase().includes(q);
-  }, [sidebarFilter, qrTool]);
-
   const organizationSchema = {
     '@context': 'https://schema.org',
     '@type': 'Organization',
@@ -157,6 +149,13 @@ export default function Layout() {
   const outletContext: LayoutOutletContext = {
     openSidebar: () => {
       setIsImageMenuExpanded(true);
+      setIsPdfMenuExpanded(true);
+      setIsSidebarOpen(true);
+    },
+    openSidebarCategory: (category: 'image' | 'pdf') => {
+      setSidebarFilter('');
+      setIsImageMenuExpanded(category === 'image');
+      setIsPdfMenuExpanded(category === 'pdf');
       setIsSidebarOpen(true);
     },
     isDark,
@@ -169,26 +168,26 @@ export default function Layout() {
       <div className="p-2 space-y-0.5 flex-1 overflow-y-auto">
         <Link
           to="/"
-          className={`flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+          className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap ${
             isHomeRoute
               ? 'bg-accent/10 text-accent'
               : 'text-text-secondary hover:bg-bg-secondary hover:text-text-primary'
           }`}
         >
-          <HomeIcon className="w-3.5 h-3.5 shrink-0" />
+          <HomeIcon className="w-4 h-4 shrink-0" />
           <span>Home</span>
         </Link>
 
         {/* Quick Filter */}
         <div className="relative px-0.5 pt-1 pb-1">
-          <Search className="w-3 h-3 text-text-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-3.5 h-3.5 text-text-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={sidebarFilter}
             onChange={(e) => setSidebarFilter(e.target.value)}
             placeholder="Filter tools..."
             aria-label="Filter tools"
-            className="w-full h-7.5 pl-7 pr-6 rounded-md bg-bg border border-border text-[11px] text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-accent/40 focus:border-accent"
+            className="w-full h-8.5 pl-8 pr-6 rounded-md bg-bg border border-border text-[13px] text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-accent/40 focus:border-accent"
           />
           {sidebarFilter && (
             <button
@@ -197,27 +196,10 @@ export default function Layout() {
               aria-label="Clear filter"
               className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-text-muted hover:text-text-primary"
             >
-              <X className="w-3 h-3" />
+              <X className="w-3.5 h-3.5" />
             </button>
           )}
         </div>
-
-        {/* Direct QR Code Generator Link */}
-        {qrTool && showQrInSidebar && (
-          <Link
-            to={`/${qrTool.id}`}
-            onPointerEnter={() => prefetchToolChunk(qrTool.id, qrTool.c)}
-            onTouchStart={() => prefetchToolChunk(qrTool.id, qrTool.c)}
-            className={`flex items-center gap-2 px-2.5 py-2 rounded-lg text-[13px] font-semibold transition-colors whitespace-nowrap ${
-              currentTool?.id === qrTool.id
-                ? 'bg-accent text-white'
-                : 'text-text-secondary hover:bg-bg-secondary hover:text-text-primary'
-            }`}
-          >
-            <QrCode className={`w-3.5 h-3.5 shrink-0 ${currentTool?.id === qrTool.id ? 'text-white' : 'text-emerald-600 dark:text-emerald-400'}`} />
-            <span className="truncate">{qrTool.n}</span>
-          </Link>
-        )}
 
         {/* Collapsible Vertical Image Tools Menu */}
         <div className="pt-0.5">
@@ -225,22 +207,22 @@ export default function Layout() {
             type="button"
             onClick={() => setIsImageMenuExpanded((prev) => !prev)}
             aria-expanded={isImageMenuExpanded || Boolean(sidebarFilter)}
-            className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+            className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-sm font-bold transition-colors cursor-pointer whitespace-nowrap ${
               currentTool?.c === 'image'
                 ? 'bg-bg-secondary text-text-primary'
                 : 'text-text-secondary hover:bg-bg-secondary hover:text-text-primary'
             }`}
           >
             <span className="flex items-center gap-2 min-w-0">
-              <ImageIcon className="w-3.5 h-3.5 text-accent shrink-0" />
+              <ImageIcon className="w-4 h-4 text-accent shrink-0" />
               <span className="truncate">Image Tools</span>
             </span>
             <span className="flex items-center gap-1 shrink-0">
-              <span className="font-mono tabular-nums text-[10px] font-semibold text-text-muted">
+              <span className="font-mono tabular-nums text-[11px] font-semibold text-text-muted">
                 {filteredImageTools.length}
               </span>
               <ChevronDown
-                className={`w-3.5 h-3.5 text-text-muted transition-transform duration-200 ${
+                className={`w-4 h-4 text-text-muted transition-transform duration-200 ${
                   isImageMenuExpanded || sidebarFilter ? 'rotate-180' : ''
                 }`}
               />
@@ -258,14 +240,14 @@ export default function Layout() {
                       to={`/${tool.id}`}
                       onPointerEnter={() => prefetchToolChunk(tool.id, tool.c)}
                       onTouchStart={() => prefetchToolChunk(tool.id, tool.c)}
-                      className={`flex items-center gap-2 px-2 py-1 rounded-md text-xs transition-colors min-h-[30px] ${
+                      className={`flex items-center gap-2.5 px-2 py-1.5 rounded-md text-[13.5px] leading-snug transition-colors min-h-[34px] ${
                         isActive
                           ? 'bg-accent text-white font-semibold'
                           : 'text-text-secondary hover:bg-bg-secondary hover:text-text-primary font-medium'
                       }`}
                     >
                       <span
-                        className={`w-5.5 h-5.5 rounded flex items-center justify-center text-[11px] shrink-0 ${
+                        className={`w-6 h-6 rounded flex items-center justify-center text-[13px] shrink-0 ${
                           isActive ? 'bg-white/20' : 'bg-bg-secondary dark:bg-bg'
                         }`}
                       >
@@ -276,7 +258,7 @@ export default function Layout() {
                   );
                 })
               ) : (
-                <div className="px-2 py-2 text-[11px] text-text-muted text-center">
+                <div className="px-2 py-2 text-xs text-text-muted text-center">
                   No matching image tools.
                 </div>
               )}
@@ -290,22 +272,22 @@ export default function Layout() {
             type="button"
             onClick={() => setIsPdfMenuExpanded((prev) => !prev)}
             aria-expanded={isPdfMenuExpanded || Boolean(sidebarFilter)}
-            className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-[13px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+            className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-sm font-bold transition-colors cursor-pointer whitespace-nowrap ${
               currentTool?.c === 'pdf'
                 ? 'bg-bg-secondary text-text-primary'
                 : 'text-text-secondary hover:bg-bg-secondary hover:text-text-primary'
             }`}
           >
             <span className="flex items-center gap-2 min-w-0">
-              <FileText className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+              <FileText className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
               <span className="truncate">PDF Tools</span>
             </span>
             <span className="flex items-center gap-1 shrink-0">
-              <span className="font-mono tabular-nums text-[10px] font-semibold text-text-muted">
+              <span className="font-mono tabular-nums text-[11px] font-semibold text-text-muted">
                 {filteredPdfTools.length}
               </span>
               <ChevronDown
-                className={`w-3.5 h-3.5 text-text-muted transition-transform duration-200 ${
+                className={`w-4 h-4 text-text-muted transition-transform duration-200 ${
                   isPdfMenuExpanded || sidebarFilter ? 'rotate-180' : ''
                 }`}
               />
@@ -323,14 +305,14 @@ export default function Layout() {
                       to={`/${tool.id}`}
                       onPointerEnter={() => prefetchToolChunk(tool.id, tool.c)}
                       onTouchStart={() => prefetchToolChunk(tool.id, tool.c)}
-                      className={`flex items-center gap-2 px-2 py-1 rounded-md text-xs transition-colors min-h-[30px] ${
+                      className={`flex items-center gap-2.5 px-2 py-1.5 rounded-md text-[13.5px] leading-snug transition-colors min-h-[34px] ${
                         isActive
                           ? 'bg-accent text-white font-semibold'
                           : 'text-text-secondary hover:bg-bg-secondary hover:text-text-primary font-medium'
                       }`}
                     >
                       <span
-                        className={`w-5.5 h-5.5 rounded flex items-center justify-center text-[11px] shrink-0 ${
+                        className={`w-6 h-6 rounded flex items-center justify-center text-[13px] shrink-0 ${
                           isActive ? 'bg-white/20' : 'bg-bg-secondary dark:bg-bg'
                         }`}
                       >
@@ -341,7 +323,7 @@ export default function Layout() {
                   );
                 })
               ) : (
-                <div className="px-2 py-2 text-[11px] text-text-muted text-center">
+                <div className="px-2 py-2 text-xs text-text-muted text-center">
                   No matching PDF tools.
                 </div>
               )}
@@ -484,11 +466,11 @@ export default function Layout() {
       <div className="flex-1 flex min-w-0">
         {/* Desktop Sticky Left Rail */}
         <aside
-          aria-label="Image Tools navigation"
+          aria-label="Tools navigation"
           className={
             isFreshToolWindow
               ? 'hidden'
-              : 'hidden lg:flex flex-col w-[220px] shrink-0 bg-surface border-r border-border sticky top-12 h-[calc(100vh-3rem)]'
+              : 'hidden lg:flex flex-col w-[256px] shrink-0 bg-surface border-r border-border sticky top-12 h-[calc(100vh-3rem)]'
           }
         >
           {SidebarContent}
@@ -503,8 +485,8 @@ export default function Layout() {
               aria-hidden="true"
             />
             <aside
-              aria-label="Image Tools navigation"
-              className="relative w-[264px] max-w-[82vw] h-full bg-surface border-r border-border shadow-xl flex flex-col z-10"
+              aria-label="Tools navigation"
+              className="relative w-[282px] max-w-[85vw] h-full bg-surface border-r border-border shadow-xl flex flex-col z-10"
             >
               <div className="h-12 px-2.5 border-b border-border flex items-center justify-between shrink-0">
                 <Link to="/" onClick={() => setIsSidebarOpen(false)} className="flex items-center">

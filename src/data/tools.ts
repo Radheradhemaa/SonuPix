@@ -90,6 +90,6 @@ export const tools: ToolDefinition[] = [
   { id: 'pdf-page-size-converter', c: 'pdf', n: 'PDF Page Size Converter', d: 'Convert PDF pages to standardized A4, US Letter, Legal, A3, A5, or custom millimeter sizes with fit/fill scaling.', i: '📐', b: '#fef3c7' },
   { id: 'pdf-invoice-generator', c: 'pdf', n: 'PDF Invoice Generator', d: 'Create professional GST and tax invoices with custom logos, templates, multi-currency totals, and vector PDF export.', i: '🧾', b: '#fef3c7', popular: true },
 
-  // GENERATOR TOOL (only QR Code Generator requested)
-  { id: 'qr-code-generator', c: 'generator', n: 'QR Code Generator', d: 'Design QR codes in custom frames, dot shapes, brand logos, gradients, and multi-copy sheet printing.', i: '⬛', b: '#ecfdf5', popular: true },
+  // QR CODE GENERATOR (Image Tools category)
+  { id: 'qr-code-generator', c: 'image', n: 'QR Code Generator', d: 'Design QR codes in custom frames, dot shapes, brand logos, gradients, and multi-copy sheet printing.', i: '⬛', b: '#fff0eb', popular: true },
 ];
