@@ -1316,54 +1316,82 @@ export default function QrGenerator() {
       {/* Hidden Offscreen Canvas for Rendering */}
       <canvas ref={exportCanvasRef} className="hidden" />
 
-      {/* Settings Sidebar (Independently Scrollable) */}
-      <aside className="order-2 lg:order-2 w-full lg:w-[400px] xl:w-[440px] 2xl:w-[460px] lg:h-full max-h-[80dvh] lg:max-h-none min-h-0 shrink-0 bg-surface border-t lg:border-t-0 lg:border-l border-border flex flex-col z-10 shadow-xs overflow-hidden">
-        <div className="sidebar-header shrink-0 p-3.5 sm:p-4 border-b border-border flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-accent/10 border border-accent/20 flex items-center justify-center text-accent">
+      {/* Settings Sidebar (Independently Scrollable on Desktop, Full Natural Flow on Mobile) */}
+      <aside className="order-2 lg:order-2 w-full lg:w-[400px] xl:w-[440px] 2xl:w-[460px] h-auto overflow-visible lg:h-full lg:min-h-0 lg:overflow-hidden shrink-0 bg-surface border-t lg:border-t-0 lg:border-l border-border flex flex-col z-10 shadow-xs">
+        <div className="sidebar-header shrink-0 p-2.5 sm:p-3 border-b border-border flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-accent/10 border border-accent/20 flex items-center justify-center text-accent shrink-0">
               <QrCode className="w-4 h-4" />
             </div>
-            <div>
-              <h2 className="text-sm font-black tracking-tight">QR Code Designer</h2>
-              <p className="text-[10px] text-text-muted">Custom frames, shapes, logo & fast scan</p>
+            <div className="min-w-0">
+              <h2 className="text-sm font-black tracking-tight truncate">QR Code Designer</h2>
+              <p className="text-[10px] text-text-muted truncate">Custom frames, shapes, logo & fast scan</p>
             </div>
           </div>
-          <span className="text-[9px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold border border-emerald-500/20">
+          <span className="text-[9px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold border border-emerald-500/20 shrink-0">
             Designer Pro
           </span>
         </div>
 
-        {/* Sidebar Navigation Tabs */}
-        <div className="shrink-0 flex flex-wrap items-center gap-1.5 p-2 bg-bg-secondary/60 border-b border-border">
-          {[
-            { id: 'content', label: 'Content', icon: LinkIcon },
-            { id: 'security', label: 'Security', icon: Lock },
-            { id: 'frames', label: 'Frames', icon: LayoutTemplate },
-            { id: 'shapes', label: 'Shapes', icon: Shapes },
-            { id: 'colors', label: 'Colors', icon: Palette },
-            { id: 'logo', label: 'Logo', icon: ImageIcon },
-            { id: 'settings', label: 'Settings', icon: Sliders },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveSidebarTab(tab.id as any)}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
-                activeSidebarTab === tab.id
-                  ? 'bg-accent text-white shadow-xs'
-                  : 'text-text-secondary hover:text-text-primary hover:bg-surface'
-              }`}
-            >
-              <tab.icon className="w-3.5 h-3.5" />
-              <span>{tab.label}</span>
-              {tab.id === 'security' && isEncrypted && (
-                <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
-              )}
-            </button>
-          ))}
+        {/* Sidebar Navigation Tabs — Symmetric 2-Row Grid (All 7 Tabs Always Visible on Mobile & Desktop) */}
+        <div
+          role="tablist"
+          aria-label="QR Code Designer Options"
+          className="shrink-0 p-2 bg-bg-secondary/60 border-b border-border space-y-1.5"
+        >
+          <div className="grid grid-cols-4 gap-1.5">
+            {[
+              { id: 'content', label: 'Content', icon: LinkIcon },
+              { id: 'security', label: 'Security', icon: Lock },
+              { id: 'frames', label: 'Frames', icon: LayoutTemplate },
+              { id: 'shapes', label: 'Shapes', icon: Shapes },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={activeSidebarTab === tab.id}
+                onClick={() => setActiveSidebarTab(tab.id as any)}
+                className={`relative w-full min-w-0 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-2 py-1.5 rounded-lg text-[10px] sm:text-xs font-bold leading-tight whitespace-nowrap transition-all cursor-pointer ${
+                  activeSidebarTab === tab.id
+                    ? 'bg-accent text-white shadow-xs'
+                    : 'bg-surface/60 text-text-secondary hover:text-text-primary hover:bg-surface border border-border/50'
+                }`}
+              >
+                <tab.icon className="w-3.5 h-3.5 shrink-0" />
+                <span>{tab.label}</span>
+                {tab.id === 'security' && isEncrypted && (
+                  <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-amber-400 animate-pulse absolute top-1 right-1 sm:static sm:shrink-0" />
+                )}
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-3 gap-1.5">
+            {[
+              { id: 'colors', label: 'Colors', icon: Palette },
+              { id: 'logo', label: 'Logo', icon: ImageIcon },
+              { id: 'settings', label: 'Settings', icon: Sliders },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={activeSidebarTab === tab.id}
+                onClick={() => setActiveSidebarTab(tab.id as any)}
+                className={`w-full min-w-0 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 sm:px-2 py-1.5 rounded-lg text-[10px] sm:text-xs font-bold leading-tight whitespace-nowrap transition-all cursor-pointer ${
+                  activeSidebarTab === tab.id
+                    ? 'bg-accent text-white shadow-xs'
+                    : 'bg-surface/60 text-text-secondary hover:text-text-primary hover:bg-surface border border-border/50'
+                }`}
+              >
+                <tab.icon className="w-3.5 h-3.5 shrink-0" />
+                <span>{tab.label}</span>
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div className="sidebar-content flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-5 space-y-5">
+        <div className="sidebar-content flex-none lg:flex-1 overflow-visible lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain p-3 sm:p-4 space-y-4">
           {/* Fast Scan Optimizer Banner */}
           <div className="p-3 rounded-2xl bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-blue-500/10 border border-emerald-500/25 relative overflow-hidden">
             <div className="flex items-center justify-between gap-2">
@@ -1808,7 +1836,11 @@ export default function QrGenerator() {
 
           {/* TAB 3: SHAPES & STYLES */}
           {activeSidebarTab === 'shapes' && (
-            <div className="space-y-5">
+            <div className="space-y-4">
+              <h3 className="font-black text-[10px] uppercase tracking-widest flex items-center gap-2 text-text-muted">
+                <Shapes className="w-4 h-4 text-accent" /> Shapes &amp; Dot Styles
+              </h3>
+
               {/* Overall QR Code Shape */}
               <div>
                 <label className="fl mb-2">Overall QR Shape</label>
@@ -1816,25 +1848,25 @@ export default function QrGenerator() {
                   <button
                     type="button"
                     onClick={() => setQrShape('square')}
-                    className={`py-2 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                    className={`py-2 px-2.5 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
                       qrShape === 'square'
                         ? 'bg-accent text-white border-accent shadow-xs'
                         : 'border-border bg-surface text-text-secondary hover:bg-bg-secondary'
                     }`}
                   >
-                    <div className="w-3.5 h-3.5 border border-current rounded-xs" />
+                    <div className="w-3.5 h-3.5 border border-current rounded-xs shrink-0" />
                     Square Shape
                   </button>
                   <button
                     type="button"
                     onClick={() => setQrShape('circle')}
-                    className={`py-2 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                    className={`py-2 px-2.5 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
                       qrShape === 'circle'
                         ? 'bg-accent text-white border-accent shadow-xs'
                         : 'border-border bg-surface text-text-secondary hover:bg-bg-secondary'
                     }`}
                   >
-                    <div className="w-3.5 h-3.5 border border-current rounded-full" />
+                    <div className="w-3.5 h-3.5 border border-current rounded-full shrink-0" />
                     Circle Mask
                   </button>
                 </div>
@@ -1843,7 +1875,7 @@ export default function QrGenerator() {
               {/* Body Dots Pattern */}
               <div>
                 <label className="fl mb-2">Body Dots Pattern</label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
                   {[
                     { id: 'square', label: 'Square' },
                     { id: 'dots', label: 'Dots' },
@@ -1856,7 +1888,7 @@ export default function QrGenerator() {
                       key={dot.id}
                       type="button"
                       onClick={() => setDotsType(dot.id as DotType)}
-                      className={`py-2 px-2 rounded-xl border text-[11px] font-bold transition-all text-center cursor-pointer ${
+                      className={`py-2 px-1.5 sm:px-2 rounded-xl border text-[11px] font-bold transition-all text-center cursor-pointer ${
                         dotsType === dot.id
                           ? 'bg-accent text-white border-accent shadow-xs'
                           : 'border-border bg-surface text-text-secondary hover:border-accent/40'
@@ -1871,7 +1903,7 @@ export default function QrGenerator() {
               {/* Corner Eye Outer Frame */}
               <div>
                 <label className="fl mb-2">Corner Eyes Outer Frame</label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
                   {[
                     { id: 'square', label: 'Square' },
                     { id: 'extra-rounded', label: 'Rounded' },
@@ -1881,7 +1913,7 @@ export default function QrGenerator() {
                       key={sq.id}
                       type="button"
                       onClick={() => setCornersSquareType(sq.id as CornerSquareType)}
-                      className={`py-2 px-2 rounded-xl border text-[11px] font-bold transition-all text-center cursor-pointer ${
+                      className={`py-2 px-1.5 sm:px-2 rounded-xl border text-[11px] font-bold transition-all text-center cursor-pointer ${
                         cornersSquareType === sq.id
                           ? 'bg-accent text-white border-accent shadow-xs'
                           : 'border-border bg-surface text-text-secondary hover:border-accent/40'
@@ -1919,9 +1951,9 @@ export default function QrGenerator() {
 
               {/* Custom Eye Colors */}
               <div className="p-3 bg-bg-secondary/40 rounded-xl border border-border space-y-2.5">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <label className="text-xs font-bold text-text-secondary">Custom Eye (Anchor) Color</label>
-                  <label className="flex items-center gap-1 text-[11px] font-bold text-accent cursor-pointer">
+                  <label className="flex items-center gap-1 text-[11px] font-bold text-accent cursor-pointer shrink-0">
                     <input
                       type="checkbox"
                       checked={customEyeColor}
@@ -1937,13 +1969,13 @@ export default function QrGenerator() {
                       type="color"
                       value={eyeColor.startsWith('#') ? eyeColor : '#1d4ed8'}
                       onChange={(e) => setEyeColor(e.target.value)}
-                      className="w-9 h-9 p-0.5 rounded-lg border border-border cursor-pointer bg-surface"
+                      className="w-9 h-9 p-0.5 rounded-lg border border-border cursor-pointer bg-surface shrink-0"
                     />
                     <input
                       type="text"
                       value={eyeColor}
                       onChange={(e) => setEyeColor(e.target.value)}
-                      className="fi text-xs font-mono py-1 flex-1"
+                      className="fi text-xs font-mono py-1 flex-1 min-w-0"
                       placeholder="#1d4ed8"
                     />
                   </div>
@@ -2218,7 +2250,7 @@ export default function QrGenerator() {
               {/* Preset Popular Brand Logos (1-Click) */}
               <div>
                 <label className="fl mb-2">Or Choose Popular Preset Icon</label>
-                <div className="grid grid-cols-5 gap-2">
+                <div className="grid grid-cols-4 sm:grid-cols-5 gap-1.5 sm:gap-2">
                   {PRESET_LOGOS.map((plogo) => (
                     <button
                       key={plogo.id}
@@ -2312,7 +2344,7 @@ export default function QrGenerator() {
                 </div>
 
                 {includeMargin && (
-                  <div className="flex items-center gap-1.5 pt-1">
+                  <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 pt-1">
                     {[
                       { label: 'Standard (4)', val: 4 },
                       { label: 'Compact (2)', val: 2 },
@@ -2337,8 +2369,8 @@ export default function QrGenerator() {
         </div>
 
         {/* Sidebar Bottom Actions (Download & Print) */}
-        <div className="sidebar-actions shrink-0 p-3.5 sm:p-4 border-t border-border bg-surface flex flex-col gap-2">
-          <div className="flex gap-2">
+        <div className="sidebar-actions shrink-0 p-2.5 sm:p-3 border-t border-border bg-surface flex flex-col gap-1.5">
+          <div className="flex gap-1.5">
             {(["png", "svg", "jpeg"] as const).map((fmt) => (
               <button 
                 key={fmt}
@@ -2353,22 +2385,22 @@ export default function QrGenerator() {
           </div>
           <button 
             onClick={handleDownloadQr} 
-            className="btn bp gap-2 w-full py-3 text-xs font-black uppercase tracking-widest shadow-lg shadow-accent/20 cursor-pointer"
+            className="btn bp gap-2 w-full py-2.5 text-xs font-black uppercase tracking-widest shadow-lg shadow-accent/20 cursor-pointer"
           >
             <Download className="w-4 h-4" /> Download QR Code ({downloadFormat.toUpperCase()})
           </button>
           <button
             type="button"
             onClick={handleOpenPrintSheet}
-            className="btn bg-accent/10 hover:bg-accent/20 text-accent border border-accent/30 gap-2 w-full py-2.5 text-xs font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center"
+            className="btn bg-accent/10 hover:bg-accent/20 text-accent border border-accent/30 gap-2 w-full py-2 text-xs font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center"
           >
             <Printer className="w-4 h-4" /> Print Multiple Copies / Sheet
           </button>
         </div>
       </aside>
 
-      {/* Main Preview Area (Independently & Fully Scrollable) */}
-      <main className="order-1 lg:order-1 flex-1 min-w-0 min-h-0 lg:h-full max-h-[65dvh] lg:max-h-none bg-bg-secondary/40 flex flex-col overflow-hidden">
+      {/* Main Preview Area (Independently & Fully Scrollable on Desktop) */}
+      <main className="order-1 lg:order-1 flex-1 min-w-0 min-h-0 lg:h-full max-h-[58dvh] lg:max-h-none bg-bg-secondary/40 flex flex-col overflow-hidden">
         <div className="sidebar-content flex-1 min-h-0 w-full p-3 sm:p-4 lg:p-5 flex flex-col gap-3.5 overflow-y-auto overflow-x-auto overscroll-contain">
           
           {/* Top Dedicated Toolbar (Positioned naturally in flow - NEVER overlaps QR Code or frame text) */}
