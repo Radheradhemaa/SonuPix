@@ -29,50 +29,14 @@ function safeJsonLd(data) {
   return JSON.stringify(data).replace(/</g, '\\u003c');
 }
 
-function renderToolCardsGrid(toolItems) {
-  return `<div class="spx-ssr-grid">${toolItems
-    .map(
-      (t, idx) =>
-        `<a class="spx-ssr-card" href="/${t.id}"><div class="spx-ssr-card-top"><span class="spx-ssr-ico">${escapeHtml(t.i || '🖼️')}</span><span class="spx-ssr-rk">#${idx + 1}</span></div><h3>${escapeHtml(t.n)}</h3><p>${escapeHtml(t.d)}</p></a>`
-    )
-    .join('')}</div>`;
+function renderNoscriptToolList(toolItems) {
+  return `<noscript><nav aria-label="Tools"><ul>${toolItems
+    .map((t) => `<li><a href="/${t.id}">${escapeHtml(t.n)}</a> — ${escapeHtml(t.d)}</li>`)
+    .join('')}</ul></nav></noscript>`;
 }
 
-function renderShell({ heading, intro, breadcrumbs, bodyHtml }) {
-  const crumbHtml = breadcrumbs?.length
-    ? `<nav aria-label="Breadcrumb" style="font-size:12px;color:var(--spx-tm);margin-bottom:8px">${breadcrumbs
-        .map((b) =>
-          b.href
-            ? `<a style="color:var(--spx-t2);text-decoration:none" href="${b.href}">${escapeHtml(b.label)}</a>`
-            : `<span style="color:var(--spx-t1);font-weight:600">${escapeHtml(b.label)}</span>`
-        )
-        .join(' &rsaquo; ')}</nav>`
-    : '';
-
-  return `<div class="spx-ssr-wrap">
-    <header class="spx-ssr-hd"><div class="spx-ssr-hd-in">
-      <a class="spx-ssr-brand" href="/"><img src="/logo-header.webp" alt="SonuPix" height="36" style="height:36px;width:auto;display:block" /></a>
-      <nav class="spx-ssr-links" aria-label="Primary">
-        <a href="/">Image Tools</a>
-        <a href="/about">About</a>
-        <a href="/contact">Contact</a>
-      </nav>
-    </div></header>
-    <main class="spx-ssr-main">
-      <section class="spx-ssr-hero">${crumbHtml}<h1>${escapeHtml(heading)}</h1><p>${escapeHtml(intro)}</p></section>
-      ${bodyHtml}
-    </main>
-    <footer class="spx-ssr-ft">
-      <p style="margin:0 0 8px">&copy; ${new Date().getFullYear()} SonuPix. All rights reserved.</p>
-      <nav aria-label="Footer">
-        <a href="/about">About</a>
-        <a href="/contact">Contact</a>
-        <a href="/privacy">Privacy</a>
-        <a href="/terms">Terms</a>
-        <a href="/disclaimer">Disclaimer</a>
-      </nav>
-    </footer>
-  </div>`;
+function renderShell({ heading, intro, noscriptHtml = '' }) {
+  return `<div class="spx-app"><header class="spx-hd"><span class="spx-menu-sp" aria-hidden="true"><span class="spx-menu-bar"><i></i><i></i><i></i></span></span><img class="spx-logo-hd" src="/logo-header.webp" alt="SonuPix" width="132" height="44" fetchpriority="high" decoding="async" /></header><div class="spx-body"><aside class="spx-side" aria-hidden="true"><div class="spx-sk" style="height:34px;width:100%"></div><div class="spx-sk" style="height:34px;width:100%"></div><div class="spx-sk" style="height:28px;width:72%;margin-top:6px"></div><div class="spx-sk" style="height:30px;width:92%"></div><div class="spx-sk" style="height:30px;width:86%"></div><div class="spx-sk" style="height:30px;width:94%"></div><div class="spx-sk" style="height:30px;width:80%"></div><div class="spx-sk" style="height:30px;width:88%"></div><div class="spx-sk" style="height:28px;width:64%;margin-top:10px"></div><div class="spx-sk" style="height:30px;width:90%"></div><div class="spx-sk" style="height:30px;width:84%"></div><div class="spx-sk" style="height:30px;width:92%"></div></aside><main class="spx-main"><div class="spx-center"><div class="spx-logo-box"><img src="/pwa-icons/icon-512.png" alt="SonuPix" width="48" height="48" fetchpriority="high" decoding="async" /></div><h1 class="spx-title">${escapeHtml(heading)}</h1>${intro ? `<p class="spx-sub">${escapeHtml(intro)}</p>` : ''}<div class="spx-track" role="progressbar" aria-label="Loading"><div class="spx-bar"></div></div>${noscriptHtml}</div></main></div></div>`;
 }
 
 function buildHtmlPage({
@@ -177,9 +141,9 @@ let count = 0;
       ],
     },
     rootHtml: renderShell({
-      heading: 'SonuPix Image Studio',
-      intro: `${tools.length} focused image tools running directly in your browser. Fast, private, and installable as an app.`,
-      bodyHtml: renderToolCardsGrid(tools),
+      heading: 'SonuPix Tools Studio',
+      intro: '',
+      noscriptHtml: `${renderNoscriptToolList(tools)}<noscript><nav aria-label="Footer"><a href="/about">About</a> <a href="/contact">Contact</a> <a href="/privacy">Privacy</a> <a href="/terms">Terms</a> <a href="/disclaimer">Disclaimer</a></nav></noscript>`,
     }),
   });
   writeRouteHtml('index.html', homeHtml);
@@ -205,8 +169,7 @@ for (const page of staticPages) {
     rootHtml: renderShell({
       heading: page.title.replace(' – SonuPix', ''),
       intro: page.description,
-      breadcrumbs: [{ label: 'Image Tools', href: '/' }, { label: page.title.replace(' – SonuPix', '') }],
-      bodyHtml: '',
+      noscriptHtml: `<noscript><p><a href="/">Back to SonuPix Tools Studio</a></p></noscript>`,
     }),
   });
   writeRouteHtml(`${page.slug}.html`, html);
@@ -240,8 +203,7 @@ for (const tool of tools) {
     rootHtml: renderShell({
       heading: tool.n,
       intro: tool.d,
-      breadcrumbs: [{ label: 'Image Tools', href: '/' }, { label: tool.n }],
-      bodyHtml: `<div class="spx-ssr-ws" aria-hidden="true"><div class="spx-ssr-skel" style="width:36%;height:20px"></div><div class="spx-ssr-skel" style="width:68%"></div><div class="spx-ssr-skel" style="width:100%;height:170px;margin-top:18px"></div></div>`,
+      noscriptHtml: `<noscript><p><a href="/">All SonuPix Tools</a></p></noscript>`,
     }),
   });
   writeRouteHtml(`${tool.id}.html`, html);
@@ -260,8 +222,8 @@ for (const tool of tools) {
     schema: null,
     rootHtml: renderShell({
       heading: 'Page Not Found',
-      intro: 'The requested page could not be found. Choose an image tool from the homepage.',
-      bodyHtml: `<p><a href="/">Back to SonuPix Image Studio</a></p>`,
+      intro: 'The requested page could not be found. Choose a tool from the studio menu.',
+      noscriptHtml: `<noscript><p><a href="/">Back to SonuPix Tools Studio</a></p></noscript>`,
     }),
   });
   writeRouteHtml('404.html', notFoundHtml);

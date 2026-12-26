@@ -88,38 +88,43 @@
     }
     </script>
 
-    <!-- Instant Theme & Critical Shell Styles -->
+    <!-- Preload critical brand assets for instant paint -->
+    <link rel="preload" as="image" href="/logo-header.webp" fetchpriority="high" />
+    <link rel="preload" as="image" href="/pwa-icons/icon-512.png" fetchpriority="high" />
+
+    <!-- Instant Theme & Critical Shell Styles (matches Layout.tsx & Home.tsx) -->
     <script>
       (function(){try{var d=localStorage.getItem('sonupix-dk');if(d==='true'||(!d&&window.matchMedia('(prefers-color-scheme:dark)').matches)){document.documentElement.classList.add('dark');}}catch(e){}})();
     </script>
     <style id="spx-critical">
-      :root{--spx-bg:#f5f3ef;--spx-surface:#ffffff;--spx-bg2:#edeae3;--spx-t1:#18120e;--spx-t2:#5c5248;--spx-tm:#8f8377;--spx-ac:#e8501a;--spx-bd:#ddd8ce;--spx-ok:#059669}
+      :root{--spx-bg:#f5f3ef;--spx-surface:#ffffff;--spx-bg2:#edeae3;--spx-t1:#18120e;--spx-t2:#5c5248;--spx-tm:#8f8377;--spx-ac:#e8501a;--spx-bd:#ddd8ce}
       html.dark{--spx-bg:#100d0a;--spx-surface:#1a1612;--spx-bg2:#241f19;--spx-t1:#f5f3ef;--spx-t2:#b5a99c;--spx-tm:#7d7166;--spx-bd:#332c24}
       *,*::before,*::after{box-sizing:border-box}
       html,body{margin:0;padding:0;background:var(--spx-bg);color:var(--spx-t1);font-family:"Plus Jakarta Sans",ui-sans-serif,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
-      .spx-ssr-wrap{min-height:100vh;display:flex;flex-direction:column}
-      .spx-ssr-hd{position:sticky;top:0;z-index:70;background:var(--spx-surface);border-bottom:1px solid var(--spx-bd);height:56px;display:flex;align-items:center}
-      .spx-ssr-hd-in{width:100%;max-width:1440px;margin:0 auto;padding:0 16px;display:flex;align-items:center;justify-content:space-between;gap:16px}
-      .spx-ssr-brand{display:inline-flex;align-items:center;gap:6px;text-decoration:none}
-      .spx-ssr-links{display:flex;align-items:center;gap:14px;font-size:13px;font-weight:600}
-      .spx-ssr-links a{color:var(--spx-t2);text-decoration:none}
-      .spx-ssr-main{flex:1;width:100%;max-width:1440px;margin:0 auto;padding:20px 16px 40px}
-      .spx-ssr-hero{padding:8px 0 18px}
-      .spx-ssr-hero h1{margin:0 0 6px;font-size:clamp(22px,3vw,32px);font-weight:800;line-height:1.2;color:var(--spx-t1)}
-      .spx-ssr-hero p{margin:0;max-width:680px;font-size:14px;line-height:1.55;color:var(--spx-t2)}
-      .spx-ssr-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-      @media(min-width:768px){.spx-ssr-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}}
-      @media(min-width:1280px){.spx-ssr-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
-      .spx-ssr-card{display:flex;flex-direction:column;justify-content:space-between;background:var(--spx-surface);border:1px solid var(--spx-bd);border-radius:12px;padding:14px;text-decoration:none;color:inherit}
-      .spx-ssr-card-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
-      .spx-ssr-ico{width:36px;height:36px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-size:18px;background:var(--spx-bg2)}
-      .spx-ssr-rk{font-size:11px;font-weight:700;color:var(--spx-tm);font-variant-numeric:tabular-nums}
-      .spx-ssr-card h3{margin:0 0 4px;font-size:14px;font-weight:700;color:var(--spx-t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-      .spx-ssr-card p{margin:0;font-size:12px;line-height:1.4;color:var(--spx-t2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-      .spx-ssr-ws{background:var(--spx-surface);border:1px solid var(--spx-bd);border-radius:14px;padding:24px;min-height:260px;margin:12px 0 20px}
-      .spx-ssr-skel{height:14px;border-radius:8px;background:var(--spx-bg2);margin-bottom:12px}
-      .spx-ssr-ft{background:var(--spx-surface);border-top:1px solid var(--spx-bd);padding:18px 16px;text-align:center;font-size:12px;color:var(--spx-tm)}
-      .spx-ssr-ft a{color:var(--spx-t2);text-decoration:none;margin:0 8px}
+      .spx-app{min-height:100dvh;display:flex;flex-direction:column;background:var(--spx-bg)}
+      .spx-hd{position:sticky;top:0;z-index:70;height:48px;background:var(--spx-surface);border-bottom:1px solid var(--spx-bd);display:flex;align-items:center;padding:0 10px;gap:8px;flex-shrink:0}
+      @media(min-width:640px){.spx-hd{padding:0 16px}}
+      .spx-menu-sp{width:36px;height:36px;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center}
+      .spx-menu-bar{width:18px;height:14px;display:flex;flex-direction:column;justify-content:space-between}
+      .spx-menu-bar i{display:block;height:2px;border-radius:2px;background:var(--spx-t2);opacity:.65}
+      .spx-logo-hd{height:32px;width:auto;display:block;object-fit:contain}
+      @media(min-width:640px){.spx-logo-hd{height:36px}}
+      @media(min-width:1024px){.spx-menu-sp{display:none}}
+      .spx-body{flex:1;display:flex;min-width:0}
+      .spx-side{display:none;width:256px;flex-shrink:0;background:var(--spx-surface);border-right:1px solid var(--spx-bd);padding:10px 8px;flex-direction:column;gap:8px;height:calc(100vh - 48px);position:sticky;top:48px}
+      @media(min-width:1024px){.spx-side{display:flex}}
+      .spx-sk{border-radius:7px;background:var(--spx-bg2);opacity:.75}
+      .spx-main{flex:1;min-width:0;min-height:calc(100dvh - 48px);display:flex;align-items:center;justify-content:center;padding:40px 16px}
+      .spx-center{max-width:512px;width:100%;text-align:center;display:flex;flex-direction:column;align-items:center;gap:14px}
+      .spx-logo-box{width:64px;height:64px;border-radius:16px;background:#ffffff;border:1px solid var(--spx-bd);box-shadow:0 1px 2px rgba(0,0,0,.05);display:flex;align-items:center;justify-content:center;padding:8px}
+      .spx-logo-box img{width:48px;height:48px;object-fit:contain;display:block}
+      .spx-title{margin:0;font-size:24px;font-weight:800;letter-spacing:-0.025em;line-height:1.2;color:var(--spx-t1)}
+      @media(min-width:640px){.spx-title{font-size:30px}}
+      .spx-sub{margin:0;font-size:14px;line-height:1.5;color:var(--spx-t2);max-width:420px}
+      .spx-track{width:132px;height:3px;border-radius:999px;background:var(--spx-bg2);overflow:hidden;margin-top:4px;position:relative}
+      .spx-bar{position:absolute;inset:0 auto 0 0;width:44%;border-radius:999px;background:var(--spx-ac);animation:spx-slide 1.05s cubic-bezier(.4,0,.2,1) infinite}
+      @keyframes spx-slide{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
+      @media(prefers-reduced-motion:reduce){.spx-bar{animation:none;width:50%;transform:translateX(50%);opacity:.7}}
     </style>
 
     <!-- Fonts -->
@@ -139,7 +144,7 @@
     </noscript>
   </head>
   <body>
-    <div id="root"><!--SONUPIX_SSR_START--><div class="spx-ssr-wrap"><header class="spx-ssr-hd"><div class="spx-ssr-hd-in"><a class="spx-ssr-brand" href="/"><img src="/logo-header.webp" alt="SonuPix" height="36" style="height:36px;width:auto;display:block" /></a><nav class="spx-ssr-links" aria-label="Primary"><a href="/about">About</a><a href="/contact">Contact</a></nav></div></header><main class="spx-ssr-main"><div class="spx-ssr-ws" aria-hidden="true"><div class="spx-ssr-skel" style="width:42%;height:22px"></div><div class="spx-ssr-skel" style="width:76%"></div><div class="spx-ssr-skel" style="width:100%;height:140px;margin-top:18px"></div></div></main></div><!--SONUPIX_SSR_END--></div>
+    <div id="root"><!--SONUPIX_SSR_START--><div class="spx-app"><header class="spx-hd"><span class="spx-menu-sp" aria-hidden="true"><span class="spx-menu-bar"><i></i><i></i><i></i></span></span><img class="spx-logo-hd" src="/logo-header.webp" alt="SonuPix" width="132" height="44" fetchpriority="high" decoding="async" /></header><div class="spx-body"><aside class="spx-side" aria-hidden="true"><div class="spx-sk" style="height:34px;width:100%"></div><div class="spx-sk" style="height:34px;width:100%"></div><div class="spx-sk" style="height:28px;width:72%;margin-top:6px"></div><div class="spx-sk" style="height:30px;width:92%"></div><div class="spx-sk" style="height:30px;width:86%"></div><div class="spx-sk" style="height:30px;width:94%"></div><div class="spx-sk" style="height:30px;width:80%"></div><div class="spx-sk" style="height:30px;width:88%"></div><div class="spx-sk" style="height:28px;width:64%;margin-top:10px"></div><div class="spx-sk" style="height:30px;width:90%"></div><div class="spx-sk" style="height:30px;width:84%"></div><div class="spx-sk" style="height:30px;width:92%"></div></aside><main class="spx-main"><div class="spx-center"><div class="spx-logo-box"><img src="/pwa-icons/icon-512.png" alt="SonuPix" width="48" height="48" fetchpriority="high" decoding="async" /></div><h1 class="spx-title">SonuPix Tools Studio</h1><div class="spx-track" role="progressbar" aria-label="Loading"><div class="spx-bar"></div></div></div></main></div></div><!--SONUPIX_SSR_END--></div>
     <script type="module" src="/src/entry.tsx"></script>
   </body>
 </html>

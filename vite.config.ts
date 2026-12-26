@@ -50,6 +50,9 @@ export default defineConfig((): UserConfig => {
           ],
         },
         workbox: {
+          cleanupOutdatedCaches: true,
+          skipWaiting: true,
+          clientsClaim: true,
           globPatterns: ['**/*.{js,css,html,ico,png,webp,svg,woff2}'],
           globIgnores: ['**/models/**', '**/ort/**', '**/mediapipe/**', '**/models_cache/**', '**/blog-images/**'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
