@@ -877,7 +877,7 @@ export default function PrintSheetModal({
 
                 <div className="flex items-center gap-1 bg-bg-secondary rounded-lg p-0.5 border border-border">
                   <button
-                    onClick={() => setPreviewZoom(z => Math.max(0.5, z - 0.1))}
+                    onClick={() => setPreviewZoom(z => Math.max(0.1, Number((z - 0.1).toFixed(2))))}
                     className="p-1 text-text-muted hover:text-text-primary rounded"
                     title="Zoom Out"
                   >
@@ -887,7 +887,7 @@ export default function PrintSheetModal({
                     {Math.round(previewZoom * 100)}%
                   </span>
                   <button
-                    onClick={() => setPreviewZoom(z => Math.min(1.8, z + 0.1))}
+                    onClick={() => setPreviewZoom(z => Math.min(5, Number((z + 0.1).toFixed(2))))}
                     className="p-1 text-text-muted hover:text-text-primary rounded"
                     title="Zoom In"
                   >

@@ -567,7 +567,7 @@ export default function WordToPdfTool() {
                 <div className="flex items-center bg-bg-secondary border border-border rounded-lg p-0.5">
                   <button
                     type="button"
-                    onClick={() => setZoom((z) => Math.max(0.5, Math.round((z - 0.15) * 100) / 100))}
+                    onClick={() => setZoom((z) => Math.max(0.1, Math.round((z - (z <= 0.5 ? 0.1 : 0.15)) * 100) / 100))}
                     aria-label="Zoom out"
                     className="p-1.5 rounded-md hover:bg-surface text-text-primary transition-colors"
                   >
@@ -578,7 +578,7 @@ export default function WordToPdfTool() {
                   </span>
                   <button
                     type="button"
-                    onClick={() => setZoom((z) => Math.min(2.5, Math.round((z + 0.15) * 100) / 100))}
+                    onClick={() => setZoom((z) => Math.min(5, Math.round((z + (z < 0.5 ? 0.1 : 0.15)) * 100) / 100))}
                     aria-label="Zoom in"
                     className="p-1.5 rounded-md hover:bg-surface text-text-primary transition-colors"
                   >

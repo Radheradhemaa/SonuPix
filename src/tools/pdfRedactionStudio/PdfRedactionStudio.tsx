@@ -327,7 +327,7 @@ export default function PdfRedactionStudio() {
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault();
-        setZoom((z) => clamp(Number((z + (e.deltaY < 0 ? 0.2 : -0.2)).toFixed(2)), 0.5, 3.5));
+        setZoom((z) => clamp(Number((z + (e.deltaY < 0 ? (z < 0.5 ? 0.1 : 0.2) : -(z <= 0.5 ? 0.1 : 0.2))).toFixed(2)), 0.1, 5));
       }
     };
     vp.addEventListener('wheel', onWheel, { passive: false });
@@ -356,12 +356,12 @@ export default function PdfRedactionStudio() {
       }
       if (e.key === '+' || e.key === '=') {
         e.preventDefault();
-        setZoom((z) => clamp(Number((z + 0.25).toFixed(2)), 0.5, 3.5));
+        setZoom((z) => clamp(Number((z + (z < 0.5 ? 0.1 : 0.25)).toFixed(2)), 0.1, 5));
         return;
       }
       if (e.key === '-') {
         e.preventDefault();
-        setZoom((z) => clamp(Number((z - 0.25).toFixed(2)), 0.5, 3.5));
+        setZoom((z) => clamp(Number((z - (z <= 0.5 ? 0.1 : 0.25)).toFixed(2)), 0.1, 5));
         return;
       }
       if (e.key === 'Escape') {
@@ -1032,7 +1032,7 @@ export default function PdfRedactionStudio() {
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
-                    onClick={() => setZoom((z) => clamp(Number((z - 0.25).toFixed(2)), 0.5, 3.5))}
+                    onClick={() => setZoom((z) => clamp(Number((z - (z <= 0.5 ? 0.1 : 0.25)).toFixed(2)), 0.1, 5))}
                     className="p-1 rounded-md border border-border bg-bg-secondary hover:bg-surface cursor-pointer"
                     aria-label="Zoom out"
                     title="Zoom out (-)"
@@ -1041,8 +1041,8 @@ export default function PdfRedactionStudio() {
                   </button>
                   <input
                     type="range"
-                    min={0.5}
-                    max={3.5}
+                    min={0.1}
+                    max={5}
                     step={0.05}
                     value={zoom}
                     onChange={(e) => setZoom(Number(e.target.value))}
@@ -1059,7 +1059,7 @@ export default function PdfRedactionStudio() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setZoom((z) => clamp(Number((z + 0.25).toFixed(2)), 0.5, 3.5))}
+                    onClick={() => setZoom((z) => clamp(Number((z + (z < 0.5 ? 0.1 : 0.25)).toFixed(2)), 0.1, 5))}
                     className="p-1 rounded-md border border-border bg-bg-secondary hover:bg-surface cursor-pointer"
                     aria-label="Zoom in"
                     title="Zoom in (+)"

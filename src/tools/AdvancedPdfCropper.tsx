@@ -723,20 +723,20 @@ export default function AdvancedPdfCropper() {
                 <div className="h-6 w-px bg-border"></div>
 
                 <div className="flex items-center gap-1 sm:gap-2 bg-bg-secondary p-1 rounded-xl border border-border">
-                  <button onClick={() => setZoom(Math.max(0.25, Math.round((zoom - 0.25) * 100) / 100))} className="p-1.5 hover:bg-surface rounded-lg transition-colors cursor-pointer" title="Zoom Out">
+                  <button onClick={() => setZoom(Math.max(0.1, Math.round((zoom - (zoom <= 0.5 ? 0.1 : 0.25)) * 100) / 100))} className="p-1.5 hover:bg-surface rounded-lg transition-colors cursor-pointer" title="Zoom Out">
                     <ZoomOut size={16} />
                   </button>
                   <button onClick={() => setZoom(1.0)} className="text-[10px] font-black w-12 text-center hover:text-accent transition-colors cursor-pointer" title="Reset to 100% Zoom">
                     {Math.round(zoom * 100)}%
                   </button>
-                  <button onClick={() => setZoom(Math.min(3, Math.round((zoom + 0.25) * 100) / 100))} className="p-1.5 hover:bg-surface rounded-lg transition-colors cursor-pointer" title="Zoom In">
+                  <button onClick={() => setZoom(Math.min(5, Math.round((zoom + (zoom < 0.5 ? 0.1 : 0.25)) * 100) / 100))} className="p-1.5 hover:bg-surface rounded-lg transition-colors cursor-pointer" title="Zoom In">
                     <ZoomIn size={16} />
                   </button>
                   <button 
                     onClick={() => {
                       if (pageData && pageData.viewport.width > 0) {
                         const mainW = window.innerWidth > 1024 ? (window.innerWidth * 0.7 - 80) : (window.innerWidth - 64);
-                        setZoom(Math.max(0.25, Math.min(2.5, Math.round((mainW / pageData.viewport.width) * 100) / 100)));
+                        setZoom(Math.max(0.1, Math.min(5, Math.round((mainW / pageData.viewport.width) * 100) / 100)));
                       }
                     }} 
                     className="p-1.5 hover:bg-surface rounded-lg text-[9px] font-black uppercase text-text-muted hover:text-text-primary transition-colors hidden sm:block cursor-pointer px-2"

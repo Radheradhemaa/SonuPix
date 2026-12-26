@@ -459,7 +459,7 @@ export default function PdfReaderStudio() {
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault();
-        setZoom((z) => clamp(Number((z + (e.deltaY < 0 ? 0.15 : -0.15)).toFixed(2)), 0.5, 3));
+        setZoom((z) => clamp(Number((z + (e.deltaY < 0 ? (z < 0.5 ? 0.1 : 0.15) : -(z <= 0.5 ? 0.1 : 0.15))).toFixed(2)), 0.1, 5));
       }
     };
     vp.addEventListener('wheel', onWheel, { passive: false });
@@ -489,10 +489,10 @@ export default function PdfReaderStudio() {
         }
       } else if (e.key === '+' || e.key === '=') {
         e.preventDefault();
-        setZoom((z) => clamp(Number((z + 0.2).toFixed(2)), 0.5, 3));
+        setZoom((z) => clamp(Number((z + (z < 0.5 ? 0.1 : 0.2)).toFixed(2)), 0.1, 5));
       } else if (e.key === '-') {
         e.preventDefault();
-        setZoom((z) => clamp(Number((z - 0.2).toFixed(2)), 0.5, 3));
+        setZoom((z) => clamp(Number((z - (z <= 0.5 ? 0.1 : 0.2)).toFixed(2)), 0.1, 5));
       } else if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey) {
         setRotation((r) => (r + 90) % 360);
       } else if (e.key.toLowerCase() === 'f' && !e.ctrlKey && !e.metaKey) {
@@ -608,7 +608,7 @@ export default function PdfReaderStudio() {
     } else if (stageBox.w > 0) {
       const fitScale = Math.min(stageBox.w / basePageSize.w, stageBox.h / basePageSize.h);
       const widthScale = stageBox.w / basePageSize.w;
-      setZoom(clamp(Number((widthScale / Math.max(0.01, fitScale)).toFixed(2)), 0.5, 3));
+      setZoom(clamp(Number((widthScale / Math.max(0.01, fitScale)).toFixed(2)), 0.1, 5));
     }
   };
 
@@ -707,7 +707,7 @@ export default function PdfReaderStudio() {
         <div className="flex items-center gap-1">
           <button
             type="button"
-            onClick={() => setZoom((z) => clamp(Number((z - 0.2).toFixed(2)), 0.5, 3))}
+            onClick={() => setZoom((z) => clamp(Number((z - (z <= 0.5 ? 0.1 : 0.2)).toFixed(2)), 0.1, 5))}
             className="p-1.5 rounded-lg border border-border bg-bg-secondary cursor-pointer"
             aria-label="Zoom out"
           >
@@ -723,7 +723,7 @@ export default function PdfReaderStudio() {
           </button>
           <button
             type="button"
-            onClick={() => setZoom((z) => clamp(Number((z + 0.2).toFixed(2)), 0.5, 3))}
+            onClick={() => setZoom((z) => clamp(Number((z + (z < 0.5 ? 0.1 : 0.2)).toFixed(2)), 0.1, 5))}
             className="p-1.5 rounded-lg border border-border bg-bg-secondary cursor-pointer"
             aria-label="Zoom in"
           >

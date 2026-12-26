@@ -608,16 +608,18 @@ export default function PdfPageNumberDesigner() {
                 <div className="flex items-center bg-bg-secondary border border-border rounded-lg p-0.5">
                   <button
                     type="button"
-                    onClick={() => setZoom((z) => Math.max(0.5, Math.round((z - 0.2) * 100) / 100))}
+                    onClick={() => setZoom((z) => Math.max(0.1, Math.round((z - (z <= 0.5 ? 0.1 : 0.2)) * 100) / 100))}
                     className="p-1.5 rounded hover:bg-surface"
+                    aria-label="Zoom out"
                   >
                     <ZoomOut className="w-3.5 h-3.5" />
                   </button>
                   <span className="px-2 text-xs font-semibold">{Math.round(zoom * 100)}%</span>
                   <button
                     type="button"
-                    onClick={() => setZoom((z) => Math.min(2, Math.round((z + 0.2) * 100) / 100))}
+                    onClick={() => setZoom((z) => Math.min(5, Math.round((z + (z < 0.5 ? 0.1 : 0.2)) * 100) / 100))}
                     className="p-1.5 rounded hover:bg-surface"
+                    aria-label="Zoom in"
                   >
                     <ZoomIn className="w-3.5 h-3.5" />
                   </button>

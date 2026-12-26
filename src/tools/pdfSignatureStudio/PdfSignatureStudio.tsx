@@ -983,7 +983,7 @@ export default function PdfSignatureStudio() {
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
-                    onClick={() => setZoom((z) => clamp(Number((z - 0.25).toFixed(2)), 0.5, 2.5))}
+                    onClick={() => setZoom((z) => clamp(Number((z - (z <= 0.5 ? 0.1 : 0.25)).toFixed(2)), 0.1, 5))}
                     className="p-1 rounded-md border border-border bg-bg-secondary cursor-pointer"
                     aria-label="Zoom out"
                   >
@@ -999,7 +999,7 @@ export default function PdfSignatureStudio() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setZoom((z) => clamp(Number((z + 0.25).toFixed(2)), 0.5, 2.5))}
+                    onClick={() => setZoom((z) => clamp(Number((z + (z < 0.5 ? 0.1 : 0.25)).toFixed(2)), 0.1, 5))}
                     className="p-1 rounded-md border border-border bg-bg-secondary cursor-pointer"
                     aria-label="Zoom in"
                   >

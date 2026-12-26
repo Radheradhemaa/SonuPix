@@ -1221,7 +1221,7 @@ export default function PdfWatermarkTool() {
                 <div className="flex items-center bg-bg-secondary border border-border rounded-lg p-0.5">
                   <button
                     type="button"
-                    onClick={() => setPreviewZoom((z) => Math.max(0.5, Math.round((z - 0.2) * 100) / 100))}
+                    onClick={() => setPreviewZoom((z) => Math.max(0.1, Math.round((z - (z <= 0.5 ? 0.1 : 0.2)) * 100) / 100))}
                     className="p-1.5 rounded hover:bg-surface"
                     aria-label="Zoom out PDF preview"
                   >
@@ -1230,7 +1230,7 @@ export default function PdfWatermarkTool() {
                   <span className="px-2 text-xs font-semibold">{Math.round(previewZoom * 100)}%</span>
                   <button
                     type="button"
-                    onClick={() => setPreviewZoom((z) => Math.min(2.2, Math.round((z + 0.2) * 100) / 100))}
+                    onClick={() => setPreviewZoom((z) => Math.min(5, Math.round((z + (z < 0.5 ? 0.1 : 0.2)) * 100) / 100))}
                     className="p-1.5 rounded hover:bg-surface"
                     aria-label="Zoom in PDF preview"
                   >

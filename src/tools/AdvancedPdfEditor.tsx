@@ -2206,7 +2206,7 @@ const PdfEditorWorkspace = React.forwardRef(
 
           if (distance > 5) {
             const factor = distance / initialDistance;
-            const newZoom = Math.min(3.0, Math.max(0.3, initialZoom * factor));
+            const newZoom = Math.min(5.0, Math.max(0.1, initialZoom * factor));
 
             setState((prev) => {
               if (Math.abs(prev.zoom - newZoom) > 0.01) {
@@ -3419,7 +3419,7 @@ const PdfEditorWorkspace = React.forwardRef(
                   userAdjustedZoomRef.current = true;
                   setState((prev) => ({
                     ...prev,
-                    zoom: Math.max(0.3, Math.round((prev.zoom - 0.1) * 100) / 100),
+                    zoom: Math.max(0.1, Math.round((prev.zoom - 0.1) * 100) / 100),
                   }));
                 }}
                 className="p-1.5 hover:bg-white rounded-lg shadow-none hover:shadow-sm text-gray-600 transition-all cursor-pointer"
@@ -3433,7 +3433,7 @@ const PdfEditorWorkspace = React.forwardRef(
                   userAdjustedZoomRef.current = true;
                   if (wrapperRef.current && originalDimensions.current.width > 0) {
                     const widthScale = (wrapperRef.current.clientWidth - 64) / originalDimensions.current.width;
-                    setState(prev => ({ ...prev, zoom: Math.max(0.3, Math.min(3.0, Math.round(widthScale * 100) / 100)) }));
+                    setState(prev => ({ ...prev, zoom: Math.max(0.1, Math.min(5.0, Math.round(widthScale * 100) / 100)) }));
                   }
                 }}
                 className="p-1.5 hover:bg-white rounded-lg shadow-none hover:shadow-sm text-gray-600 transition-all cursor-pointer"
@@ -3449,7 +3449,7 @@ const PdfEditorWorkspace = React.forwardRef(
                     const widthScale = (wrapperRef.current.clientWidth - 64) / originalDimensions.current.width;
                     const heightScale = (wrapperRef.current.clientHeight - 64) / originalDimensions.current.height;
                     const scale = Math.min(widthScale, heightScale);
-                    setState(prev => ({ ...prev, zoom: Math.max(0.3, Math.min(3.0, Math.round(scale * 100) / 100)) }));
+                    setState(prev => ({ ...prev, zoom: Math.max(0.1, Math.min(5.0, Math.round(scale * 100) / 100)) }));
                   }
                 }}
                 className="p-1.5 hover:bg-white rounded-lg shadow-none hover:shadow-sm text-gray-600 transition-all cursor-pointer"
@@ -3474,7 +3474,7 @@ const PdfEditorWorkspace = React.forwardRef(
                   userAdjustedZoomRef.current = true;
                   setState((prev) => ({
                     ...prev,
-                    zoom: Math.min(3.0, Math.round((prev.zoom + 0.1) * 100) / 100),
+                    zoom: Math.min(5.0, Math.round((prev.zoom + 0.1) * 100) / 100),
                   }));
                 }}
                 className="p-1.5 hover:bg-white rounded-lg shadow-none hover:shadow-sm text-gray-600 transition-all cursor-pointer"
@@ -4208,7 +4208,7 @@ const PdfEditorWorkspace = React.forwardRef(
           <button
             onClick={() => {
               userAdjustedZoomRef.current = true;
-              setState((prev) => ({ ...prev, zoom: Math.max(0.3, Math.round((prev.zoom - 0.1) * 100) / 100) }));
+              setState((prev) => ({ ...prev, zoom: Math.max(0.1, Math.round((prev.zoom - 0.1) * 100) / 100) }));
             }}
             className="p-1.5 sm:p-2 rounded-xl text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-all active:scale-95 cursor-pointer"
             title="Zoom Out"
@@ -4232,7 +4232,7 @@ const PdfEditorWorkspace = React.forwardRef(
           <button
             onClick={() => {
               userAdjustedZoomRef.current = true;
-              setState((prev) => ({ ...prev, zoom: Math.min(3.0, Math.round((prev.zoom + 0.1) * 100) / 100) }));
+              setState((prev) => ({ ...prev, zoom: Math.min(5.0, Math.round((prev.zoom + 0.1) * 100) / 100) }));
             }}
             className="p-1.5 sm:p-2 rounded-xl text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-all active:scale-95 cursor-pointer"
             title="Zoom In"
@@ -4248,7 +4248,7 @@ const PdfEditorWorkspace = React.forwardRef(
               userAdjustedZoomRef.current = true;
               if (wrapperRef.current && originalDimensions.current.width > 0) {
                 const widthScale = (wrapperRef.current.clientWidth - 64) / originalDimensions.current.width;
-                setState((prev) => ({ ...prev, zoom: Math.max(0.3, Math.min(3.0, Math.round(widthScale * 100) / 100)) }));
+                setState((prev) => ({ ...prev, zoom: Math.max(0.1, Math.min(5.0, Math.round(widthScale * 100) / 100)) }));
               }
             }}
             className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-300 text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer"
@@ -4266,7 +4266,7 @@ const PdfEditorWorkspace = React.forwardRef(
                 const widthScale = (wrapperRef.current.clientWidth - 64) / originalDimensions.current.width;
                 const heightScale = (wrapperRef.current.clientHeight - 64) / originalDimensions.current.height;
                 const scale = Math.min(widthScale, heightScale);
-                setState((prev) => ({ ...prev, zoom: Math.max(0.3, Math.min(3.0, Math.round(scale * 100) / 100)) }));
+                setState((prev) => ({ ...prev, zoom: Math.max(0.1, Math.min(5.0, Math.round(scale * 100) / 100)) }));
               }
             }}
             className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-300 text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer"

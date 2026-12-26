@@ -380,7 +380,7 @@ export default function PassportPhotoMaker() {
   });
 
   const applyZoom = (targetZoom: number, focalClientX?: number, focalClientY?: number) => {
-    const nextZoom = Math.max(0.3, Math.min(4, Math.round(targetZoom * 100) / 100));
+    const nextZoom = Math.max(0.1, Math.min(5, Math.round(targetZoom * 100) / 100));
     const prevZoom = zoomRef.current;
     if (Math.abs(nextZoom - prevZoom) < 0.005) return;
 
