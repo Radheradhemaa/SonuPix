@@ -387,7 +387,7 @@ export default function Layout() {
                 height={44}
                 fetchPriority="high"
                 decoding="async"
-                className="h-8 sm:h-9 w-auto object-contain select-none"
+                className="h-7 sm:h-9 w-auto object-contain select-none"
               />
             </Link>
           </div>
@@ -444,11 +444,14 @@ export default function Layout() {
 
           {/* Right: Controls */}
           <div className="flex items-center gap-1.5 shrink-0">
-            <PWAInstallButton compact />
-
+            <div className="sm:hidden">
+              <LanguageSelector compact />
+            </div>
             <div className="hidden sm:block">
               <LanguageSelector />
             </div>
+
+            <PWAInstallButton compact />
 
             <button
               type="button"
