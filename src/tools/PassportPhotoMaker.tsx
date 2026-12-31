@@ -1873,7 +1873,9 @@ export default function PassportPhotoMaker() {
     setIsAutoAligning(true);
     try {
       const targetAspect = selectedPreset.id !== 'free' ? selectedPreset.width / selectedPreset.height : undefined;
-      const result = await detectAutoAlignAndCrop(sourceImg, targetAspect);
+      const result = await detectAutoAlignAndCrop(sourceImg, targetAspect, {
+        preserveOrientation: true,
+      });
       if (uploadSessionRef.current !== sessionToken) return;
 
       // Smart zoom so the auto-aligned passport frame fills the mobile & desktop viewport cleanly
@@ -1887,10 +1889,9 @@ export default function PassportPhotoMaker() {
       zoomRef.current = targetZoom;
       setZoom(targetZoom);
 
-      await applyTiltAngle(result.angleDeg, result.cropPercent);
-      if (Math.abs(result.angleDeg) < 0.15) {
-        centerPreviewOnCrop(result.cropPercent);
-      }
+      // Preserve the photo's exact original state (0° rotation, no cross tilt or mirrored edges)
+      await applyTiltAngle(0, result.cropPercent);
+      centerPreviewOnCrop(result.cropPercent);
     } catch (err) {
       console.error('Auto align failed:', err);
     } finally {
@@ -6199,7 +6200,7 @@ export default function PassportPhotoMaker() {
                           disabled={isAutoAligning}
                           onClick={() => void handleAutoAlignAndCrop()}
                           className="px-2 py-1 bg-violet-50 hover:bg-violet-100 disabled:opacity-50 text-[#6D28D9] border border-[#7C3AED]/25 rounded-md text-[11px] font-semibold flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                          title="Auto align eye tilt and frame passport crop"
+                          title="Center photo with exact equal left & right margins (keeps original orientation)"
                         >
                           {isAutoAligning ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
                           <span>Auto Align</span>
