@@ -285,9 +285,10 @@ export default function AdvancedPdfCropper() {
       }
 
       renderTaskRef.current = page.render({
+        canvas,
         canvasContext: context,
         viewport: viewport,
-      } as any);
+      });
       await renderTaskRef.current.promise;
     } catch (error: any) {
       if (
@@ -697,7 +698,7 @@ export default function AdvancedPdfCropper() {
         if (state === 'BEFORE') return null;
 
         return (
-          <div className="w-full h-full flex flex-col overflow-hidden bg-bg-primary">
+          <div className="w-full lg:h-full flex flex-col lg:overflow-hidden bg-bg-primary">
             {/* Custom Toolbar inside DURING state */}
             <div className="bg-surface border-b border-border px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 z-20 shadow-sm shrink-0">
               <div className="flex items-center gap-2">
@@ -723,20 +724,20 @@ export default function AdvancedPdfCropper() {
                 <div className="h-6 w-px bg-border"></div>
 
                 <div className="flex items-center gap-1 sm:gap-2 bg-bg-secondary p-1 rounded-xl border border-border">
-                  <button onClick={() => setZoom(Math.max(0.1, Math.round((zoom - (zoom <= 0.5 ? 0.1 : 0.25)) * 100) / 100))} className="p-1.5 hover:bg-surface rounded-lg transition-colors cursor-pointer" title="Zoom Out">
+                  <button onClick={() => setZoom(Math.max(0.25, Math.round((zoom - 0.25) * 100) / 100))} className="p-1.5 hover:bg-surface rounded-lg transition-colors cursor-pointer" title="Zoom Out">
                     <ZoomOut size={16} />
                   </button>
                   <button onClick={() => setZoom(1.0)} className="text-[10px] font-black w-12 text-center hover:text-accent transition-colors cursor-pointer" title="Reset to 100% Zoom">
                     {Math.round(zoom * 100)}%
                   </button>
-                  <button onClick={() => setZoom(Math.min(5, Math.round((zoom + (zoom < 0.5 ? 0.1 : 0.25)) * 100) / 100))} className="p-1.5 hover:bg-surface rounded-lg transition-colors cursor-pointer" title="Zoom In">
+                  <button onClick={() => setZoom(Math.min(3, Math.round((zoom + 0.25) * 100) / 100))} className="p-1.5 hover:bg-surface rounded-lg transition-colors cursor-pointer" title="Zoom In">
                     <ZoomIn size={16} />
                   </button>
                   <button 
                     onClick={() => {
                       if (pageData && pageData.viewport.width > 0) {
                         const mainW = window.innerWidth > 1024 ? (window.innerWidth * 0.7 - 80) : (window.innerWidth - 64);
-                        setZoom(Math.max(0.1, Math.min(5, Math.round((mainW / pageData.viewport.width) * 100) / 100)));
+                        setZoom(Math.max(0.25, Math.min(2.5, Math.round((mainW / pageData.viewport.width) * 100) / 100)));
                       }
                     }} 
                     className="p-1.5 hover:bg-surface rounded-lg text-[9px] font-black uppercase text-text-muted hover:text-text-primary transition-colors hidden sm:block cursor-pointer px-2"
@@ -770,7 +771,7 @@ export default function AdvancedPdfCropper() {
 
             <div className="flex flex-col lg:flex-row flex-1 min-h-0 lg:overflow-hidden">
               {/* Left Sidebar - Tools - 1/4 width */}
-              <aside className="w-full lg:w-1/4 shrink-0 bg-surface border-r border-border flex flex-col shadow-sm order-2 lg:order-1 overflow-hidden h-auto lg:h-full">
+              <aside className="w-full lg:w-1/4 shrink-0 bg-surface border-t lg:border-t-0 lg:border-r border-border flex flex-col shadow-sm order-2 lg:order-1 overflow-y-auto custom-scrollbar pb-8 h-auto lg:h-full lg:max-h-full min-h-0">
                 <div className="space-y-4">
                   <h3 className="text-[10px] font-black uppercase tracking-widest text-text-muted flex items-center gap-2">
                     <Zap size={14} className="text-accent" /> Smart Actions

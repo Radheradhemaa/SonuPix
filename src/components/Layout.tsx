@@ -15,7 +15,6 @@ import { Helmet } from 'react-helmet-async';
 import { tools } from '../data/tools';
 import { prefetchToolChunk } from '../utils/toolPrefetch';
 import LanguageSelector from './LanguageSelector';
-import PWAInstallButton from './PWAInstallButton';
 import OfflineIndicator from './OfflineIndicator';
 import { useFocusMode } from '../contexts/FocusModeContext';
 
@@ -398,7 +397,7 @@ export default function Layout() {
               <Search className="w-3.5 h-3.5 text-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
-                placeholder={`Search ${tools.length} tools (Image, PDF, QR)...`}
+                placeholder={`Search ${tools.length} tools (Image & PDF)...`}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full h-8.5 pl-8 pr-7 rounded-lg bg-bg-secondary/70 border border-border text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-accent/40 focus:bg-surface transition-colors"
@@ -450,8 +449,6 @@ export default function Layout() {
             <div className="hidden sm:block">
               <LanguageSelector />
             </div>
-
-            <PWAInstallButton compact />
 
             <button
               type="button"

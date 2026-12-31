@@ -1,6 +1,11 @@
+export interface ToolCategory {
+  id: 'all' | 'image' | 'pdf';
+  name: string;
+}
+
 export interface ToolDefinition {
   id: string;
-  c: 'image' | 'pdf' | 'generator';
+  c: 'image' | 'pdf';
   n: string;
   d: string;
   i: string;
@@ -8,8 +13,19 @@ export interface ToolDefinition {
   popular?: boolean;
 }
 
+export const categories: ToolCategory[] = [
+  { id: 'all', name: 'All' },
+  { id: 'image', name: 'Image' },
+  { id: 'pdf', name: 'PDF' },
+];
+
 export const tools: ToolDefinition[] = [
-  { id: 'background-remover', c: 'image', n: 'AI Background Remover', d: 'Remove image backgrounds instantly with professional precision using MediaPipe & MODNet AI.', i: '🪄', b: '#fff0eb', popular: true },
+  // UNIVERSAL SMART ASSISTANT (Image category)
+  { id: 'smart-file-assistant', c: 'image', n: 'Smart File Assistant', d: 'Upload any file and instantly discover compatible ways to convert, compress, resize, edit and manage it locally.', i: '✨', b: '#fff0eb', popular: true },
+
+  // IMAGE TOOLS (bg: #fff0eb)
+  { id: 'background-remover', c: 'image', n: 'AI Background Remover', d: 'Remove image backgrounds instantly with professional precision using MediaPipe & MODNet.', i: '🪄', b: '#fff0eb', popular: true },
+  { id: 'background-changer', c: 'image', n: 'Background Studio', d: 'Remove, replace & create stunning photo and video backgrounds with chroma key, shadows, and 14 backdrop categories.', i: '🎬', b: '#fff0eb', popular: true },
   { id: 'ai-photo-enhancer', c: 'image', n: 'AI Photo Enhancer 4X', d: 'Enhance blurry photos, restore faces with RestoreFormer++/GFPGAN, upscale 4× with Real-ESRGAN, and export exact 2440×2578 px locally.', i: '✨', b: '#fff0eb', popular: true },
   { id: 'passport-photo-maker', c: 'image', n: 'Passport Photo Maker', d: 'Create professional passport photos with background removal and auto-print layouts.', i: '👤', b: '#fff0eb', popular: true },
   { id: 'a4-photo-sheet-maker', c: 'image', n: 'A4 Photo Sheet Maker', d: 'Arrange multiple photos on A4 Portrait or Landscape sheets in 2, 4, 6, 8, 10, or 35×45mm passport layouts at 300 DPI.', i: '🗂️', b: '#fff0eb', popular: true },
@@ -36,6 +52,10 @@ export const tools: ToolDefinition[] = [
   { id: 'sticker-sheet-maker', c: 'image', n: 'Sticker Sheet Maker', d: 'Create printable die-cut vinyl sticker sheets with auto-pack & freeform drag, BG removal, kiss-cut borders, Cricut marks, and 300 DPI PDF/PNG/JPG/SVG cut-line export.', i: '🏷️', b: '#fff0eb', popular: true },
   { id: 'image-to-ascii-art', c: 'image', n: 'Image to ASCII Art', d: 'Convert any photo into monochrome, matrix green, or full-color ASCII art (.TXT, .HTML, .PNG).', i: '⌨️', b: '#fff0eb' },
   { id: 'image-watermark-remover', c: 'image', n: 'Image Watermark Remover', d: 'Remove text watermarks, logos, and blemishes with edge-aware inpainting, texture cloning, and clone stamp.', i: '🪄', b: '#fff0eb', popular: true },
+  { id: 'visiting-card-designer', c: 'image', n: 'Visiting Card Designer', d: 'Design two-sided business visiting cards with 10 templates, QR vCard, custom elements, safe margin guides, and A4 sheet PDF export.', i: '💼', b: '#fff0eb', popular: true },
+  { id: 'stamp-designer', c: 'image', n: 'Stamp Designer', d: 'Create crisp vector round, oval, square, and rectangular rubber stamps with curved text, ink texture, transparent PNG, SVG, and mm-exact PDF.', i: '🔖', b: '#fff0eb', popular: true },
+  { id: 'calendar-maker', c: 'image', n: 'Calendar Maker', d: 'Build printable monthly and full-year photo/business calendars with editable holidays, birthdays, themes, and 12-page A4 PDF export.', i: '📅', b: '#fff0eb', popular: true },
+  { id: 'id-card-maker', c: 'image', n: 'ID Card Maker', d: 'Create employee, student, and event ID cards with front/back layouts, QR & barcode, CSV bulk import, ZIP export, and A4 cut-mark sheets.', i: '🪪', b: '#fff0eb', popular: true },
 
   // PDF CONVERSION TOOLS (bg: #fef3c7)
   { id: 'pdf-to-jpg', c: 'pdf', n: 'PDF to JPG', d: 'Convert PDF pages to JPG images.', i: '🖼️', b: '#fef3c7' },
@@ -44,6 +64,8 @@ export const tools: ToolDefinition[] = [
   { id: 'png-to-pdf', c: 'pdf', n: 'PNG to PDF', d: 'Convert PNG images to PDF.', i: '📄', b: '#fef3c7' },
   { id: 'pdf-to-word', c: 'pdf', n: 'PDF to Word', d: 'Convert PDF files to editable Word (.docx) documents with formatting, tables, images, and OCR.', i: '📝', b: '#fef3c7', popular: true },
   { id: 'word-to-pdf', c: 'pdf', n: 'Word to PDF', d: 'Convert Word (.docx) files to exact 1:1 PDF documents preserving tables, fonts, images, logos, and layout.', i: '📄', b: '#fef3c7', popular: true },
+  { id: 'word-to-one-page', c: 'pdf', n: 'Word to One Page', d: 'Fit multi-page Word (.docx), PDF (.pdf), or Text (.txt / paste) onto one clean page with live preview and editable DOCX/PDF downloads.', i: '📑', b: '#fef3c7', popular: true },
+  { id: 'smart-letterhead-studio', c: 'pdf', n: 'Smart Letterhead Studio', d: 'Upload any PDF or image letterhead and automatically print Word (.docx), vector PDF, or formatted text onto it with smart boundary detection.', i: '🏢', b: '#fef3c7', popular: true },
 
   // PDF EDITING TOOLS (bg: #fef3c7)
   { id: 'crop-pdf', c: 'pdf', n: 'Crop PDF', d: 'Advanced PDF cropper with smart detection and batch processing.', i: '✂️', b: '#fef3c7' },
@@ -89,7 +111,7 @@ export const tools: ToolDefinition[] = [
   { id: 'pdf-to-long-image', c: 'pdf', n: 'PDF to Long Image', d: 'Stitch PDF pages vertically or horizontally into a single long PNG, JPG, or WebP scroll image with auto-chunking.', i: '📜', b: '#fef3c7' },
   { id: 'pdf-page-size-converter', c: 'pdf', n: 'PDF Page Size Converter', d: 'Convert PDF pages to standardized A4, US Letter, Legal, A3, A5, or custom millimeter sizes with fit/fill scaling.', i: '📐', b: '#fef3c7' },
   { id: 'pdf-invoice-generator', c: 'pdf', n: 'PDF Invoice Generator', d: 'Create professional GST and tax invoices with custom logos, templates, multi-currency totals, and vector PDF export.', i: '🧾', b: '#fef3c7', popular: true },
-
-  // QR CODE GENERATOR (Image Tools category)
-  { id: 'qr-code-generator', c: 'image', n: 'QR Code Generator', d: 'Design QR codes in custom frames, dot shapes, brand logos, gradients, and multi-copy sheet printing.', i: '⬛', b: '#fff0eb', popular: true },
+  { id: 'marriage-biodata-maker', c: 'pdf', n: 'Marriage Biodata Maker', d: 'Create traditional or modern Indian marriage biodata in English, Hindi, or Marathi with optional fields, photo crop, and A4 PDF/PNG export.', i: '💍', b: '#fef3c7', popular: true },
+  { id: 'affidavit-draft-maker', c: 'pdf', n: 'Affidavit Draft Maker', d: 'Prepare editable sample affidavit drafts in English or Hindi for 11 common purposes with DOCX, A4 PDF, and print support.', i: '📜', b: '#fef3c7', popular: true },
+  { id: 'school-admit-card-maker', c: 'pdf', n: 'School Admit Card Maker', d: 'Generate printable exam admit cards with timetables, signatures, QR codes, CSV bulk import, multi-page PDF, and ZIP download.', i: '🎓', b: '#fef3c7', popular: true },
 ];

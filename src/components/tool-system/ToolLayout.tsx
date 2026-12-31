@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Toolbar from './Toolbar';
 import UploadBox from './UploadBox';
 import PreviewPanel from './PreviewPanel';
 import { useToolWindowMode } from '../../contexts/FocusModeContext';
+import { consumeHandoffFiles } from '../../lib/fileHandoff';
 
 export type ToolState = 'BEFORE' | 'DURING' | 'AFTER';
 
@@ -36,6 +37,7 @@ function RenderPropWrapper({ render, ...props }: any) {
 }
 
 export default function ToolLayout({
+  toolId,
   acceptedFileTypes,
   multiple = false,
   children,
@@ -49,6 +51,21 @@ export default function ToolLayout({
   const [state, setState] = useState<ToolState>('BEFORE');
   const [file, setFile] = useState<File | File[] | null>(null);
   useToolWindowMode(state === 'DURING');
+
+  useEffect(() => {
+    if (!toolId) return;
+    let active = true;
+    consumeHandoffFiles(toolId)
+      .then((incoming) => {
+        if (!active || !incoming || incoming.length === 0) return;
+        setFile(multiple ? incoming : incoming[0]);
+        setState('DURING');
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [toolId, multiple]);
 
   const handleUpload = (uploadedFile: File | File[]) => {
     setFile(uploadedFile);
@@ -70,7 +87,7 @@ export default function ToolLayout({
   const fileName = Array.isArray(file) ? `${file.length} files` : file?.name || '';
 
   return (
-    <div className="flex flex-col flex-1 w-full min-h-0">
+    <div className="flex flex-col flex-1 w-full h-full min-h-0">
       <AnimatePresence mode="wait">
         {state === 'BEFORE' && (
           <motion.div
@@ -95,7 +112,7 @@ export default function ToolLayout({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="w-full flex flex-col flex-1 min-h-0 h-full bg-bg border border-border rounded-lg overflow-hidden"
+            className="w-full flex flex-col flex-1 lg:flex-none min-h-[100dvh] lg:min-h-0 lg:h-[100dvh] lg:max-h-[100dvh] box-border bg-bg border border-border rounded-lg lg:overflow-hidden"
           >
             {renderToolbar ? (
               <RenderPropWrapper
@@ -111,7 +128,7 @@ export default function ToolLayout({
                 onComplete={handleComplete}
               />
             )}
-            <div className="flex-1 relative overflow-hidden bg-bg-secondary/30 min-h-0 flex flex-col">
+            <div className="flex-1 relative lg:overflow-hidden bg-bg-secondary/30 min-h-0 flex flex-col">
               {children ? (
                 <RenderPropWrapper
                   render={children}

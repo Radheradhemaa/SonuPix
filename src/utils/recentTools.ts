@@ -2,8 +2,8 @@ import { tools } from '../data/tools';
 
 export type RecentToolItem = (typeof tools)[number];
 
-const STORAGE_KEY = 'sonupix-recent-tools';
-const EVENT_NAME = 'sonupix-recent-tools-updated';
+const STORAGE_KEY = 'sp-recent-tools';
+const EVENT_NAME = 'sp-recent-tools-updated';
 const MAX_RECENT = 10;
 
 export function getRecentToolIds(): string[] {

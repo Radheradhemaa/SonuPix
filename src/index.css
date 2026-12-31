@@ -1,6 +1,6 @@
 @import "tailwindcss";
-@custom-variant dark (&:where(.dark, .dark *));
 @plugin "@tailwindcss/typography";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @font-face {
   font-family: 'Mangal';
@@ -89,28 +89,28 @@
 
 @layer components {
   .ws {
-    @apply bg-surface border border-border rounded-lg sm:rounded-xl p-2 sm:p-3.5 shadow-sm;
+    @apply bg-surface border border-border rounded-xl sm:rounded-[14px] p-2.5 sm:p-5 shadow-sm;
   }
   .fg {
-    @apply flex flex-col gap-1 sm:gap-1.5;
+    @apply flex flex-col gap-1.5 sm:gap-[7px];
   }
   .fl {
-    @apply text-[11px] sm:text-xs font-bold text-text-secondary;
+    @apply text-xs sm:text-sm font-bold text-text-secondary;
   }
   .fi {
-    @apply bg-bg-secondary border border-border rounded-lg px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs sm:text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent/50 transition-all max-w-full;
+    @apply bg-bg-secondary border border-border rounded-[9px] px-3 py-2 sm:px-4 sm:py-2.5 text-sm sm:text-base text-text-primary focus:outline-none focus:ring-2 focus:ring-accent/50 transition-all max-w-full;
   }
   .fta {
-    @apply bg-bg-secondary border border-border rounded-lg px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs sm:text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent/50 transition-all font-mono min-h-[80px] sm:min-h-[104px] resize-y max-w-full;
+    @apply bg-bg-secondary border border-border rounded-[9px] px-3 py-2 sm:px-4 sm:py-2.5 text-sm sm:text-base text-text-primary focus:outline-none focus:ring-2 focus:ring-accent/50 transition-all font-mono min-h-[96px] sm:min-h-[120px] resize-y max-w-full;
   }
   .fsl {
-    @apply bg-bg-secondary border border-border rounded-lg px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs sm:text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-accent/50 transition-all appearance-none bg-no-repeat bg-[url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%235c5248%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%226%209%2012%2015%2018%209%22%3E%3C%2Fpolyline%3E%3C%2Fsvg%3E')] bg-[position:right_0.65rem_center] bg-[length:1em_1em] pr-8 max-w-full;
+    @apply bg-bg-secondary border border-border rounded-[9px] px-3 py-2 sm:px-4 sm:py-2.5 text-sm sm:text-base text-text-primary focus:outline-none focus:ring-2 focus:ring-accent/50 transition-all appearance-none bg-no-repeat bg-[url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%235c5248%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%226%209%2012%2015%2018%209%22%3E%3C%2Fpolyline%3E%3C%2Fsvg%3E')] bg-[position:right_0.75rem_center] bg-[length:1.1em_1.1em] pr-9 max-w-full;
   }
   .frow {
-    @apply grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3;
+    @apply grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4;
   }
   .btn {
-    @apply inline-flex items-center justify-center rounded-lg px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-semibold transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply inline-flex items-center justify-center rounded-[9px] px-3.5 py-2 sm:px-5 sm:py-2.5 text-sm sm:text-base font-semibold transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed;
   }
   .btn.bp {
     @apply bg-accent text-white hover:bg-accent-hover shadow-sm hover:shadow-md hover:-translate-y-[1px];
@@ -122,10 +122,10 @@
     @apply bg-success text-white hover:bg-emerald-700 shadow-sm hover:shadow-md hover:-translate-y-[1px];
   }
   .brow {
-    @apply flex flex-wrap gap-1.5 sm:gap-2 mt-2 sm:mt-3;
+    @apply flex flex-wrap gap-2 sm:gap-3 mt-3 sm:mt-4;
   }
   .obox {
-    @apply bg-bg-secondary border border-border rounded-lg p-2 sm:p-3 relative min-h-[42px] sm:min-h-[50px];
+    @apply bg-bg-secondary border border-border rounded-[9px] p-3 sm:p-4 relative min-h-[48px] sm:min-h-[60px];
   }
   .otxt {
     @apply font-mono text-sm text-text-primary break-all whitespace-pre-wrap;
@@ -177,20 +177,42 @@
 
   /* --- UNIVERSAL TOOL LAYOUT SYSTEM --- */
   .tool-layout-container {
-    @apply flex-1 min-h-0 flex flex-col lg:flex-row w-full lg:h-full overflow-hidden bg-bg-secondary/20;
+    @apply flex-1 min-h-0 flex flex-col lg:flex-row w-full lg:h-full lg:max-h-full lg:overflow-hidden bg-bg-secondary/20;
   }
 
   /* Right Panel - Settings/Controls (Flexible Slim Rail) */
   .tool-sidebar {
     @apply w-full lg:w-[272px] xl:w-[288px] bg-surface border-t lg:border-t-0 lg:border-l border-border flex flex-col z-10 shadow-xs transition-all duration-200;
     @apply order-2 lg:order-2;
-    @apply flex-1 lg:flex-none min-h-0 overflow-hidden;
+    @apply flex-1 lg:flex-none min-h-0 lg:overflow-hidden;
   }
 
   @media (min-width: 1024px) {
     .tool-sidebar {
       height: 100% !important;
+      max-height: 100%;
       @apply shrink-0;
+    }
+
+    /* Standalone tools rendered inside .ws (no fixed 100dvh parent) */
+    .ws .tool-layout-container {
+      height: auto;
+      max-height: none;
+      overflow: visible;
+      align-items: flex-start;
+    }
+
+    .ws .tool-sidebar {
+      height: auto !important;
+      max-height: calc(100dvh - 5.5rem);
+      position: sticky;
+      top: 4.75rem;
+      overflow: hidden;
+    }
+
+    .ws .tool-main-preview {
+      height: auto !important;
+      min-height: 0;
     }
   }
 
@@ -213,7 +235,7 @@
       max-height: 40dvh;
       @apply shrink-0 shadow-xs;
     }
-    
+
     .tool-main-preview.is-cropping-mobile {
       height: 42dvh;
       max-height: 42dvh;
@@ -260,16 +282,47 @@
   .preview-content-wrapper .main-preview-element {
     @apply max-w-full max-h-full w-auto h-auto object-contain shadow-md rounded-lg transition-transform duration-150;
   }
-  
+
   .pdf-editor-canvas-container canvas {
     max-width: none !important;
     max-height: none !important;
     object-fit: fill !important;
   }
 
+  /* Sidebar Header - Never collapse inside flex column */
+  .sidebar-header {
+    @apply shrink-0;
+  }
+
+  /* Global subtle scrollbar used across tool sidebars */
+  .custom-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.55) transparent;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background-color: rgba(148, 163, 184, 0.55);
+    border-radius: 9999px;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(100, 116, 139, 0.8);
+  }
+
   /* Sidebar Content Wrapper - Always Smoothly Scrollable */
   .sidebar-content {
-    @apply flex-1 min-h-0 overflow-y-auto overscroll-contain p-2 sm:p-2.5 space-y-2;
+    @apply flex-1 min-h-0 overflow-y-auto p-2 sm:p-2.5 space-y-2;
+    overscroll-behavior-y: auto;
     scrollbar-width: thin;
     scrollbar-color: rgba(148, 163, 184, 0.55) transparent;
     -webkit-overflow-scrolling: touch;
@@ -284,12 +337,12 @@
   }
 
   .sidebar-content::-webkit-scrollbar-thumb {
-    background-color: rgba(148, 163, 184, 0.5);
+    background-color: rgba(148, 163, 184, 0.55);
     border-radius: 9999px;
   }
 
   .sidebar-content::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(100, 116, 139, 0.75);
+    background-color: rgba(100, 116, 139, 0.8);
   }
 
   /* Sidebar Footer/Actions - Pinned at bottom of right settings bar */
@@ -299,10 +352,19 @@
 
   /* Reusable scrollable right-side settings panel for standalone tools */
   .settings-scroll-pane {
-    @apply overflow-y-auto overscroll-contain lg:max-h-[calc(100dvh-4rem)] lg:sticky lg:top-0;
+    @apply overflow-y-auto lg:max-h-[calc(100dvh-1.5rem)] lg:sticky lg:top-3;
+    overscroll-behavior-y: auto;
     scrollbar-width: thin;
     scrollbar-color: rgba(148, 163, 184, 0.55) transparent;
     -webkit-overflow-scrolling: touch;
+  }
+
+  @media (min-width: 1024px) {
+    /* When rendered below the global sticky header (.ws), clear header height */
+    .ws .settings-scroll-pane {
+      top: 4.75rem;
+      max-height: calc(100dvh - 5.5rem);
+    }
   }
 
   .settings-scroll-pane::-webkit-scrollbar {
@@ -314,17 +376,24 @@
   }
 
   .settings-scroll-pane::-webkit-scrollbar-thumb {
-    background-color: rgba(148, 163, 184, 0.5);
+    background-color: rgba(148, 163, 184, 0.55);
     border-radius: 9999px;
   }
 
   .settings-scroll-pane::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(100, 116, 139, 0.75);
+    background-color: rgba(100, 116, 139, 0.8);
   }
 
   /* Reusable pinned left-side preview panel for standalone tools */
   .preview-sticky-pane {
-    @apply lg:sticky lg:top-0 lg:max-h-[calc(100dvh-4rem)] min-h-0 flex flex-col;
+    @apply lg:sticky lg:top-2 lg:max-h-[calc(100dvh-1.5rem)] min-h-0 flex flex-col;
+  }
+
+  @media (min-width: 1024px) {
+    .ws .preview-sticky-pane {
+      top: 4.75rem;
+      max-height: calc(100dvh - 5.5rem);
+    }
   }
 
   /* Loading/Empty States */
@@ -373,84 +442,130 @@
     text-decoration-line: none !important;
   }
 
-  /* Magic Star Background Removal Animation (compositor-only transform & opacity) */
-  .magic-star-aura {
-    background: radial-gradient(
-      circle at 50% 48%,
-      rgba(251, 146, 60, 0.28) 0%,
-      rgba(249, 115, 22, 0.12) 32%,
-      rgba(255, 255, 255, 0) 68%
+  /* AI Background Removal Scanner Animation (compositor-only transform) */
+  .ai-scanner-grid {
+    background-image:
+      linear-gradient(to right, rgba(255, 255, 255, 0.14) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.14) 1px, transparent 1px);
+    background-size: 22px 22px;
+  }
+
+  .ai-scanner-sweep {
+    position: absolute;
+    inset: 0;
+    will-change: transform;
+    animation: ai-scanner-sweep 1.5s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  }
+
+  .ai-scanner-band {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -28px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    background: linear-gradient(
+      to bottom,
+      transparent 0%,
+      rgba(232, 80, 26, 0.24) 50%,
+      transparent 100%
     );
-    will-change: transform, opacity;
-    animation: magic-star-aura-pulse 2.2s ease-in-out infinite;
   }
 
-  .magic-star-main {
-    will-change: transform, opacity;
-    animation: magic-star-hero 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-    filter: drop-shadow(0 0 14px rgba(251, 191, 36, 0.9)) drop-shadow(0 0 28px rgba(249, 115, 22, 0.65));
+  .ai-scanner-beam {
+    width: 100%;
+    height: 2px;
+    background: linear-gradient(
+      to right,
+      rgba(232, 80, 26, 0.2) 0%,
+      #ff7a45 20%,
+      #ffffff 50%,
+      #ff7a45 80%,
+      rgba(232, 80, 26, 0.2) 100%
+    );
+    box-shadow: 0 0 12px 2px rgba(232, 80, 26, 0.85), 0 0 24px 4px rgba(232, 80, 26, 0.4);
   }
 
-  .magic-star-ring {
-    will-change: transform, opacity;
-    animation: magic-star-ring-spin 6s linear infinite;
-  }
-
-  .magic-star-twinkle {
-    will-change: transform, opacity;
-    animation: magic-star-twinkle 1.6s ease-in-out infinite;
-    filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.85)) drop-shadow(0 0 12px rgba(251, 191, 36, 0.7));
-  }
-
-  @keyframes magic-star-aura-pulse {
+  @keyframes ai-scanner-sweep {
     0%, 100% {
-      transform: scale(0.92);
-      opacity: 0.65;
+      transform: translate3d(0, -94%, 0);
     }
     50% {
-      transform: scale(1.12);
-      opacity: 1;
-    }
-  }
-
-  @keyframes magic-star-hero {
-    0%, 100% {
-      transform: scale(0.88) rotate(-8deg);
-      opacity: 0.88;
-    }
-    50% {
-      transform: scale(1.14) rotate(8deg);
-      opacity: 1;
-    }
-  }
-
-  @keyframes magic-star-ring-spin {
-    from {
-      transform: rotate(0deg);
-    }
-    to {
-      transform: rotate(360deg);
-    }
-  }
-
-  @keyframes magic-star-twinkle {
-    0%, 100% {
-      transform: scale(0.35) rotate(0deg);
-      opacity: 0.15;
-    }
-    50% {
-      transform: scale(1.15) rotate(22deg);
-      opacity: 1;
+      transform: translate3d(0, -6%, 0);
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .magic-star-aura,
-    .magic-star-main,
-    .magic-star-ring,
-    .magic-star-twinkle {
+    .ai-scanner-sweep {
       animation: none;
-      opacity: 0.9;
+      transform: translate3d(0, -50%, 0);
+    }
+    .ai-magic-star-main,
+    .ai-magic-star-sm-1,
+    .ai-magic-star-sm-2,
+    .ai-magic-star-sm-3,
+    .ai-magic-glow {
+      animation: none !important;
+    }
+  }
+
+  .ai-magic-glow {
+    background: radial-gradient(circle, rgba(253, 224, 71, 0.42) 0%, rgba(249, 115, 22, 0.22) 45%, transparent 72%);
+    animation: ai-magic-glow-pulse 1.8s ease-in-out infinite;
+    will-change: transform, opacity;
+  }
+
+  .ai-magic-star-main {
+    animation: ai-magic-star-float 2.2s ease-in-out infinite;
+    will-change: transform, opacity;
+  }
+
+  .ai-magic-star-sm-1 {
+    animation: ai-magic-twinkle 1.4s ease-in-out infinite;
+    will-change: transform, opacity;
+  }
+
+  .ai-magic-star-sm-2 {
+    animation: ai-magic-twinkle 1.7s ease-in-out 0.4s infinite;
+    will-change: transform, opacity;
+  }
+
+  .ai-magic-star-sm-3 {
+    animation: ai-magic-twinkle 1.5s ease-in-out 0.8s infinite;
+    will-change: transform, opacity;
+  }
+
+  @keyframes ai-magic-star-float {
+    0%, 100% {
+      transform: scale(0.92) rotate(-6deg);
+      opacity: 0.92;
+    }
+    50% {
+      transform: scale(1.12) rotate(8deg);
+      opacity: 1;
+    }
+  }
+
+  @keyframes ai-magic-glow-pulse {
+    0%, 100% {
+      transform: scale(0.88);
+      opacity: 0.65;
+    }
+    50% {
+      transform: scale(1.22);
+      opacity: 1;
+    }
+  }
+
+  @keyframes ai-magic-twinkle {
+    0%, 100% {
+      transform: scale(0.45) rotate(0deg);
+      opacity: 0.35;
+    }
+    50% {
+      transform: scale(1.15) rotate(22deg);
+      opacity: 1;
     }
   }
 }

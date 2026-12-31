@@ -287,7 +287,7 @@ function canUseOffscreenWorkers(): boolean {
 
 function getRmbgWorker(): Worker {
   if (rmbgWorker) return rmbgWorker;
-  const worker = new Worker(new URL("./bgRemovalWorker.ts", import.meta.url), {
+  const worker = new Worker("/workers/bgRemovalWorker.js", {
     type: "module",
   });
 
@@ -342,7 +342,7 @@ function getRmbgWorker(): Worker {
 
 function getModnetWorker(): Worker {
   if (modnetWorker) return modnetWorker;
-  const worker = new Worker(new URL("./bgRemovalModnetWorker.ts", import.meta.url), {
+  const worker = new Worker("/workers/bgRemovalModnetWorker.js", {
     type: "module",
   });
 
@@ -381,7 +381,7 @@ function getModnetWorker(): Worker {
 
 function getMpWorker(): Worker {
   if (mpWorker) return mpWorker;
-  const worker = new Worker(new URL("./bgRemovalMpWorker.ts", import.meta.url), {
+  const worker = new Worker("/workers/bgRemovalMpWorker.js", {
     type: "module",
   });
 
@@ -1156,7 +1156,7 @@ async function collectModelsWithinBudget(
   while (!rmbgVal && !modnetVal && (!rmbgDone || !modnetDone)) {
     const waitMs = hardCeilingDeadline - Date.now();
     if (waitMs <= 0) {
-      throw new Error("Background removal timed out. Please check your internet connection and try again.");
+      throw new Error("AI model loading timed out. Please check your internet connection and try again.");
     }
     let timedOut = false;
     await Promise.race([
@@ -1170,7 +1170,7 @@ async function collectModelsWithinBudget(
       ),
     ]);
     if (timedOut && !rmbgVal && !modnetVal) {
-      throw new Error("Background removal timed out. Please check your internet connection and try again.");
+      throw new Error("AI model loading timed out. Please check your internet connection and try again.");
     }
   }
 
@@ -1330,7 +1330,11 @@ async function removeBackgroundInternal(
   const baseDeadline = startTime + budgetWindowMs;
   const minRmbgWaitDeadline = startTime + (webGpuRmbgHot ? 720 : 120);
   const nonHumanDeadline = startTime + (serverBgAvailable === false ? 25000 : 12000);
-  onProgress("Removing background...");
+  onProgress(
+    serverBgAvailable === false
+      ? "Loading AI Models & Analyzing Subject..."
+      : "Analyzing Subject & Edges..."
+  );
 
   const maxSafeDim = mobile ? 896 : 1120;
   const workMax = mobile ? 448 : 512;

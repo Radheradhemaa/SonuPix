@@ -20,7 +20,7 @@ export default defineConfig((): UserConfig => {
           name: 'SonuPix Tools Studio',
           short_name: 'SonuPix',
           description:
-            'Fast, private Image, PDF & QR tools studio app — AI background removal, passport photos, print sheets, PDF editor, compressor, OCR, and more.',
+            'Fast, private Image & PDF tools studio app — background removal, Background Studio, passport photos, print sheets, PDF editor, compressor, OCR, and more.',
           lang: 'en',
           start_url: '/',
           scope: '/',
@@ -71,9 +71,9 @@ export default defineConfig((): UserConfig => {
               icons: [{ src: '/pwa-icons/icon-192x192.png', sizes: '192x192', type: 'image/png' }],
             },
             {
-              name: 'QR Code Generator',
-              short_name: 'QR Code',
-              url: '/qr-code-generator',
+              name: 'Background Studio',
+              short_name: 'BG Studio',
+              url: '/background-changer',
               icons: [{ src: '/pwa-icons/icon-192x192.png', sizes: '192x192', type: 'image/png' }],
             },
           ],
@@ -83,7 +83,7 @@ export default defineConfig((): UserConfig => {
           skipWaiting: true,
           clientsClaim: true,
           globPatterns: ['**/*.{js,css,html,ico,png,webp,svg,woff2}'],
-          globIgnores: ['**/models/**', '**/ort/**', '**/mediapipe/**', '**/models_cache/**', '**/blog-images/**'],
+          globIgnores: ['**/models/**', '**/ort/**', '**/mediapipe/**', '**/models_cache/**', '**/blog-images/**', '**/workers/**'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           runtimeCaching: [
             {

@@ -327,7 +327,7 @@ export default function PdfRedactionStudio() {
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault();
-        setZoom((z) => clamp(Number((z + (e.deltaY < 0 ? (z < 0.5 ? 0.1 : 0.2) : -(z <= 0.5 ? 0.1 : 0.2))).toFixed(2)), 0.1, 5));
+        setZoom((z) => clamp(Number((z + (e.deltaY < 0 ? 0.2 : -0.2)).toFixed(2)), 0.5, 3.5));
       }
     };
     vp.addEventListener('wheel', onWheel, { passive: false });
@@ -356,12 +356,12 @@ export default function PdfRedactionStudio() {
       }
       if (e.key === '+' || e.key === '=') {
         e.preventDefault();
-        setZoom((z) => clamp(Number((z + (z < 0.5 ? 0.1 : 0.25)).toFixed(2)), 0.1, 5));
+        setZoom((z) => clamp(Number((z + 0.25).toFixed(2)), 0.5, 3.5));
         return;
       }
       if (e.key === '-') {
         e.preventDefault();
-        setZoom((z) => clamp(Number((z - (z <= 0.5 ? 0.1 : 0.25)).toFixed(2)), 0.1, 5));
+        setZoom((z) => clamp(Number((z - 0.25).toFixed(2)), 0.5, 3.5));
         return;
       }
       if (e.key === 'Escape') {
@@ -1032,7 +1032,7 @@ export default function PdfRedactionStudio() {
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
-                    onClick={() => setZoom((z) => clamp(Number((z - (z <= 0.5 ? 0.1 : 0.25)).toFixed(2)), 0.1, 5))}
+                    onClick={() => setZoom((z) => clamp(Number((z - 0.25).toFixed(2)), 0.5, 3.5))}
                     className="p-1 rounded-md border border-border bg-bg-secondary hover:bg-surface cursor-pointer"
                     aria-label="Zoom out"
                     title="Zoom out (-)"
@@ -1041,8 +1041,8 @@ export default function PdfRedactionStudio() {
                   </button>
                   <input
                     type="range"
-                    min={0.1}
-                    max={5}
+                    min={0.5}
+                    max={3.5}
                     step={0.05}
                     value={zoom}
                     onChange={(e) => setZoom(Number(e.target.value))}
@@ -1059,7 +1059,7 @@ export default function PdfRedactionStudio() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setZoom((z) => clamp(Number((z + (z < 0.5 ? 0.1 : 0.25)).toFixed(2)), 0.1, 5))}
+                    onClick={() => setZoom((z) => clamp(Number((z + 0.25).toFixed(2)), 0.5, 3.5))}
                     className="p-1 rounded-md border border-border bg-bg-secondary hover:bg-surface cursor-pointer"
                     aria-label="Zoom in"
                     title="Zoom in (+)"
@@ -1223,7 +1223,7 @@ export default function PdfRedactionStudio() {
             </div>
 
             {/* RIGHT: Compact Controls Sidebar */}
-            <aside className="w-full lg:w-[300px] xl:w-[320px] shrink-0 bg-surface border border-border rounded-xl flex flex-col lg:min-h-0 overflow-hidden">
+            <aside className="w-full lg:w-[300px] xl:w-[320px] shrink-0 bg-surface border border-border rounded-xl flex flex-col lg:sticky lg:top-[4.75rem] lg:max-h-[calc(100dvh-5.5rem)] lg:min-h-0 overflow-hidden">
               <div className="grid grid-cols-3 border-b border-border bg-bg-secondary/35 shrink-0">
                 {(
                   [
@@ -1247,7 +1247,7 @@ export default function PdfRedactionStudio() {
                 ))}
               </div>
 
-              <div className="flex-1 overflow-y-auto p-3 space-y-3 settings-scroll-pane text-xs">
+              <div className="flex-1 min-h-0 overflow-y-auto p-3 pb-8 space-y-3 custom-scrollbar text-xs">
                 {sideTab === 'redact' && (
                   <>
                     {/* Auto-Find Panel */}

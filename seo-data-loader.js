@@ -4,8 +4,8 @@ import vm from 'vm';
 export function loadSiteData() {
   const toolsSrc = fs
     .readFileSync('src/data/tools.ts', 'utf8')
-    .replace(/export\s+interface\s+ToolDefinition\s*\{[\s\S]*?\}\s*/m, '')
-    .replace(/:\s*ToolDefinition\[\]\s*=/g, ' =')
+    .replace(/export\s+interface\s+\w+\s*\{[\s\S]*?\}\s*/g, '')
+    .replace(/:\s*(?:ToolCategory|ToolDefinition)\[\]\s*=/g, ' =')
     .replace(/export\s+const\s+/g, 'var ');
 
   const toolsCtx = {};

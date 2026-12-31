@@ -481,9 +481,9 @@ export default function StickerSheetMaker() {
 
   // AI Background removal (uses app's multi-model removeBackground pipeline)
   const handleAiBgRemove = async (item: StickerItem) => {
-    setBusyMsg('Removing background with AI...');
+    setBusyMsg('Processing...');
     try {
-      const blob = await removeBackground(item.originalSrc, (msg) => setBusyMsg(msg), false);
+      const blob = await removeBackground(item.originalSrc, () => {}, false);
       const blobUrl = URL.createObjectURL(blob);
       const trimmed = await trimTransparentCanvas(blobUrl);
       URL.revokeObjectURL(blobUrl);

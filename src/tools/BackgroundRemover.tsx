@@ -1,23 +1,22 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { Upload, Download, Loader2, X, Wand2, Image as ImageIcon, Check, Trash2, Eraser, Paintbrush, Sliders, Sparkles, RefreshCw, Undo, Redo, Maximize2, Crop as CropIcon, RotateCcw, RotateCw, ZoomIn, ZoomOut, Target, MousePointerClick, Droplets, CircleDot, Sun, Smile, Eye } from 'lucide-react';
+import { Upload, Download, Loader2, X, Wand2, Image as ImageIcon, Check, Trash2, Eraser, Paintbrush, Sliders, Sparkles, RefreshCw, Undo, Redo, Maximize2, Crop as CropIcon, RotateCcw, RotateCw, ZoomIn, ZoomOut, Target, MousePointerClick, Plus } from 'lucide-react';
 import ReactCrop, { Crop, PixelCrop, centerCrop, makeAspectCrop } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
 import ToolLayout from '../components/tool-system/ToolLayout';
 import AiScannerOverlay from '../components/AiScannerOverlay';
+import TouchupStudioModal from '../components/TouchupStudioModal';
 import { removeBackground as runBgRemoval, ensurePreloaded, magicEraseObjectAtPoint, BgRemovalOptions } from '../lib/bgRemoval';
 import { detectAutoAlignAndCrop, renderAlignedCanvas } from '../lib/autoAlignCrop';
+import { drawSteppedHighQuality } from '../lib/touchupCanvas';
 import {
-  computeCrispDisplaySize,
-  drawSteppedHighQuality,
-  stampSoftBrushDot,
-  paintBrushSegment,
-  applyMagicEraseAt,
-  applyAcneHealAt,
-  applySkinGlowAt,
-  applySkinSmoothAt,
-  applyEdgeSmoothAt,
-  applyEdgeCleanAt,
-} from '../lib/touchupCanvas';
+  BACKGROUND_COLOR_PRESETS,
+  STOCK_BACKGROUND_CATEGORIES,
+  STOCK_BACKGROUNDS,
+  DEFAULT_BG_IMAGE_SETTINGS,
+  computeBackgroundDrawRect,
+  type StockBgCategory,
+  type BgImageSettings,
+} from '../lib/stockBackgrounds';
 
 function ToolFileSync({
   file,
@@ -50,9 +49,118 @@ export default function BackgroundRemover() {
   const [bgColor, setBgColor] = useState('transparent');
   const [customColor, setCustomColor] = useState('#ffffff');
   const [customBgImage, setCustomBgImage] = useState<string | null>(null);
+  const [bgPanelTab, setBgPanelTab] = useState<'colors' | 'blur' | 'stock' | 'uploads'>('colors');
+  const [stockCategory, setStockCategory] = useState<StockBgCategory>('all');
+  const [selectedStockBgId, setSelectedStockBgId] = useState<string | null>(null);
+  const [uploadedBgItems, setUploadedBgItems] = useState<Array<{ id: string; name: string; dataUrl: string }>>([]);
+  const [activeUploadedBgId, setActiveUploadedBgId] = useState<string | null>(null);
+  const [bgImageSettings, setBgImageSettings] = useState<BgImageSettings>(DEFAULT_BG_IMAGE_SETTINGS);
   const customBgImgRef = useRef<HTMLImageElement | null>(null);
   const bgUploadInputRef = useRef<HTMLInputElement>(null);
   const [blurAmount, setBlurAmount] = useState(10);
+
+  // Keep export image ref synced whenever active stock or custom background changes
+  useEffect(() => {
+    if (!customBgImage) {
+      customBgImgRef.current = null;
+      return;
+    }
+    let cancelled = false;
+    const img = new Image();
+    img.onload = () => {
+      if (!cancelled) customBgImgRef.current = img;
+    };
+    img.src = customBgImage;
+    return () => {
+      cancelled = true;
+    };
+  }, [customBgImage]);
+
+  const applyStockBackground = useCallback((stockId: string, dataUrl: string) => {
+    setSelectedStockBgId(stockId);
+    setActiveUploadedBgId(null);
+    setCustomBgImage(dataUrl);
+    setBgColor('custom-image');
+    const img = new Image();
+    img.onload = () => {
+      customBgImgRef.current = img;
+    };
+    img.src = dataUrl;
+  }, []);
+
+  const applyUploadedBackground = useCallback((item: { id: string; dataUrl: string }) => {
+    setActiveUploadedBgId(item.id);
+    setSelectedStockBgId(null);
+    setCustomBgImage(item.dataUrl);
+    setBgColor('custom-image');
+    const img = new Image();
+    img.onload = () => {
+      customBgImgRef.current = img;
+    };
+    img.src = item.dataUrl;
+  }, []);
+
+  const clearActiveBgImage = useCallback(() => {
+    setCustomBgImage(null);
+    setSelectedStockBgId(null);
+    setActiveUploadedBgId(null);
+    customBgImgRef.current = null;
+    setBgColor('transparent');
+  }, []);
+
+  const handleUploadBgFiles = useCallback((fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    const files = Array.from(fileList).filter((f) => f.type.startsWith('image/'));
+    if (files.length === 0) return;
+    files.forEach((file, idx) => {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const dataUrl = ev.target?.result as string;
+        if (!dataUrl) return;
+        const item = {
+          id: `up-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+          name: file.name.replace(/\.[^.]+$/, '').slice(0, 22) || 'Custom BG',
+          dataUrl,
+        };
+        setUploadedBgItems((prev) => [item, ...prev].slice(0, 18));
+        if (idx === 0) {
+          applyUploadedBackground(item);
+          setBgPanelTab('uploads');
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+  }, [applyUploadedBackground]);
+
+  const removeUploadedBgItem = useCallback((id: string) => {
+    setUploadedBgItems((prev) => prev.filter((item) => item.id !== id));
+    if (activeUploadedBgId === id) {
+      setActiveUploadedBgId(null);
+      setCustomBgImage(null);
+      customBgImgRef.current = null;
+      setBgColor('transparent');
+    }
+  }, [activeUploadedBgId]);
+
+  const renderPreviewBgImageStyle = useCallback((): React.CSSProperties => {
+    const zoomScale = Math.max(1, bgImageSettings.scale / 100);
+    const objectFit: React.CSSProperties['objectFit'] = bgImageSettings.fit === 'fill' ? 'fill' : bgImageSettings.fit;
+    const filterParts: string[] = [];
+    if (bgImageSettings.blur > 0) filterParts.push(`blur(${bgImageSettings.blur}px)`);
+    if (bgImageSettings.brightness !== 100) filterParts.push(`brightness(${bgImageSettings.brightness}%)`);
+    return {
+      width: '100%',
+      height: '100%',
+      maxWidth: 'none',
+      maxHeight: 'none',
+      borderRadius: 0,
+      boxShadow: 'none',
+      objectFit,
+      objectPosition: 'center',
+      transform: `translate(${bgImageSettings.offsetX}%, ${bgImageSettings.offsetY}%) scale(${zoomScale})`,
+      filter: filterParts.length > 0 ? filterParts.join(' ') : 'none',
+    };
+  }, [bgImageSettings]);
   
   // MODNet AI Matting Options
   const [objectStrictness, setObjectStrictness] = useState(82);
@@ -61,16 +169,14 @@ export default function BackgroundRemover() {
 
   // Manual Touchup & Magic Eraser State
   const [isManualMode, setIsManualMode] = useState(false);
+  const [isFullTouchupOpen, setIsFullTouchupOpen] = useState(false);
   const isManualModeRef = useRef(false);
   const historyLenRef = useRef(0);
   useEffect(() => {
     isManualModeRef.current = isManualMode;
   }, [isManualMode]);
-  const [brushMode, setBrushMode] = useState<'erase' | 'restore' | 'magic' | 'smooth' | 'dehalo' | 'acne-remove' | 'retouch' | 'skin-glow'>('erase');
+  const [brushMode, setBrushMode] = useState<'erase' | 'restore' | 'magic'>('erase');
   const [brushSize, setBrushSize] = useState(25);
-  const [brushSoftness, setBrushSoftness] = useState(40);
-  const [brushOpacity, setBrushOpacity] = useState(100);
-  const [isComparingOriginal, setIsComparingOriginal] = useState(false);
   const [magicEraserTolerance, setMagicEraserTolerance] = useState(35);
   const [zoom, setZoom] = useState(1);
   const [imageDims, setImageDims] = useState<{ width: number; height: number } | null>(null);
@@ -109,8 +215,6 @@ export default function BackgroundRemover() {
   const displayRestorePatternRef = useRef<CanvasPattern | null>(null);
   const originalImgRef = useRef<HTMLImageElement | null>(null);
   const lastPosRef = useRef<{x: number, y: number} | null>(null);
-  const lastPixelStampPosRef = useRef<{x: number, y: number} | null>(null);
-  const didTouchupModifyRef = useRef(false);
   const isDrawingUpdateRef = useRef(false);
 
   // History for Undo
@@ -459,9 +563,9 @@ export default function BackgroundRemover() {
 
   const getManualDisplayDims = (dims: { width: number; height: number } | null) => {
     const d = dims || { width: 500, height: 500 };
-    const isNarrow = typeof window !== 'undefined' && window.innerWidth < 768;
-    const maxW = isNarrow ? Math.max(180, window.innerWidth - 48) : 640;
-    const maxH = isNarrow ? Math.max(170, Math.min(280, Math.round(window.innerHeight * 0.28))) : 460;
+    const isNarrow = typeof window !== 'undefined' && window.innerWidth < 1024;
+    const maxW = isNarrow ? Math.max(180, window.innerWidth - 40) : Math.max(360, Math.min(620, window.innerWidth - 440));
+    const maxH = isNarrow ? Math.max(150, Math.min(240, Math.round(window.innerHeight * 0.27))) : Math.max(300, Math.min(500, window.innerHeight - 210));
     const baseScale = Math.min(maxH / d.height, maxW / d.width, 1);
     const displayW = Math.max(40, Math.round(d.width * baseScale * zoom));
     const displayH = Math.max(40, Math.round(d.height * baseScale * zoom));
@@ -475,7 +579,9 @@ export default function BackgroundRemover() {
 
     const dims = nativeW && nativeH ? { width: nativeW, height: nativeH } : { width: workCanvas.width, height: workCanvas.height };
     const { displayW, displayH } = getManualDisplayDims(dims);
-    const { targetW, targetH } = computeCrispDisplaySize(dims.width, dims.height, displayW, displayH);
+    const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 3) : 1;
+    const targetW = Math.max(1, Math.round(displayW * dpr));
+    const targetH = Math.max(1, Math.round(displayH * dpr));
 
     drawSteppedHighQuality(workCanvas, displayCanvas, targetW, targetH);
 
@@ -520,6 +626,8 @@ export default function BackgroundRemover() {
     setResultImage(null);
     setBgColor('transparent');
     setCustomBgImage(null);
+    setSelectedStockBgId(null);
+    setActiveUploadedBgId(null);
     customBgImgRef.current = null;
     setHistory([]);
     historyLenRef.current = 0;
@@ -583,6 +691,8 @@ export default function BackgroundRemover() {
     if (!customOptions) {
       setBgColor('transparent');
       setCustomBgImage(null);
+      setSelectedStockBgId(null);
+      setActiveUploadedBgId(null);
       customBgImgRef.current = null;
     }
 
@@ -632,13 +742,13 @@ export default function BackgroundRemover() {
     } catch (error) {
       if (bgJobIdRef.current !== jobId) return;
       console.error("BG Removal Error:", error);
-      let errorMessage = error instanceof Error ? error.message : "Background removal failed.";
+      let errorMessage = error instanceof Error ? error.message : "AI background removal failed.";
       if (errorMessage.includes('Failed to fetch')) {
-        errorMessage = "Network Error: Please check your internet connection and try again.";
+        errorMessage = "Network Error: Failed to download AI models. Please check your internet connection and try again. If the issue persists, try clearing your browser cache and refreshing the page.";
       } else if (errorMessage.includes('Resource') && errorMessage.includes('not found')) {
-        errorMessage = "Unable to process right now. Please refresh and try again.";
+        errorMessage = "AI Model Error: Could not load background removal models. Please try refreshing the page or clearing your browser cache. If the issue persists, try a different browser or force-refresh (Ctrl+F5).";
       } else if (errorMessage.includes('processing failed')) {
-        errorMessage = "Background removal failed. Please try again.";
+        errorMessage = "AI Processing Error: The background removal process failed. Please try refreshing the page or clearing your browser cache.";
       }
       setProcessingError(errorMessage);
     } finally {
@@ -653,6 +763,8 @@ export default function BackgroundRemover() {
     if (!imageSrc) return;
     setBgColor('transparent');
     setCustomBgImage(null);
+    setSelectedStockBgId(null);
+    setActiveUploadedBgId(null);
     customBgImgRef.current = null;
     removeBackground(imageSrc, {
       engine: 'modnet',
@@ -779,7 +891,7 @@ export default function BackgroundRemover() {
     if (!canvas) return Math.max(12, brushSize);
     const rect = canvas.getBoundingClientRect();
     const scale = rect.width / nativeW;
-    return Math.max(12, Math.round(brushSize * scale));
+    return Math.max(8, Math.round(brushSize * scale));
   };
 
   const getCoords = (e: React.MouseEvent | React.TouchEvent) => {
@@ -808,149 +920,98 @@ export default function BackgroundRemover() {
     };
   };
 
-  const syncFastWorkToDisplay = (workCanvas: HTMLCanvasElement, displayCanvas: HTMLCanvasElement) => {
-    if (displayCanvas.width <= 0 || displayCanvas.height <= 0) return;
-    drawSteppedHighQuality(workCanvas, displayCanvas, displayCanvas.width, displayCanvas.height);
+  const paintBrushDot = (
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    radius: number,
+    mode: 'erase' | 'restore',
+    pattern: CanvasPattern | null
+  ) => {
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    if (mode === 'erase') {
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.fillStyle = 'rgba(0,0,0,1)';
+      ctx.fill();
+    } else if (pattern) {
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = pattern;
+      ctx.fill();
+    }
   };
 
-  const applyPixelTouchupAt = (
-    workCanvas: HTMLCanvasElement,
-    cx: number,
-    cy: number,
-    radius: number,
-    strengthPct: number,
-    tool: 'smooth' | 'dehalo' | 'retouch'
-  ): boolean => {
-    if (tool === 'smooth') return applyEdgeSmoothAt(workCanvas, cx, cy, radius, strengthPct);
-    if (tool === 'dehalo') return applyEdgeCleanAt(workCanvas, cx, cy, radius, strengthPct);
-    return applySkinSmoothAt(workCanvas, cx, cy, radius, strengthPct);
+  const paintBrushSegment = (
+    ctx: CanvasRenderingContext2D,
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    lineW: number,
+    mode: 'erase' | 'restore',
+    pattern: CanvasPattern | null
+  ) => {
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.lineWidth = lineW;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (mode === 'erase') {
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.strokeStyle = 'rgba(0,0,0,1)';
+      ctx.stroke();
+    } else if (pattern) {
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.strokeStyle = pattern;
+      ctx.stroke();
+    }
   };
 
   const startDrawing = (e: React.MouseEvent | React.TouchEvent) => {
+    if (brushMode === 'magic') return;
     if (e.cancelable) e.preventDefault();
     updateTouchupCursor(e, 'touches' in e);
     const pos = getCoords(e);
     if (!pos || !workCanvasRef.current || !canvasRef.current) return;
     setIsDrawing(true);
     lastPosRef.current = pos;
-    lastPixelStampPosRef.current = pos;
-    didTouchupModifyRef.current = false;
 
     const workCanvas = workCanvasRef.current;
     const displayCanvas = canvasRef.current;
-
-    if (brushMode === 'magic') {
-      const modified = applyMagicEraseAt(workCanvas, pos.x, pos.y, magicEraserTolerance);
-      if (modified) {
-        didTouchupModifyRef.current = true;
-        syncFastWorkToDisplay(workCanvas, displayCanvas);
-      }
-      return;
-    }
-
-    if (brushMode === 'acne-remove') {
-      const modified = applyAcneHealAt(workCanvas, pos.x, pos.y, brushSize / 2, brushOpacity);
-      if (modified) {
-        didTouchupModifyRef.current = true;
-        syncFastWorkToDisplay(workCanvas, displayCanvas);
-      }
-      return;
-    }
-
-    if (brushMode === 'skin-glow') {
-      const modified = applySkinGlowAt(workCanvas, pos.x, pos.y, brushSize / 2, brushOpacity);
-      if (modified) {
-        didTouchupModifyRef.current = true;
-        syncFastWorkToDisplay(workCanvas, displayCanvas);
-      }
-      return;
-    }
-
-    if (brushMode === 'smooth' || brushMode === 'dehalo' || brushMode === 'retouch') {
-      const modified = applyPixelTouchupAt(workCanvas, pos.x, pos.y, brushSize / 2, brushOpacity, brushMode);
-      if (modified) {
-        didTouchupModifyRef.current = true;
-        syncFastWorkToDisplay(workCanvas, displayCanvas);
-      }
-      return;
-    }
-
     const workCtx = workCanvas.getContext('2d');
     const displayCtx = displayCanvas.getContext('2d');
-    didTouchupModifyRef.current = true;
 
     if (workCtx) {
-      stampSoftBrushDot(
-        workCtx,
-        pos.x,
-        pos.y,
-        brushSize / 2,
-        brushMode,
-        workRestorePatternRef.current,
-        originalImgRef.current,
-        brushSoftness,
-        brushOpacity
-      );
+      paintBrushDot(workCtx, pos.x, pos.y, brushSize / 2, brushMode, workRestorePatternRef.current);
     }
     if (displayCtx && workCanvas.width > 0 && workCanvas.height > 0) {
       const dxScale = displayCanvas.width / workCanvas.width;
       const dyScale = displayCanvas.height / workCanvas.height;
-      stampSoftBrushDot(
+      paintBrushDot(
         displayCtx,
         pos.x * dxScale,
         pos.y * dyScale,
         (brushSize / 2) * dxScale,
         brushMode,
-        displayRestorePatternRef.current,
-        origDisplayCanvasRef.current,
-        brushSoftness,
-        brushOpacity
+        displayRestorePatternRef.current
       );
     }
   };
 
   const draw = (e: React.MouseEvent | React.TouchEvent) => {
+    if (brushMode === 'magic') return;
     if (e.cancelable) e.preventDefault();
     updateTouchupCursor(e, 'touches' in e);
     if (!isDrawing || !lastPosRef.current || !workCanvasRef.current || !canvasRef.current) return;
-    if (brushMode === 'magic') return;
 
     const pos = getCoords(e);
     if (!pos) return;
 
     const workCanvas = workCanvasRef.current;
     const displayCanvas = canvasRef.current;
-
-    if (
-      brushMode === 'smooth' ||
-      brushMode === 'dehalo' ||
-      brushMode === 'retouch' ||
-      brushMode === 'acne-remove' ||
-      brushMode === 'skin-glow'
-    ) {
-      const anchor = lastPixelStampPosRef.current || lastPosRef.current;
-      const dist = Math.hypot(pos.x - anchor.x, pos.y - anchor.y);
-      const minStep = Math.max(3, brushSize * (brushMode === 'acne-remove' ? 0.42 : 0.28));
-      if (dist >= minStep) {
-        const modified =
-          brushMode === 'acne-remove'
-            ? applyAcneHealAt(workCanvas, pos.x, pos.y, brushSize / 2, brushOpacity)
-            : brushMode === 'skin-glow'
-              ? applySkinGlowAt(workCanvas, pos.x, pos.y, brushSize / 2, brushOpacity)
-              : applyPixelTouchupAt(workCanvas, pos.x, pos.y, brushSize / 2, brushOpacity, brushMode);
-        if (modified) {
-          didTouchupModifyRef.current = true;
-          syncFastWorkToDisplay(workCanvas, displayCanvas);
-        }
-        lastPixelStampPosRef.current = pos;
-      }
-      lastPosRef.current = pos;
-      return;
-    }
-
     const workCtx = workCanvas.getContext('2d');
     const displayCtx = displayCanvas.getContext('2d');
-    didTouchupModifyRef.current = true;
 
     if (workCtx) {
       paintBrushSegment(
@@ -961,10 +1022,7 @@ export default function BackgroundRemover() {
         pos.y,
         brushSize,
         brushMode,
-        workRestorePatternRef.current,
-        originalImgRef.current,
-        brushSoftness,
-        brushOpacity
+        workRestorePatternRef.current
       );
     }
     if (displayCtx && workCanvas.width > 0 && workCanvas.height > 0) {
@@ -978,10 +1036,7 @@ export default function BackgroundRemover() {
         pos.y * dyScale,
         Math.max(1, brushSize * dxScale),
         brushMode,
-        displayRestorePatternRef.current,
-        origDisplayCanvasRef.current,
-        brushSoftness,
-        brushOpacity
+        displayRestorePatternRef.current
       );
     }
 
@@ -992,50 +1047,17 @@ export default function BackgroundRemover() {
     if (isDrawing && workCanvasRef.current) {
       setIsDrawing(false);
       lastPosRef.current = null;
-      lastPixelStampPosRef.current = null;
-      if (didTouchupModifyRef.current) {
-        didTouchupModifyRef.current = false;
-        const result = workCanvasRef.current.toDataURL('image/png', 1.0);
-        isDrawingUpdateRef.current = true;
-        setResultImage(result);
-        addToHistory(result);
-        syncDisplayCanvas();
-      }
+      const result = workCanvasRef.current.toDataURL('image/png');
+      isDrawingUpdateRef.current = true;
+      setResultImage(result);
+      addToHistory(result);
+      syncDisplayCanvas();
     }
     if (cursorFadeTimerRef.current) clearTimeout(cursorFadeTimerRef.current);
     cursorFadeTimerRef.current = setTimeout(() => {
       setTouchupCursor(null);
     }, 450);
   };
-
-  const commitAndExitManualMode = () => {
-    if (didTouchupModifyRef.current && workCanvasRef.current && workCanvasRef.current.width > 0) {
-      didTouchupModifyRef.current = false;
-      const result = workCanvasRef.current.toDataURL('image/png', 1.0);
-      isDrawingUpdateRef.current = true;
-      setResultImage(result);
-      addToHistory(result);
-    }
-    setIsDrawing(false);
-    lastPosRef.current = null;
-    lastPixelStampPosRef.current = null;
-    setIsComparingOriginal(false);
-    setTouchupCursor(null);
-    setIsManualMode(false);
-  };
-
-  useEffect(() => {
-    if (!isDrawing) return;
-    const finishStroke = () => stopDrawing();
-    window.addEventListener('mouseup', finishStroke);
-    window.addEventListener('touchend', finishStroke);
-    window.addEventListener('touchcancel', finishStroke);
-    return () => {
-      window.removeEventListener('mouseup', finishStroke);
-      window.removeEventListener('touchend', finishStroke);
-      window.removeEventListener('touchcancel', finishStroke);
-    };
-  }, [isDrawing]);
 
   const resultImgRef = useRef<HTMLImageElement | null>(null);
 
@@ -1261,21 +1283,36 @@ export default function BackgroundRemover() {
           ctx.drawImage(bgCanvas, 0, 0);
         }
       }
-    } else if (bgColor === 'custom-image' && customBgImgRef.current) {
+    } else if (bgColor === 'custom-image' && (customBgImgRef.current || customBgImage)) {
       const bgImg = customBgImgRef.current;
-      const imgRatio = bgImg.width / Math.max(1, bgImg.height);
-      const targetRatio = canvas.width / Math.max(1, canvas.height);
-      let drawW = canvas.width, drawH = canvas.height, offsetX = 0, offsetY = 0;
-      if (imgRatio > targetRatio) {
-        drawH = canvas.height;
-        drawW = canvas.height * imgRatio;
-        offsetX = (canvas.width - drawW) / 2;
-      } else {
-        drawW = canvas.width;
-        drawH = canvas.width / imgRatio;
-        offsetY = (canvas.height - drawH) / 2;
+      if (bgImg && (bgImg.naturalWidth || bgImg.width) > 0) {
+        const iw = bgImg.naturalWidth || bgImg.width;
+        const ih = bgImg.naturalHeight || bgImg.height;
+        const rect = computeBackgroundDrawRect(iw, ih, canvas.width, canvas.height, bgImageSettings);
+        const bgCanvas = document.createElement('canvas');
+        bgCanvas.width = canvas.width;
+        bgCanvas.height = canvas.height;
+        const bgCtx = bgCanvas.getContext('2d');
+        if (bgCtx) {
+          const filterParts: string[] = [];
+          if (bgImageSettings.blur > 0) {
+            // Scale blur proportionally from preview (~400px) to full-res export
+            const blurScaled = bgImageSettings.blur * Math.max(1, Math.min(canvas.width, canvas.height) / 420);
+            filterParts.push(`blur(${blurScaled.toFixed(1)}px)`);
+          }
+          if (bgImageSettings.brightness !== 100) {
+            filterParts.push(`brightness(${bgImageSettings.brightness}%)`);
+          }
+          bgCtx.filter = filterParts.length > 0 ? filterParts.join(' ') : 'none';
+          bgCtx.drawImage(bgImg, rect.x, rect.y, rect.w, rect.h);
+          bgCtx.filter = 'none';
+          if (bgImageSettings.dim > 0) {
+            bgCtx.fillStyle = `rgba(0,0,0,${Math.min(0.8, bgImageSettings.dim / 100)})`;
+            bgCtx.fillRect(0, 0, canvas.width, canvas.height);
+          }
+          ctx.drawImage(bgCanvas, 0, 0);
+        }
       }
-      ctx.drawImage(bgImg, offsetX, offsetY, drawW, drawH);
     } else if (bgColor !== 'transparent') {
       ctx.fillStyle = bgColor === 'custom' ? customColor : bgColor;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -1327,6 +1364,8 @@ export default function BackgroundRemover() {
       setResultImage(null);
       setBgColor('transparent');
       setCustomBgImage(null);
+      setSelectedStockBgId(null);
+      setActiveUploadedBgId(null);
       customBgImgRef.current = null;
       setProcessingError(null);
       setHistory([]);
@@ -1351,6 +1390,8 @@ export default function BackgroundRemover() {
       setResultImage(null);
       setBgColor('transparent');
       setCustomBgImage(null);
+      setSelectedStockBgId(null);
+      setActiveUploadedBgId(null);
       customBgImgRef.current = null;
       setProcessingError(null);
       setHistory([]);
@@ -1379,7 +1420,7 @@ export default function BackgroundRemover() {
   return (
     <ToolLayout
       title="AI Background Remover"
-      description="Fast, studio-quality background removal for crisp hair, edge matting, and clean cutouts in seconds."
+      description="Fast, studio-quality background removal powered by MODNet AI for crisp hair, edge matting, and clean cutouts in seconds."
       toolId="background-remover"
       acceptedFileTypes={['image/*']}
       onDownload={downloadImage}
@@ -1388,11 +1429,11 @@ export default function BackgroundRemover() {
         <>
           <ToolFileSync file={file} onFileChange={handleSelectedFile} />
           {imageSrc && (
-          <div className="tool-layout-container">
-            {/* --- SIDEBAR (CONTROLS) --- */}
-            <aside className="tool-sidebar">
-              <div className="sidebar-content">
-                <div className="space-y-4 sm:space-y-6">
+          <div className="tool-layout-container lg:h-full lg:max-h-full min-h-0">
+            {/* --- SIDEBAR (SCROLLABLE RIGHT CONTROLS) --- */}
+            <aside className="tool-sidebar lg:!w-[332px] xl:!w-[368px] h-auto lg:h-full lg:max-h-full min-h-0 flex flex-col lg:overflow-hidden">
+              <div className="sidebar-content flex-1 min-h-0 overflow-y-auto custom-scrollbar px-3 py-3 sm:px-3.5 sm:py-3.5 pb-10">
+                <div className="space-y-4">
                   {isCropping ? (
                     <div className="space-y-4 animate-in fade-in slide-in-from-left-4">
                       <h3 className="font-bold text-lg flex items-center gap-2 text-text-primary">
@@ -1573,13 +1614,13 @@ export default function BackgroundRemover() {
                   ) : !resultImage ? (
                       <div className="space-y-4">
                         <h3 className="font-bold text-lg flex items-center gap-2 text-text-primary">
-                          <Wand2 className="w-5 h-5 text-accent" /> Background Removal
+                          <Wand2 className="w-5 h-5 text-accent" /> AI Processing
                         </h3>
                         
                         <div className="space-y-2">
-                          <label className="text-[10px] font-bold text-text-muted uppercase tracking-wider">Instant Cutout</label>
+                          <label className="text-[10px] font-bold text-text-muted uppercase tracking-wider">Background Removal</label>
                           <p className="text-[10px] text-text-muted px-1">
-                            Clean one-tap background removal while preserving full photo quality.
+                            Ultra-fast AI processing optimized for speed.
                           </p>
                         </div>
 
@@ -1590,13 +1631,13 @@ export default function BackgroundRemover() {
                         >
                           {isProcessing ? (
                             <span className="inline-flex items-center gap-2">
-                              <Sparkles className="w-4 h-4 animate-pulse" />
-                              Removing background...
+                              <Sparkles className="w-5 h-5 animate-pulse" />
+                              Processing...
                             </span>
                           ) : processingError ? (
                             <>
                               <RefreshCw className="w-5 h-5" />
-                              Retry Background Removal
+                              Retry AI Removal
                             </>
                           ) : (
                             <>
@@ -1618,7 +1659,7 @@ export default function BackgroundRemover() {
                               <X className="w-4 h-4" />
                             </div>
                             <div className="space-y-1">
-                              <p className="font-bold">Processing Failed</p>
+                              <p className="font-bold">AI Processing Failed</p>
                               <p className="text-xs opacity-80 leading-relaxed">{processingError}</p>
                             </div>
                           </div>
@@ -1637,97 +1678,111 @@ export default function BackgroundRemover() {
                         </div>
                       )}
                       <p className="text-xs text-text-muted text-center">
-                        Cleanly removes backgrounds in seconds while keeping full original image quality.
+                        Our AI will analyze your image and remove the background with high precision.
                       </p>
                     </div>
                   ) : (
                     <>
                       {/* Manual Mode Controls */}
                       {isManualMode ? (
-                        <div className="space-y-4 animate-in fade-in slide-in-from-right-4">
+                        <div className="space-y-6 animate-in fade-in slide-in-from-right-4">
                           <div className="flex items-center justify-between">
-                            <h3 className="font-bold text-base sm:text-lg flex items-center gap-2 text-text-primary">
-                              <Sparkles className="w-5 h-5 text-accent" /> Studio Touchup
+                            <h3 className="font-bold text-lg flex items-center gap-2 text-text-primary">
+                              <Eraser className="w-5 h-5 text-accent" /> Touchup & Eraser
                             </h3>
-                            <button
-                              type="button"
-                              onClick={commitAndExitManualMode}
-                              className="px-3 py-1 rounded-lg bg-accent text-white text-xs font-bold hover:opacity-90 transition-opacity inline-flex items-center gap-1"
-                            >
-                              <Check className="w-3.5 h-3.5" /> Done
+                            <button onClick={() => setIsManualMode(false)} className="p-1 hover:bg-bg-secondary rounded-full transition-colors">
+                              <X className="w-5 h-5 text-text-muted" />
                             </button>
                           </div>
 
-                          <div className="grid grid-cols-4 gap-1.5">
-                            {(
-                              [
-                                { id: 'erase', label: 'Erase', icon: Eraser },
-                                { id: 'restore', label: 'Restore', icon: Paintbrush },
-                                { id: 'magic', label: 'Magic', icon: Wand2 },
-                                { id: 'smooth', label: 'Smooth', icon: Droplets },
-                                { id: 'dehalo', label: 'Clean', icon: Sparkles },
-                                { id: 'acne-remove', label: 'Acne', icon: CircleDot },
-                                { id: 'retouch', label: 'Skin', icon: Sun },
-                                { id: 'skin-glow', label: 'Glow', icon: Smile },
-                              ] as const
-                            ).map((tool) => {
-                              const Icon = tool.icon;
-                              const isActive = brushMode === tool.id;
-                              return (
-                                <button
-                                  key={tool.id}
-                                  type="button"
-                                  onClick={() => setBrushMode(tool.id)}
-                                  className={`flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl border text-[10px] font-bold transition-all ${
-                                    isActive
-                                      ? 'bg-accent text-white border-accent shadow-md'
-                                      : 'bg-bg-secondary text-text-muted border-border/60 hover:text-text-primary hover:border-accent/50'
-                                  }`}
-                                >
-                                  <Icon className="w-3.5 h-3.5" />
-                                  <span>{tool.label}</span>
-                                </button>
-                              );
-                            })}
+                          <div className="grid grid-cols-3 bg-bg-secondary rounded-xl p-1 gap-1">
+                            <button 
+                              onClick={() => setBrushMode('magic')}
+                              className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-bold transition-all ${brushMode === 'magic' ? 'bg-accent text-white shadow-md' : 'text-text-muted hover:text-text-primary'}`}
+                              title="Click on any unwanted background object to remove it instantly"
+                            >
+                              <Wand2 className="w-3.5 h-3.5" /> Magic Eraser
+                            </button>
+                            <button 
+                              onClick={() => setBrushMode('erase')}
+                              className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-bold transition-all ${brushMode === 'erase' ? 'bg-accent text-white shadow-md' : 'text-text-muted hover:text-text-primary'}`}
+                            >
+                              <Eraser className="w-3.5 h-3.5" /> Erase
+                            </button>
+                            <button 
+                              onClick={() => setBrushMode('restore')}
+                              className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-bold transition-all ${brushMode === 'restore' ? 'bg-accent text-white shadow-md' : 'text-text-muted hover:text-text-primary'}`}
+                            >
+                              <Paintbrush className="w-3.5 h-3.5" /> Restore
+                            </button>
                           </div>
-
-                          <p className="text-[11px] text-text-muted leading-snug">
-                            {brushMode === 'erase' && 'Brush to erase leftover background or unwanted edges at full resolution.'}
-                            {brushMode === 'restore' && 'Brush to restore missing hair, ears, clothes, or original details cleanly.'}
-                            {brushMode === 'magic' && 'Tap any leftover background spot to erase matching color instantly.'}
-                            {brushMode === 'smooth' && 'Brush along rough hair or shoulder borders to soften edges smoothly.'}
-                            {brushMode === 'dehalo' && 'Brush over white or colored fringe along edges to clean halos.'}
-                            {brushMode === 'acne-remove' && 'Tap or brush directly over pimples or dark spots — matches face skin seamlessly.'}
-                            {brushMode === 'retouch' && 'Brush gently over skin to even texture and reduce glare while keeping pores crisp.'}
-                            {brushMode === 'skin-glow' && 'Brush under eyes or shadowed skin for natural studio radiance.'}
-                          </p>
 
                           {brushMode === 'magic' ? (
                             <div className="space-y-3 p-3.5 bg-accent/5 border border-accent/20 rounded-xl">
                               <div className="flex justify-between text-xs font-bold text-accent">
-                                <span className="flex items-center gap-1.5"><MousePointerClick className="w-3.5 h-3.5" /> Color Tolerance</span>
-                                <span>{magicEraserTolerance}</span>
+                                <span className="flex items-center gap-1.5"><MousePointerClick className="w-3.5 h-3.5" /> 1-Click Magic Object Eraser</span>
+                                <span>{magicEraserTolerance} tol</span>
                               </div>
+                              <p className="text-[10px] text-text-muted leading-relaxed">
+                                Simply click or tap on any remaining chair, table, shadow, or background object in the preview to erase it completely!
+                              </p>
                               <input 
                                 type="range" 
-                                min="8" max="80" 
+                                min="10" max="80" 
                                 value={magicEraserTolerance} 
                                 onChange={(e) => setMagicEraserTolerance(parseInt(e.target.value))}
                                 className="w-full h-1.5 bg-bg-secondary rounded-lg appearance-none cursor-pointer accent-accent"
                               />
-                              <div className="grid grid-cols-3 gap-1.5">
+                            </div>
+                          ) : (
+                            <div className="space-y-3.5 p-3.5 bg-accent/5 border border-accent/20 rounded-2xl">
+                              <div className="flex items-center gap-3">
+                                {/* Visual Round Brush Shape Preview */}
+                                <div className="w-12 h-12 rounded-xl bg-surface border border-border shadow-xs flex items-center justify-center shrink-0 relative overflow-hidden" title="Live Round Shape Brush Preview">
+                                  <div 
+                                    className="rounded-full border-2 border-white shadow-sm ring-1 ring-black/40 transition-all duration-75 flex items-center justify-center"
+                                    style={{ 
+                                      width: `${Math.min(42, Math.max(8, brushSize * 0.42))}px`, 
+                                      height: `${Math.min(42, Math.max(8, brushSize * 0.42))}px`,
+                                      backgroundColor: brushMode === 'erase' ? 'rgba(239, 68, 68, 0.4)' : 'rgba(59, 130, 246, 0.4)'
+                                    }}
+                                  >
+                                    <div className="w-1 h-1 rounded-full bg-white shadow-xs" />
+                                  </div>
+                                </div>
+                                <div className="flex-1 space-y-1">
+                                  <div className="flex justify-between text-xs font-bold text-text-primary">
+                                    <span className="flex items-center gap-1.5">
+                                      <span className="w-2 h-2 rounded-full bg-accent inline-block" />
+                                      Round Brush Size
+                                    </span>
+                                    <span className="text-accent font-extrabold">{brushSize}px</span>
+                                  </div>
+                                  <input 
+                                    type="range" 
+                                    min="5" max="100" 
+                                    value={brushSize} 
+                                    onChange={(e) => setBrushSize(parseInt(e.target.value))}
+                                    className="w-full h-1.5 bg-bg-secondary rounded-lg appearance-none cursor-pointer accent-accent"
+                                  />
+                                </div>
+                              </div>
+
+                              {/* Quick Preset Buttons for Smartphone & Desktop */}
+                              <div className="flex items-center gap-1.5">
                                 {[
-                                  { label: 'Gentle', val: 16 },
-                                  { label: 'Normal', val: 32 },
-                                  { label: 'Wide', val: 52 },
+                                  { label: '10px', val: 10 },
+                                  { label: '25px', val: 25 },
+                                  { label: '45px', val: 45 },
+                                  { label: '70px', val: 70 },
                                 ].map((preset) => (
                                   <button
                                     key={preset.val}
                                     type="button"
-                                    onClick={() => setMagicEraserTolerance(preset.val)}
-                                    className={`py-1 px-1 text-[10px] font-bold rounded-lg border transition-all ${
-                                      magicEraserTolerance === preset.val
-                                        ? 'bg-accent text-white border-accent'
+                                    onClick={() => setBrushSize(preset.val)}
+                                    className={`flex-1 py-1 px-1 text-[10px] font-bold rounded-lg border transition-all text-center ${
+                                      brushSize === preset.val 
+                                        ? 'bg-accent text-white border-accent shadow-xs' 
                                         : 'bg-surface text-text-secondary border-border hover:border-accent'
                                     }`}
                                   >
@@ -1736,152 +1791,27 @@ export default function BackgroundRemover() {
                                 ))}
                               </div>
                             </div>
-                          ) : (
-                            <div className="space-y-3 p-3.5 bg-accent/5 border border-accent/20 rounded-2xl">
-                              <div className="flex items-center gap-3">
-                                <div className="w-12 h-12 rounded-xl bg-surface border border-border shadow-xs flex items-center justify-center shrink-0 relative overflow-hidden" title="Live Round Shape Brush Preview">
-                                  <div 
-                                    className="rounded-full border-2 border-white shadow-sm ring-1 ring-black/40 transition-all duration-75 flex items-center justify-center"
-                                    style={{ 
-                                      width: `${Math.min(42, Math.max(8, brushSize * 0.42))}px`, 
-                                      height: `${Math.min(42, Math.max(8, brushSize * 0.42))}px`,
-                                      backgroundColor:
-                                        brushMode === 'restore'
-                                          ? 'rgba(59, 130, 246, 0.45)'
-                                          : brushMode === 'smooth'
-                                            ? 'rgba(139, 92, 246, 0.45)'
-                                            : brushMode === 'dehalo'
-                                              ? 'rgba(16, 185, 129, 0.45)'
-                                              : brushMode === 'acne-remove'
-                                                ? 'rgba(244, 63, 94, 0.45)'
-                                                : brushMode === 'retouch'
-                                                  ? 'rgba(245, 158, 11, 0.45)'
-                                                  : brushMode === 'skin-glow'
-                                                    ? 'rgba(234, 179, 8, 0.45)'
-                                                    : 'rgba(239, 68, 68, 0.45)'
-                                    }}
-                                  >
-                                    <div className="w-1 h-1 rounded-full bg-white shadow-xs" />
-                                  </div>
-                                </div>
-                                <div className="flex-1 space-y-1">
-                                  <div className="flex justify-between text-xs font-bold text-text-primary">
-                                    <span>Brush Size</span>
-                                    <span className="text-accent font-extrabold tabular-nums">{brushSize}px</span>
-                                  </div>
-                                  <input 
-                                    type="range" 
-                                    min="5"
-                                    max={Math.max(120, Math.round((imageDims?.width || 800) * 0.2))}
-                                    value={brushSize} 
-                                    onChange={(e) => setBrushSize(parseInt(e.target.value))}
-                                    className="w-full h-1.5 bg-bg-secondary rounded-lg appearance-none cursor-pointer accent-accent"
-                                  />
-                                </div>
-                              </div>
-
-                              <div className="flex items-center gap-1.5">
-                                {[10, 25, 45, 70].map((val) => (
-                                  <button
-                                    key={val}
-                                    type="button"
-                                    onClick={() => setBrushSize(val)}
-                                    className={`flex-1 py-1 px-1 text-[10px] font-bold rounded-lg border transition-all text-center ${
-                                      brushSize === val 
-                                        ? 'bg-accent text-white border-accent shadow-xs' 
-                                        : 'bg-surface text-text-secondary border-border hover:border-accent'
-                                    }`}
-                                  >
-                                    {val}px
-                                  </button>
-                                ))}
-                              </div>
-
-                              {(brushMode === 'erase' || brushMode === 'restore') && (
-                                <div className="space-y-1 pt-1">
-                                  <div className="flex justify-between text-xs font-bold text-text-primary">
-                                    <span>Softness (Feather)</span>
-                                    <span className="text-accent tabular-nums">{brushSoftness}%</span>
-                                  </div>
-                                  <input
-                                    type="range"
-                                    min="0" max="100"
-                                    value={brushSoftness}
-                                    onChange={(e) => setBrushSoftness(parseInt(e.target.value))}
-                                    className="w-full h-1.5 bg-bg-secondary rounded-lg appearance-none cursor-pointer accent-accent"
-                                  />
-                                </div>
-                              )}
-
-                              <div className="space-y-1">
-                                <div className="flex justify-between text-xs font-bold text-text-primary">
-                                  <span>{brushMode === 'erase' || brushMode === 'restore' ? 'Opacity' : 'Strength'}</span>
-                                  <span className="text-accent tabular-nums">{brushOpacity}%</span>
-                                </div>
-                                <input
-                                  type="range"
-                                  min="20" max="100"
-                                  value={brushOpacity}
-                                  onChange={(e) => setBrushOpacity(parseInt(e.target.value))}
-                                  className="w-full h-1.5 bg-bg-secondary rounded-lg appearance-none cursor-pointer accent-accent"
-                                />
-                              </div>
-                            </div>
                           )}
 
-                          <div className="grid grid-cols-3 gap-2">
-                            <button onClick={undo} disabled={historyIndex <= 0} className="btn bs2 py-2.5 rounded-xl gap-1.5 disabled:opacity-50 text-xs">
-                              <Undo className="w-3.5 h-3.5" /> Undo
+                          <div className="grid grid-cols-2 gap-3">
+                            <button onClick={undo} disabled={historyIndex < 0} className="btn bs2 py-3 rounded-xl gap-2 disabled:opacity-50 text-xs">
+                              <Undo className="w-4 h-4" /> Undo
                             </button>
-                            <button onClick={redo} disabled={historyIndex >= history.length - 1} className="btn bs2 py-2.5 rounded-xl gap-1.5 disabled:opacity-50 text-xs">
-                              <Redo className="w-3.5 h-3.5" /> Redo
-                            </button>
-                            <button
-                              type="button"
-                              onPointerDown={() => {
-                                setIsComparingOriginal(true);
-                                if (canvasRef.current && origDisplayCanvasRef.current) {
-                                  syncFastWorkToDisplay(origDisplayCanvasRef.current, canvasRef.current);
-                                }
-                              }}
-                              onPointerUp={() => {
-                                setIsComparingOriginal(false);
-                                if (canvasRef.current && workCanvasRef.current) {
-                                  syncFastWorkToDisplay(workCanvasRef.current, canvasRef.current);
-                                }
-                              }}
-                              onPointerLeave={() => {
-                                if (!isComparingOriginal) return;
-                                setIsComparingOriginal(false);
-                                if (canvasRef.current && workCanvasRef.current) {
-                                  syncFastWorkToDisplay(workCanvasRef.current, canvasRef.current);
-                                }
-                              }}
-                              onPointerCancel={() => {
-                                setIsComparingOriginal(false);
-                                if (canvasRef.current && workCanvasRef.current) {
-                                  syncFastWorkToDisplay(workCanvasRef.current, canvasRef.current);
-                                }
-                              }}
-                              className={`btn py-2.5 rounded-xl gap-1 text-xs select-none ${
-                                isComparingOriginal ? 'bg-slate-900 text-white' : 'bs2'
-                              }`}
-                              title="Hold to compare original image"
-                            >
-                              <Eye className="w-3.5 h-3.5" /> {isComparingOriginal ? 'Orig' : 'Compare'}
+                            <button onClick={redo} disabled={historyIndex >= history.length - 1} className="btn bs2 py-3 rounded-xl gap-2 disabled:opacity-50 text-xs">
+                              <Redo className="w-4 h-4" /> Redo
                             </button>
                           </div>
                         </div>
                       ) : (
                         <div className="space-y-6 animate-in fade-in slide-in-from-right-4">
-                          {/* Edge & Matting Controls */}
+                          {/* MODNet Edge & Matting Controls */}
                           <div className="p-3.5 bg-accent/5 border border-accent/20 rounded-2xl space-y-4">
                             <div className="flex items-center justify-between">
                               <h4 className="font-bold text-sm text-text-primary flex items-center gap-1.5">
                                 <Target className="w-4 h-4 text-accent" /> Edge & Matting Precision
                               </h4>
                               <span className="text-[10px] bg-accent/10 text-accent font-bold px-2 py-0.5 rounded-full">
-                                Studio HD
+                                MODNet AI
                               </span>
                             </div>
 
@@ -1940,142 +1870,424 @@ export default function BackgroundRemover() {
                             </div>
                           </div>
 
-                          <h3 className="font-bold text-lg flex items-center gap-2 text-text-primary">
-                            <ImageIcon className="w-5 h-5 text-accent" /> Background
-                          </h3>
-
-                            <div className="grid grid-cols-5 gap-2.5">
-                              {[
-                                { color: 'transparent', label: 'Transparent' },
-                                { color: '#ffffff', label: 'Pure White' },
-                                { color: '#0000ff', label: 'Blue' },
-                                { color: '#eeeeee', label: 'Light Grey' },
-                                { color: 'portrait', label: 'Blur BG' },
-                                { color: '#1e3a8a', label: 'Navy' },
-                                { color: '#dc2626', label: 'Red' },
-                                { color: '#000000', label: 'Black' },
-                              ].map(item => (
+                          <div className="space-y-3 pt-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <h3 className="font-bold text-sm flex items-center gap-1.5 text-text-primary">
+                                <ImageIcon className="w-4 h-4 text-accent" /> Background Studio
+                              </h3>
+                              {bgColor !== 'transparent' && (
                                 <button
-                                  key={item.color}
-                                  onClick={() => setBgColor(item.color)}
-                                  title={item.label}
-                                  className={`w-full aspect-square rounded-xl border-2 transition-all relative group flex items-center justify-center ${bgColor === item.color ? 'border-accent scale-105 shadow-md' : 'border-border/50 hover:border-border'}`}
-                                  style={{ 
-                                    backgroundColor: item.color === 'transparent' || item.color === 'portrait' ? 'transparent' : item.color,
-                                    backgroundImage: item.color === 'transparent' ? 'linear-gradient(45deg, #ccc 25%, transparent 25%, transparent 75%, #ccc 75%, #ccc 100%), linear-gradient(45deg, #ccc 25%, white 25%, white 75%, #ccc 75%, #ccc 100%)' : item.color === 'portrait' ? `url(${imageSrc})` : 'none',
-                                    backgroundSize: item.color === 'transparent' ? '10px 10px' : 'cover',
-                                    backgroundPosition: 'center'
-                                  }}
+                                  type="button"
+                                  onClick={clearActiveBgImage}
+                                  className="text-[10px] font-bold text-text-muted hover:text-red-500 transition-colors cursor-pointer"
                                 >
-                                  {item.color === 'portrait' && <Sparkles className="w-4 h-4 text-white drop-shadow-md" />}
-                                  <span className="absolute -bottom-6 left-1/2 -translate-x-1/2 text-[8px] font-bold opacity-0 group-hover:opacity-100 transition-opacity bg-bg-primary px-1 rounded border border-border whitespace-nowrap z-10">
-                                    {item.label}
-                                  </span>
+                                  Clear BG
+                                </button>
+                              )}
+                            </div>
+
+                            {/* Source Tabs */}
+                            <div className="grid grid-cols-4 gap-1 p-1 bg-bg-secondary rounded-xl border border-border/60">
+                              {(
+                                [
+                                  { id: 'colors', label: 'Colors' },
+                                  { id: 'blur', label: 'Blur BG' },
+                                  { id: 'stock', label: 'Stock' },
+                                  { id: 'uploads', label: 'Upload' },
+                                ] as const
+                              ).map((tab) => (
+                                <button
+                                  key={tab.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setBgPanelTab(tab.id);
+                                    if (tab.id === 'blur') setBgColor('portrait');
+                                  }}
+                                  className={`py-1.5 px-1 rounded-lg text-[10px] font-bold transition-all cursor-pointer ${
+                                    bgPanelTab === tab.id
+                                      ? 'bg-accent text-white shadow-xs'
+                                      : 'text-text-secondary hover:text-text-primary'
+                                  }`}
+                                >
+                                  {tab.label}
                                 </button>
                               ))}
-                              <button
-                                onClick={() => setBgColor('custom')}
-                                title="Custom Color"
-                                className={`w-full aspect-square rounded-xl border-2 flex items-center justify-center bg-gradient-to-br from-red-500 via-green-500 to-blue-500 transition-all relative group ${bgColor === 'custom' ? 'border-accent scale-105 shadow-md' : 'border-transparent hover:border-border'}`}
-                              >
-                                <div className="w-3.5 h-3.5 rounded-full bg-white/70" />
-                                <span className="absolute -bottom-6 left-1/2 -translate-x-1/2 text-[8px] font-bold opacity-0 group-hover:opacity-100 transition-opacity bg-bg-primary px-1 rounded border border-border whitespace-nowrap z-10">
-                                  Color
-                                </span>
-                              </button>
-                              <button
-                                onClick={() => {
-                                  if (customBgImage) setBgColor('custom-image');
-                                  else bgUploadInputRef.current?.click();
-                                }}
-                                title="Custom Background Image"
-                                className={`w-full aspect-square rounded-xl border-2 flex items-center justify-center bg-bg-secondary transition-all relative group overflow-hidden ${bgColor === 'custom-image' ? 'border-accent scale-105 shadow-md' : 'border-dashed border-border hover:border-accent'}`}
-                                style={customBgImage ? { backgroundImage: `url(${customBgImage})`, backgroundSize: 'cover', backgroundPosition: 'center' } : undefined}
-                              >
-                                {!customBgImage && <Upload className="w-4 h-4 text-text-muted" />}
-                                <span className="absolute -bottom-6 left-1/2 -translate-x-1/2 text-[8px] font-bold opacity-0 group-hover:opacity-100 transition-opacity bg-bg-primary px-1 rounded border border-border whitespace-nowrap z-10">
-                                  Image
-                                </span>
-                              </button>
                             </div>
 
                             <input
                               ref={bgUploadInputRef}
                               type="file"
                               accept="image/jpeg,image/png,image/webp,image/*"
+                              multiple
                               className="hidden"
                               onChange={(e) => {
-                                const file = e.target.files?.[0];
-                                if (!file) return;
-                                const reader = new FileReader();
-                                reader.onload = (ev) => {
-                                  const src = ev.target?.result as string;
-                                  const img = new Image();
-                                  img.onload = () => {
-                                    customBgImgRef.current = img;
-                                    setCustomBgImage(src);
-                                    setBgColor('custom-image');
-                                  };
-                                  img.src = src;
-                                };
-                                reader.readAsDataURL(file);
+                                handleUploadBgFiles(e.target.files);
                                 e.target.value = '';
                               }}
                             />
 
-                          {bgColor === 'portrait' && (
-                            <div className="space-y-3 p-3 bg-accent/5 border border-accent/20 rounded-xl animate-in slide-in-from-top-2">
-                              <div className="flex justify-between items-center text-[10px] font-bold text-accent">
-                                <span className="flex items-center gap-1"><Sparkles className="w-3 h-3" /> Portrait Blur</span>
-                                <span>{blurAmount}px</span>
-                              </div>
-                              <input 
-                                type="range" 
-                                min="0" max="30" 
-                                value={blurAmount} 
-                                onChange={(e) => setBlurAmount(Number(e.target.value))}
-                                className="w-full h-1 bg-accent/20 rounded-lg appearance-none cursor-pointer accent-accent"
-                              />
-                            </div>
-                          )}
+                            {/* TAB 1: Expanded Solid Color Swatches (Transparent + 31 Colors + Custom Picker) */}
+                            {bgPanelTab === 'colors' && (
+                              <div className="space-y-3">
+                                <div className="grid grid-cols-6 gap-1.5">
+                                  {/* Transparent */}
+                                  <button
+                                    type="button"
+                                    onClick={clearActiveBgImage}
+                                    title="Transparent PNG"
+                                    className={`w-full aspect-square rounded-lg border-2 transition-all relative flex items-center justify-center cursor-pointer ${
+                                      bgColor === 'transparent'
+                                        ? 'border-accent ring-2 ring-accent/25 scale-105'
+                                        : 'border-border/60 hover:border-accent/60'
+                                    }`}
+                                    style={{
+                                      backgroundImage:
+                                        'linear-gradient(45deg, #cbd5e1 25%, transparent 25%, transparent 75%, #cbd5e1 75%, #cbd5e1 100%), linear-gradient(45deg, #cbd5e1 25%, #ffffff 25%, #ffffff 75%, #cbd5e1 75%, #cbd5e1 100%)',
+                                      backgroundSize: '8px 8px',
+                                      backgroundPosition: '0 0, 4px 4px',
+                                    }}
+                                  >
+                                    {bgColor === 'transparent' && (
+                                      <Check className="w-3.5 h-3.5 text-accent drop-shadow-sm" strokeWidth={3} />
+                                    )}
+                                  </button>
 
-                          {bgColor === 'custom' && (
-                            <div className="space-y-2">
-                              <label className="text-xs font-bold text-text-muted uppercase">Custom Color</label>
-                              <div className="flex gap-2">
-                                <input type="color" value={customColor} onChange={(e) => setCustomColor(e.target.value)} className="w-12 h-10 rounded-lg cursor-pointer bg-transparent border-none" />
-                                <input type="text" value={customColor} onChange={(e) => setCustomColor(e.target.value)} className="fi flex-1" />
-                              </div>
-                            </div>
-                          )}
+                                  {BACKGROUND_COLOR_PRESETS.map((item) => {
+                                    const active = bgColor === item.color;
+                                    const isLight = ['#ffffff', '#f8fafc', '#f5f0e6', '#e5e7eb', '#dbeafe', '#fce7f3', '#ffedd5', '#fef9c3', '#ecfccb', '#d1fae5', '#e0f2fe', '#ede9fe'].includes(item.color);
+                                    return (
+                                      <button
+                                        key={item.color}
+                                        type="button"
+                                        onClick={() => {
+                                          setSelectedStockBgId(null);
+                                          setActiveUploadedBgId(null);
+                                          setBgColor(item.color);
+                                        }}
+                                        title={item.label}
+                                        className={`w-full aspect-square rounded-lg border-2 transition-all relative flex items-center justify-center cursor-pointer ${
+                                          active
+                                            ? 'border-accent ring-2 ring-accent/25 scale-105 shadow-sm'
+                                            : 'border-border/50 hover:border-border hover:scale-105'
+                                        }`}
+                                        style={{ backgroundColor: item.color }}
+                                      >
+                                        {active && (
+                                          <Check
+                                            className={`w-3.5 h-3.5 ${isLight ? 'text-slate-900' : 'text-white'}`}
+                                            strokeWidth={3}
+                                          />
+                                        )}
+                                      </button>
+                                    );
+                                  })}
 
-                          {bgColor === 'custom-image' && (
-                            <div className="space-y-2 p-3 bg-accent/5 border border-accent/20 rounded-xl">
-                              <div className="flex items-center justify-between">
-                                <span className="text-xs font-bold text-text-primary">Custom Background Image</span>
-                                {customBgImage && (
+                                  {/* Custom Color Swatch */}
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      setCustomBgImage(null);
-                                      customBgImgRef.current = null;
-                                      setBgColor('transparent');
+                                      setSelectedStockBgId(null);
+                                      setActiveUploadedBgId(null);
+                                      setBgColor('custom');
                                     }}
-                                    className="text-[10px] font-bold text-red-500 hover:underline"
+                                    title="Pick any custom color"
+                                    className={`w-full aspect-square rounded-lg border-2 flex items-center justify-center bg-gradient-to-br from-rose-500 via-amber-400 via-emerald-400 to-indigo-500 transition-all cursor-pointer ${
+                                      bgColor === 'custom'
+                                        ? 'border-accent ring-2 ring-accent/25 scale-105 shadow-sm'
+                                        : 'border-transparent hover:border-border hover:scale-105'
+                                    }`}
                                   >
-                                    Remove
+                                    <Plus className="w-3.5 h-3.5 text-white drop-shadow" strokeWidth={3} />
                                   </button>
+                                </div>
+
+                                {/* Compact Custom Color Input */}
+                                <div className="flex items-center gap-2 p-2 bg-bg-secondary/70 border border-border rounded-xl">
+                                  <input
+                                    type="color"
+                                    value={customColor}
+                                    onChange={(e) => {
+                                      setCustomColor(e.target.value);
+                                      setBgColor('custom');
+                                    }}
+                                    className="w-8 h-8 rounded-lg cursor-pointer bg-transparent border border-border shrink-0"
+                                    aria-label="Pick custom background color"
+                                  />
+                                  <input
+                                    type="text"
+                                    value={customColor}
+                                    onChange={(e) => {
+                                      setCustomColor(e.target.value);
+                                      if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(e.target.value.trim())) {
+                                        setBgColor('custom');
+                                      }
+                                    }}
+                                    className="fi flex-1 !py-1.5 !px-2.5 !text-xs font-mono"
+                                    placeholder="#ffffff"
+                                  />
+                                  <span className="text-[10px] font-bold text-text-muted shrink-0">HEX</span>
+                                </div>
+                              </div>
+                            )}
+
+                            {/* TAB 2: Portrait Blur BG */}
+                            {bgPanelTab === 'blur' && (
+                              <div className="space-y-3 p-3 bg-accent/5 border border-accent/20 rounded-xl">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-xs font-bold text-text-primary flex items-center gap-1.5">
+                                    <Sparkles className="w-3.5 h-3.5 text-accent" /> Portrait Bokeh Blur
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => setBgColor(bgColor === 'portrait' ? 'transparent' : 'portrait')}
+                                    className={`px-2 py-0.5 rounded-md text-[10px] font-bold border cursor-pointer ${
+                                      bgColor === 'portrait'
+                                        ? 'bg-accent text-white border-accent'
+                                        : 'bg-surface text-text-secondary border-border hover:border-accent'
+                                    }`}
+                                  >
+                                    {bgColor === 'portrait' ? 'Active' : 'Enable'}
+                                  </button>
+                                </div>
+                                <div className="space-y-1">
+                                  <div className="flex justify-between text-[11px] font-bold text-text-primary">
+                                    <span>Blur Strength</span>
+                                    <span className="text-accent tabular-nums">{blurAmount}px</span>
+                                  </div>
+                                  <input
+                                    type="range"
+                                    min="0"
+                                    max="30"
+                                    value={blurAmount}
+                                    onChange={(e) => {
+                                      setBgColor('portrait');
+                                      setBlurAmount(Number(e.target.value));
+                                    }}
+                                    className="w-full h-1.5 bg-accent/20 rounded-lg appearance-none cursor-pointer accent-accent"
+                                  />
+                                </div>
+                                <p className="text-[10px] text-text-muted leading-relaxed">
+                                  Keeps your original photo background with a smooth DSLR depth-of-field blur.
+                                </p>
+                              </div>
+                            )}
+
+                            {/* TAB 3: Categorized Stock Backgrounds Gallery */}
+                            {bgPanelTab === 'stock' && (
+                              <div className="space-y-2.5">
+                                <div className="flex flex-wrap gap-1">
+                                  {STOCK_BACKGROUND_CATEGORIES.map((cat) => (
+                                    <button
+                                      key={cat.id}
+                                      type="button"
+                                      onClick={() => setStockCategory(cat.id)}
+                                      className={`px-2 py-1 rounded-md text-[10px] font-bold border transition-colors cursor-pointer ${
+                                        stockCategory === cat.id
+                                          ? 'bg-accent text-white border-accent'
+                                          : 'bg-bg-secondary text-text-secondary border-border/70 hover:border-accent/60'
+                                      }`}
+                                    >
+                                      {cat.label}
+                                    </button>
+                                  ))}
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-1.5 max-h-[248px] overflow-y-auto pr-0.5 custom-scrollbar">
+                                  {STOCK_BACKGROUNDS.filter(
+                                    (item) => stockCategory === 'all' || item.category === stockCategory
+                                  ).map((item) => {
+                                    const active = bgColor === 'custom-image' && selectedStockBgId === item.id;
+                                    return (
+                                      <button
+                                        key={item.id}
+                                        type="button"
+                                        onClick={() => applyStockBackground(item.id, item.dataUrl)}
+                                        className={`group relative rounded-lg overflow-hidden border-2 aspect-[4/3] transition-all cursor-pointer ${
+                                          active
+                                            ? 'border-accent ring-2 ring-accent/25 shadow-sm'
+                                            : 'border-border/60 hover:border-accent/70'
+                                        }`}
+                                        title={item.label}
+                                      >
+                                        <img
+                                          src={item.dataUrl}
+                                          alt={item.label}
+                                          className="w-full h-full object-cover"
+                                          loading="lazy"
+                                        />
+                                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/35 to-transparent px-1.5 py-1 flex items-center justify-between">
+                                          <span className="text-[9px] font-semibold text-white truncate">
+                                            {item.label}
+                                          </span>
+                                          {active && (
+                                            <span className="w-3.5 h-3.5 rounded-full bg-accent text-white flex items-center justify-center shrink-0">
+                                              <Check className="w-2.5 h-2.5" strokeWidth={3} />
+                                            </span>
+                                          )}
+                                        </div>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            )}
+
+                            {/* TAB 4: Multi-Upload Custom Background Manager */}
+                            {bgPanelTab === 'uploads' && (
+                              <div className="space-y-2.5">
+                                <button
+                                  type="button"
+                                  onClick={() => bgUploadInputRef.current?.click()}
+                                  className="w-full py-2.5 px-3 bg-accent/10 hover:bg-accent/15 border border-dashed border-accent/50 rounded-xl text-xs font-bold text-accent flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                                >
+                                  <Upload className="w-3.5 h-3.5" /> Add Background Image(s)
+                                </button>
+
+                                {uploadedBgItems.length === 0 ? (
+                                  <p className="text-[10px] text-text-muted text-center py-3 px-2 bg-bg-secondary/60 rounded-xl border border-border/60">
+                                    Upload one or multiple JPG, PNG, or WebP images to use and manage as custom backgrounds.
+                                  </p>
+                                ) : (
+                                  <div className="grid grid-cols-2 gap-1.5 max-h-[220px] overflow-y-auto pr-0.5 custom-scrollbar">
+                                    {uploadedBgItems.map((item) => {
+                                      const active = bgColor === 'custom-image' && activeUploadedBgId === item.id;
+                                      return (
+                                        <div
+                                          key={item.id}
+                                          className={`relative rounded-lg overflow-hidden border-2 aspect-[4/3] group ${
+                                            active
+                                              ? 'border-accent ring-2 ring-accent/25 shadow-sm'
+                                              : 'border-border/60 hover:border-accent/70'
+                                          }`}
+                                        >
+                                          <button
+                                            type="button"
+                                            onClick={() => applyUploadedBackground(item)}
+                                            className="w-full h-full block cursor-pointer"
+                                            title={item.name}
+                                          >
+                                            <img
+                                              src={item.dataUrl}
+                                              alt={item.name}
+                                              className="w-full h-full object-cover"
+                                            />
+                                            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent px-1.5 py-1 flex items-center justify-between">
+                                              <span className="text-[9px] font-semibold text-white truncate">
+                                                {item.name}
+                                              </span>
+                                              {active && (
+                                                <span className="w-3.5 h-3.5 rounded-full bg-accent text-white flex items-center justify-center shrink-0">
+                                                  <Check className="w-2.5 h-2.5" strokeWidth={3} />
+                                                </span>
+                                              )}
+                                            </div>
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              removeUploadedBgItem(item.id);
+                                            }}
+                                            aria-label={`Remove ${item.name}`}
+                                            title="Delete background"
+                                            className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/75 hover:bg-red-600 text-white flex items-center justify-center transition-colors cursor-pointer"
+                                          >
+                                            <X className="w-3 h-3" />
+                                          </button>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
                                 )}
                               </div>
-                              <button
-                                type="button"
-                                onClick={() => bgUploadInputRef.current?.click()}
-                                className="w-full py-2 px-3 bg-surface border border-border hover:border-accent rounded-xl text-xs font-bold text-text-primary flex items-center justify-center gap-1.5 transition-all"
-                              >
-                                <Upload className="w-3.5 h-3.5" /> {customBgImage ? 'Change Background Image' : 'Upload Background Image'}
-                              </button>
-                            </div>
-                          )}
+                            )}
+
+                            {/* Background Image Layout & Look Manager (when any Stock or Uploaded image is active) */}
+                            {bgColor === 'custom-image' && customBgImage && (
+                              <div className="p-2.5 bg-bg-secondary/70 border border-border rounded-xl space-y-2.5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-[11px] font-bold text-text-primary flex items-center gap-1.5">
+                                    <Sliders className="w-3.5 h-3.5 text-accent" /> BG Image Layout
+                                  </span>
+                                  <div className="flex items-center gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => setBgImageSettings(DEFAULT_BG_IMAGE_SETTINGS)}
+                                      className="text-[10px] font-bold text-accent hover:underline cursor-pointer"
+                                    >
+                                      Reset
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={clearActiveBgImage}
+                                      className="text-[10px] font-bold text-red-500 hover:underline cursor-pointer"
+                                    >
+                                      Remove
+                                    </button>
+                                  </div>
+                                </div>
+
+                                {/* Fit Mode */}
+                                <div className="grid grid-cols-3 gap-1">
+                                  {(
+                                    [
+                                      { id: 'cover', label: 'Cover' },
+                                      { id: 'contain', label: 'Contain' },
+                                      { id: 'fill', label: 'Stretch' },
+                                    ] as const
+                                  ).map((fitOpt) => (
+                                    <button
+                                      key={fitOpt.id}
+                                      type="button"
+                                      onClick={() => setBgImageSettings((s) => ({ ...s, fit: fitOpt.id }))}
+                                      className={`py-1 rounded-md text-[10px] font-bold border transition-colors cursor-pointer ${
+                                        bgImageSettings.fit === fitOpt.id
+                                          ? 'bg-accent text-white border-accent'
+                                          : 'bg-surface text-text-secondary border-border hover:border-accent/60'
+                                      }`}
+                                    >
+                                      {fitOpt.label}
+                                    </button>
+                                  ))}
+                                </div>
+
+                                {/* Sliders */}
+                                <div className="space-y-2">
+                                  {[
+                                    { label: 'Blur', key: 'blur' as const, min: 0, max: 30, unit: 'px' },
+                                    { label: 'Brightness', key: 'brightness' as const, min: 50, max: 160, unit: '%' },
+                                    { label: 'Zoom', key: 'scale' as const, min: 100, max: 250, unit: '%' },
+                                    { label: 'Position X', key: 'offsetX' as const, min: -50, max: 50, unit: '%' },
+                                    { label: 'Position Y', key: 'offsetY' as const, min: -50, max: 50, unit: '%' },
+                                    { label: 'Dark Dim', key: 'dim' as const, min: 0, max: 60, unit: '%' },
+                                  ].map((ctrl) => (
+                                    <div key={ctrl.key}>
+                                      <div className="flex justify-between text-[10px] font-bold text-text-secondary mb-0.5">
+                                        <span>{ctrl.label}</span>
+                                        <span className="text-text-primary tabular-nums">
+                                          {bgImageSettings[ctrl.key]}
+                                          {ctrl.unit}
+                                        </span>
+                                      </div>
+                                      <input
+                                        type="range"
+                                        min={ctrl.min}
+                                        max={ctrl.max}
+                                        value={bgImageSettings[ctrl.key]}
+                                        onChange={(e) =>
+                                          setBgImageSettings((s) => ({
+                                            ...s,
+                                            [ctrl.key]: Number(e.target.value),
+                                          }))
+                                        }
+                                        className="w-full h-1.5 bg-surface rounded-lg appearance-none cursor-pointer accent-accent"
+                                      />
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </div>
 
                           <div className="pt-4 border-t border-border space-y-6">
                             <div className="flex items-center justify-between">
@@ -2160,38 +2372,44 @@ export default function BackgroundRemover() {
               {/* Sidebar Actions */}
               <div className="sidebar-actions">
                 {isManualMode ? (
-                  <button onClick={commitAndExitManualMode} className="w-full btn bp py-3 rounded-xl font-bold">
+                  <button onClick={() => setIsManualMode(false)} className="w-full btn bp py-2.5 rounded-xl font-bold text-sm">
                     Done Touchup
                   </button>
                 ) : (
-                  <div className="flex flex-col gap-2">
+                  <div className="flex flex-col gap-1.5">
                     {!resultImage && !isProcessing && imageSrc && (
                       <button 
                         onClick={() => removeBackground()} 
-                        className="w-full btn bp py-3 rounded-xl gap-2 font-bold shadow-lg shadow-accent/20 animate-bounce"
+                        className="w-full btn bp py-2.5 rounded-xl gap-2 font-bold shadow-lg shadow-accent/20 animate-bounce"
                       >
-                        <Wand2 className="w-5 h-5" /> Remove Background Now
+                        <Wand2 className="w-4 h-4" /> Remove Background Now
                       </button>
                     )}
                     
                     {resultImage && (
                       <>
-                        <button onClick={downloadImage} className="w-full btn bp py-3 rounded-xl gap-2 font-bold shadow-lg shadow-accent/20">
-                          <Download className="w-5 h-5" /> Download Image
+                        <button onClick={downloadImage} className="w-full btn bp py-2.5 rounded-xl gap-2 font-bold text-sm shadow-md shadow-accent/20">
+                          <Download className="w-4 h-4" /> Download Image
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCropPreviewSrc(originalUploadedSrc || imageSrc);
-                            setIsCropping(true);
-                          }}
-                          className="w-full py-2 bg-surface border border-border hover:border-accent rounded-xl text-xs font-bold text-text-primary flex items-center justify-center gap-1.5 transition-all"
-                        >
-                          <CropIcon className="w-4 h-4 text-accent" /> Auto Align & Crop
-                        </button>
-                        <button onClick={onReset} className="w-full text-xs font-bold text-text-muted hover:text-red-500 transition-colors py-2">
-                          Start Over
-                        </button>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCropPreviewSrc(originalUploadedSrc || imageSrc);
+                              setIsCropping(true);
+                            }}
+                            className="py-1.5 px-2 bg-surface border border-border hover:border-accent rounded-lg text-[11px] font-bold text-text-primary flex items-center justify-center gap-1 transition-all cursor-pointer"
+                          >
+                            <CropIcon className="w-3.5 h-3.5 text-accent shrink-0" /> Align &amp; Crop
+                          </button>
+                          <button
+                            type="button"
+                            onClick={onReset}
+                            className="py-1.5 px-2 bg-surface border border-border hover:border-red-400 hover:text-red-500 rounded-lg text-[11px] font-bold text-text-muted transition-colors cursor-pointer"
+                          >
+                            Start Over
+                          </button>
+                        </div>
                       </>
                     )}
                   </div>
@@ -2201,48 +2419,66 @@ export default function BackgroundRemover() {
 
             {/* --- MAIN PREVIEW --- */}
             <main className={`tool-main-preview ${isCropping ? 'is-cropping-mobile' : ''}`}>
-              <div className="preview-content-wrapper flex flex-col gap-1.5 sm:gap-4 w-full">
-                {/* Separate Zoom Controls */}
-                <div className="flex items-center justify-center gap-1 sm:gap-2 bg-surface/85 backdrop-blur-md p-1 sm:p-2 rounded-xl sm:rounded-2xl border border-border shadow-sm w-fit mx-auto">
-                  <button 
-                    onClick={handleZoomOut}
-                    className="p-1.5 sm:p-2 hover:bg-bg-secondary rounded-lg sm:rounded-xl transition-colors text-text-primary"
-                    title="Zoom Out"
-                  >
-                    <ZoomOut className="w-4 h-4 sm:w-5 sm:h-5" />
-                  </button>
-                  <div className="flex flex-col items-center min-w-[46px] sm:min-w-[60px]">
-                    <span className="text-[11px] sm:text-xs font-bold text-text-primary">
-                      {Math.round(zoom * 100)}%
-                    </span>
-                    <div className="w-full h-1 bg-border rounded-full mt-0.5 sm:mt-1 overflow-hidden">
-                      <div 
-                        className="h-full bg-accent transition-all" 
-                        style={{ width: `${Math.min(100, (zoom / 4) * 100)}%` }}
-                      />
+              <div className="preview-content-wrapper flex flex-col gap-1.5 sm:gap-2.5 w-full h-full min-h-0 overflow-hidden !p-2 sm:!p-3">
+                {/* Separate Zoom Controls + Full-View Touchup Button */}
+                <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 w-full">
+                  <div className="flex items-center justify-center gap-1 sm:gap-2 bg-surface/85 backdrop-blur-md p-1 sm:p-2 rounded-xl sm:rounded-2xl border border-border shadow-sm w-fit">
+                    <button 
+                      onClick={handleZoomOut}
+                      className="p-1.5 sm:p-2 hover:bg-bg-secondary rounded-lg sm:rounded-xl transition-colors text-text-primary"
+                      title="Zoom Out"
+                    >
+                      <ZoomOut className="w-4 h-4 sm:w-5 sm:h-5" />
+                    </button>
+                    <div className="flex flex-col items-center min-w-[46px] sm:min-w-[60px]">
+                      <span className="text-[11px] sm:text-xs font-bold text-text-primary">
+                        {Math.round(zoom * 100)}%
+                      </span>
+                      <div className="w-full h-1 bg-border rounded-full mt-0.5 sm:mt-1 overflow-hidden">
+                        <div 
+                          className="h-full bg-accent transition-all" 
+                          style={{ width: `${Math.min(100, (zoom / 4) * 100)}%` }}
+                        />
+                      </div>
                     </div>
+                    <button 
+                      onClick={handleZoomIn}
+                      className="p-1.5 sm:p-2 hover:bg-bg-secondary rounded-lg sm:rounded-xl transition-colors text-text-primary"
+                      title="Zoom In"
+                    >
+                      <ZoomIn className="w-4 h-4 sm:w-5 sm:h-5" />
+                    </button>
+                    <div className="w-px h-4 bg-border mx-0.5 sm:mx-1" />
+                    <button 
+                      onClick={handleZoomReset}
+                      className="p-1.5 sm:p-2 hover:bg-bg-secondary rounded-lg sm:rounded-xl transition-colors text-text-primary flex items-center gap-1 sm:gap-2 text-[11px] sm:text-xs font-bold"
+                      title="Reset Zoom"
+                    >
+                      <Maximize2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                      Reset
+                    </button>
                   </div>
-                  <button 
-                    onClick={handleZoomIn}
-                    className="p-1.5 sm:p-2 hover:bg-bg-secondary rounded-lg sm:rounded-xl transition-colors text-text-primary"
-                    title="Zoom In"
-                  >
-                    <ZoomIn className="w-4 h-4 sm:w-5 sm:h-5" />
-                  </button>
-                  <div className="w-px h-4 bg-border mx-0.5 sm:mx-1" />
-                  <button 
-                    onClick={handleZoomReset}
-                    className="p-1.5 sm:p-2 hover:bg-bg-secondary rounded-lg sm:rounded-xl transition-colors text-text-primary flex items-center gap-1 sm:gap-2 text-[11px] sm:text-xs font-bold"
-                    title="Reset Zoom"
-                  >
-                    <Maximize2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                    Reset
-                  </button>
+
+                  {(resultImage || imageSrc) && !isCropping && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsManualMode(false);
+                        setIsFullTouchupOpen(true);
+                      }}
+                      className="flex items-center gap-1.5 px-3 sm:px-4 py-2 sm:py-2.5 bg-[#F97316] hover:bg-[#EA580C] text-white rounded-xl sm:rounded-2xl font-bold text-xs sm:text-sm shadow-sm shadow-orange-500/25 transition-all cursor-pointer active:scale-95 shrink-0"
+                      title="Open Full-View Precision Touchup Studio (Zoom 800%, 2px micro brush)"
+                      aria-label="Open Full-View Touchup Studio"
+                    >
+                      <Eraser className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                      <span>Touchup</span>
+                    </button>
+                  )}
                 </div>
 
                 <div 
                   ref={previewContainerRef}
-                  className="relative w-full h-[220px] sm:h-[520px] bg-bg-secondary rounded-2xl sm:rounded-3xl overflow-auto border border-border group shadow-inner p-2 sm:p-10"
+                  className="relative flex-1 min-h-0 w-full h-[200px] sm:h-[260px] lg:h-auto bg-bg-secondary rounded-2xl overflow-auto border border-border group shadow-inner p-2 sm:p-5"
                 >
                   <div 
                     className="table mx-auto"
@@ -2299,7 +2535,20 @@ export default function BackgroundRemover() {
                           <img src={imageSrc} alt="" className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none" style={{ filter: `blur(${blurAmount}px)` }} />
                         )}
                         {resultImage && bgColor === 'custom-image' && customBgImage && (
-                          <img src={customBgImage} alt="" className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none" />
+                          <>
+                            <img
+                              src={customBgImage}
+                              alt=""
+                              className="absolute inset-0 w-full h-full pointer-events-none select-none"
+                              style={renderPreviewBgImageStyle()}
+                            />
+                            {bgImageSettings.dim > 0 && (
+                              <div
+                                className="absolute inset-0 pointer-events-none"
+                                style={{ backgroundColor: `rgba(0,0,0,${Math.min(0.8, bgImageSettings.dim / 100)})` }}
+                              />
+                            )}
+                          </>
                         )}
                         <canvas
                           ref={canvasRef}
@@ -2310,7 +2559,8 @@ export default function BackgroundRemover() {
                           onTouchStart={(e) => { updateTouchupCursor(e, true); startDrawing(e); }}
                           onTouchMove={(e) => { updateTouchupCursor(e, true); draw(e); }}
                           onTouchEnd={stopDrawing}
-                          className={`${brushMode === 'magic' ? 'cursor-crosshair' : 'cursor-none'} relative z-10 select-none touch-none block shrink-0`}
+                          onClick={handleMagicEraserClick}
+                          className={`${brushMode === 'magic' ? 'cursor-pointer' : 'cursor-none'} relative z-10 select-none touch-none block shrink-0`}
                           style={{
                             width: `${displayW}px`,
                             height: `${displayH}px`,
@@ -2319,7 +2569,6 @@ export default function BackgroundRemover() {
                             imageRendering: 'auto'
                           }}
                         />
-                        {isProcessing && <AiScannerOverlay statusText={statusText} />}
                       </div>
                       );
                     })() : (() => {
@@ -2341,7 +2590,20 @@ export default function BackgroundRemover() {
                           <img src={imageSrc} alt="" className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none" style={{ filter: `blur(${blurAmount}px)` }} />
                         )}
                         {resultImage && bgColor === 'custom-image' && customBgImage && (
-                          <img src={customBgImage} alt="" className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none" />
+                          <>
+                            <img
+                              src={customBgImage}
+                              alt=""
+                              className="absolute inset-0 w-full h-full pointer-events-none select-none"
+                              style={renderPreviewBgImageStyle()}
+                            />
+                            {bgImageSettings.dim > 0 && (
+                              <div
+                                className="absolute inset-0 pointer-events-none"
+                                style={{ backgroundColor: `rgba(0,0,0,${Math.min(0.8, bgImageSettings.dim / 100)})` }}
+                              />
+                            )}
+                          </>
                         )}
                         <img 
                           ref={resultImgElementRef}
@@ -2401,20 +2663,7 @@ export default function BackgroundRemover() {
                         height: `${getBrushRenderedDiameter()}px`,
                         border: '2px solid rgba(255, 255, 255, 0.95)',
                         boxShadow: '0 0 0 1px rgba(0, 0, 0, 0.8), 0 0 12px rgba(0, 0, 0, 0.4)',
-                        backgroundColor:
-                          brushMode === 'restore'
-                            ? 'rgba(59, 130, 246, 0.3)'
-                            : brushMode === 'smooth'
-                              ? 'rgba(139, 92, 246, 0.3)'
-                              : brushMode === 'dehalo'
-                                ? 'rgba(16, 185, 129, 0.3)'
-                                : brushMode === 'acne-remove'
-                                  ? 'rgba(244, 63, 94, 0.3)'
-                                  : brushMode === 'retouch'
-                                    ? 'rgba(245, 158, 11, 0.3)'
-                                    : brushMode === 'skin-glow'
-                                      ? 'rgba(234, 179, 8, 0.3)'
-                                      : 'rgba(239, 68, 68, 0.3)',
+                        backgroundColor: brushMode === 'erase' ? 'rgba(239, 68, 68, 0.3)' : 'rgba(59, 130, 246, 0.3)',
                       }}
                     >
                       <div className="absolute inset-0 m-auto w-1.5 h-1.5 rounded-full bg-white shadow-xs ring-1 ring-black/70" />
@@ -2447,7 +2696,14 @@ export default function BackgroundRemover() {
                       <Check className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
                       <span className="font-bold text-xs sm:text-sm truncate">Background Removed!</span>
                     </div>
-                    <button onClick={() => setIsManualMode(true)} className="text-xs sm:text-sm font-bold text-accent hover:underline flex items-center gap-1 bg-accent/10 px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg transition-colors shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsManualMode(false);
+                        setIsFullTouchupOpen(true);
+                      }}
+                      className="text-xs sm:text-sm font-bold text-accent hover:underline flex items-center gap-1 bg-accent/10 px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg transition-colors shrink-0 cursor-pointer"
+                    >
                       <Eraser className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Touchup
                     </button>
                   </div>
@@ -2455,6 +2711,24 @@ export default function BackgroundRemover() {
               </div>
             </main>
           </div>
+          )}
+          {isFullTouchupOpen && (resultImage || imageSrc) && (
+            <TouchupStudioModal
+              mode="touchup-only"
+              isOpen={isFullTouchupOpen}
+              currentSrc={resultImage || imageSrc || ''}
+              originalSrc={originalUploadedSrc || imageSrc || resultImage || ''}
+              initialBgColor={bgColor === 'custom' ? customColor : bgColor}
+              initialTool={brushMode === 'magic' ? 'magic-erase' : brushMode}
+              onClose={() => setIsFullTouchupOpen(false)}
+              onApply={(dataUrl) => {
+                isDrawingUpdateRef.current = false;
+                setResultImage(dataUrl);
+                addToHistory(dataUrl);
+                setIsManualMode(false);
+                setIsFullTouchupOpen(false);
+              }}
+            />
           )}
         </>
       )}

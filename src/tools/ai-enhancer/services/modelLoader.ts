@@ -2,7 +2,7 @@ import * as ort from 'onnxruntime-web/webgpu';
 import type { ExecutionBackend, FaceModelId } from '../types';
 import { detectDeviceProfile, throwIfAborted } from '../utils/memoryManager';
 
-const CACHE_NAME = 'loveyoutools-ai-enhancer-models-v1';
+const CACHE_NAME = 'sonupix-ai-enhancer-models-v1';
 
 export interface ModelSpec {
   id: string;
@@ -146,7 +146,7 @@ export function configureOrtRuntime(): Promise<void> {
   if (ortInitPromise) return ortInitPromise;
 
   ortInitPromise = (async () => {
-    const ORT_VERSION = '1.31.1';
+    const ORT_VERSION = '1.24.3';
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
     const wasmAbsoluteUrl = `${origin}/ort/ort-wasm-simd-threaded.asyncify.wasm?v=${ORT_VERSION}`;
     const mjsFallbackUrl = `${origin}/ort/ort-wasm-simd-threaded.asyncify.mjs?v=${ORT_VERSION}`;
@@ -561,7 +561,7 @@ export async function loadOnnxSession(
           try {
             const origin = typeof window !== 'undefined' ? window.location.origin : '';
             const res = await fetch(
-              `${origin}/ort/ort-wasm-simd-threaded.asyncify.wasm?v=1.31.1`,
+              `${origin}/ort/ort-wasm-simd-threaded.asyncify.wasm?v=1.24.3`,
               { credentials: 'same-origin', cache: 'reload', signal: options.signal }
             );
             if (res.ok) {

@@ -7,4 +7,10 @@ coverage/
 .env*
 !.env.example
 models_cache/
-
+.aistudio/
+eng.traineddata
+public/workers/
+public/ort/*.wasm
+public/ffmpeg/*.wasm
+public/mediapipe/wasm/*.wasm
+public/tesseract/*.wasm.js

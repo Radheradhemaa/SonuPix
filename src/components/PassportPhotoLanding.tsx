@@ -73,7 +73,7 @@ export function isSupportedPassportImageFile(file: File): boolean {
   return /\.(jpg|jpeg|jfif|png|webp|gif|bmp|avif|heic|heif)$/i.test(file.name);
 }
 
-interface LoveyoutoolsHeaderProps {
+interface SonuPixHeaderProps {
   mode: 'landing' | 'editor' | 'after';
   activeStep?: 1 | 2 | 3 | 4 | 5;
   onSelectStep?: (stepId: 1 | 2 | 3 | 4 | 5) => void;
@@ -87,8 +87,8 @@ export function PassportSocialShareIcons({ compact = false }: { compact?: boolea
   const shareUrl =
     typeof window !== 'undefined'
       ? window.location.href
-      : 'https://loveyoutools.in/passport-photo-maker';
-  const shareText = 'Create studio passport photos online in seconds on Loveyoutools';
+      : 'https://www.sonupix.com/passport-photo-maker';
+  const shareText = 'Create studio passport photos online in seconds on SonuPix';
   const whatsappUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(`${shareText} - ${shareUrl}`)}`;
   const facebookUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`;
   const twitterUrl = `https://twitter.com/intent/tweet?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(shareText)}`;
@@ -97,7 +97,7 @@ export function PassportSocialShareIcons({ compact = false }: { compact?: boolea
     try {
       if (navigator.share) {
         await navigator.share({
-          title: 'Loveyoutools Passport Photo Maker',
+          title: 'SonuPix Passport Photo Maker',
           text: shareText,
           url: shareUrl,
         });
@@ -170,13 +170,13 @@ export function PassportSocialShareIcons({ compact = false }: { compact?: boolea
   );
 }
 
-export function LoveyoutoolsHeader({
+export function SonuPixHeader({
   mode,
   activeStep = 1,
   onSelectStep,
   onTriggerUpload,
   onStartOver,
-}: LoveyoutoolsHeaderProps) {
+}: SonuPixHeaderProps) {
   const [isNavOpen, setIsNavOpen] = useState(false);
   const navMenuRef = useRef<HTMLDivElement>(null);
 
@@ -199,7 +199,7 @@ export function LoveyoutoolsHeader({
           <Link
             to="/"
             className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-200 bg-slate-50/80 hover:bg-slate-100 text-slate-700 hover:text-[#0F172A] text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
-            title="Back to Loveyoutools Homepage"
+            title="Back to SonuPix Homepage"
             aria-label="Back to Homepage"
           >
             <ArrowLeft className="w-3.5 h-3.5 text-slate-500 shrink-0" />
@@ -209,7 +209,7 @@ export function LoveyoutoolsHeader({
           <Link
             to="/"
             className="inline-flex items-center gap-1.5 shrink-0 group focus:outline-none"
-            aria-label="Loveyoutools Home"
+            aria-label="SonuPix Home"
           >
             <svg
               viewBox="0 0 40 32"
@@ -227,7 +227,7 @@ export function LoveyoutoolsHeader({
               <circle cx="20" cy="17.5" r="5.2" stroke="#F97316" strokeWidth="2.8" />
             </svg>
             <span className="text-[15px] sm:text-[17px] font-extrabold tracking-[-0.03em] leading-none">
-              <span className="text-[#0F172A]">Loveyou</span>
+              <span className="text-[#0F172A]">sonupix</span>
               <span className="text-[#F97316]">tools</span>
             </span>
           </Link>
@@ -262,7 +262,7 @@ export function LoveyoutoolsHeader({
                   className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
                 >
                   <Grid3X3 className="w-3.5 h-3.5 text-slate-500" />
-                  <span>All Loveyoutools</span>
+                  <span>All SonuPix</span>
                 </Link>
                 <Link
                   to="/image"
@@ -594,7 +594,7 @@ export default function PassportPhotoLanding({
         }}
       />
 
-      <LoveyoutoolsHeader
+      <SonuPixHeader
         mode="landing"
         onTriggerUpload={() => fileInputRef.current?.click()}
       />

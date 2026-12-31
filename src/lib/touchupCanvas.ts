@@ -1,44 +1,10 @@
-/**
- * High-DPI, stepped-downscaling & studio-grade portrait retouch engine
- * for Passport Photo Maker Manual Touchup canvases.
- * All operations work on the native full-resolution offscreen workCanvas.
- */
-let cachedStepCanvasA: HTMLCanvasElement | null = null;
-let cachedStepCanvasB: HTMLCanvasElement | null = null;
+import { applySkinSmoothDab } from '../tools/backgroundStudio/beautyEngine';
 
 /**
- * Computes razor-sharp display canvas dimensions so touchup previews never blur
- * below native quality on standard 1x displays while safely capping huge photos.
+ * High-DPI, stepped-downscaling helper for Manual Touchup canvases.
+ * Prevents browser CSS bilinear blur when displaying high-resolution photos on <canvas>
+ * and preserves full native image resolution on an offscreen working canvas.
  */
-export function computeCrispDisplaySize(
-  nativeW: number,
-  nativeH: number,
-  cssW: number,
-  cssH: number,
-  maxEdge = 2400
-): { targetW: number; targetH: number } {
-  const safeNatW = Math.max(1, nativeW);
-  const safeNatH = Math.max(1, nativeH);
-  const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 3) : 1;
-  const hiDpiFactor = Math.max(dpr, 2);
-  const wantedScale = Math.max((cssW * hiDpiFactor) / safeNatW, (cssH * hiDpiFactor) / safeNatH);
-  const zoomPastNativeScale = Math.max((cssW * dpr) / safeNatW, (cssH * dpr) / safeNatH);
-
-  let scale = Math.max(Math.min(1, wantedScale), Math.min(2.5, zoomPastNativeScale));
-  // Preserve 1:1 exact native pixels whenever the photo fits comfortably in GPU memory
-  if (safeNatW <= 1600 && safeNatH <= 1600 && scale < 1) {
-    scale = 1;
-  }
-
-  const limitScale = maxEdge / Math.max(1, safeNatW * scale, safeNatH * scale);
-  if (limitScale < 1) scale *= limitScale;
-
-  return {
-    targetW: Math.max(1, Math.round(safeNatW * scale)),
-    targetH: Math.max(1, Math.round(safeNatH * scale)),
-  };
-}
-
 export function drawSteppedHighQuality(
   src: HTMLCanvasElement | HTMLImageElement,
   dst: HTMLCanvasElement,
@@ -58,15 +24,6 @@ export function drawSteppedHighQuality(
   dstCtx.save();
   dstCtx.globalCompositeOperation = 'source-over';
   dstCtx.clearRect(0, 0, dstW, dstH);
-
-  // Exact 1:1 lossless copy when native dimensions match — zero resampling blur
-  if (srcW === dstW && srcH === dstH) {
-    dstCtx.imageSmoothingEnabled = false;
-    dstCtx.drawImage(src, 0, 0, dstW, dstH);
-    dstCtx.restore();
-    return;
-  }
-
   dstCtx.imageSmoothingEnabled = true;
   dstCtx.imageSmoothingQuality = 'high';
 
@@ -77,16 +34,16 @@ export function drawSteppedHighQuality(
     let curW = srcW;
     let curH = srcH;
 
-    if (!cachedStepCanvasA) cachedStepCanvasA = document.createElement('canvas');
-    if (!cachedStepCanvasB) cachedStepCanvasB = document.createElement('canvas');
+    let stepCanvasA = document.createElement('canvas');
+    let stepCanvasB = document.createElement('canvas');
     let useA = true;
 
     while (curW * 0.5 > dstW && curH * 0.5 > dstH) {
       const nextW = Math.max(dstW, Math.round(curW * 0.5));
       const nextH = Math.max(dstH, Math.round(curH * 0.5));
-      const target = useA ? cachedStepCanvasA : cachedStepCanvasB;
-      if (target.width !== nextW) target.width = nextW;
-      if (target.height !== nextH) target.height = nextH;
+      const target = useA ? stepCanvasA : stepCanvasB;
+      target.width = nextW;
+      target.height = nextH;
       const tCtx = target.getContext('2d');
       if (!tCtx) break;
       tCtx.globalCompositeOperation = 'source-over';
@@ -108,301 +65,13 @@ export function drawSteppedHighQuality(
   dstCtx.restore();
 }
 
-let cachedBrushStampCanvas: HTMLCanvasElement | null = null;
-
-/**
- * Edge-safe, soft/partial-opacity Erase & Restore brush dot stamper.
- * Strictly clamps the source rect inside [0, srcW] x [0, srcH] so Restore
- * never fails or smears on image borders across iOS/Safari/Android/Desktop.
- */
-export function stampSoftBrushDot(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  radius: number,
-  mode: 'erase' | 'restore',
-  pattern: CanvasPattern | null,
-  sourceEl: HTMLImageElement | HTMLCanvasElement | null = null,
-  softnessPct = 0,
-  opacityPct = 100
-): void {
-  const r = Math.max(1, radius);
-  const alpha = Math.max(0.05, Math.min(1, opacityPct / 100));
-  const soft = Math.max(0, Math.min(100, softnessPct)) / 100;
-
-  // Hard 100% fast path for Erase only; Restore always uses clamped source rect when sourceEl exists
-  if (mode === 'erase' && soft <= 0.02 && alpha >= 0.99) {
-    ctx.save();
-    ctx.globalCompositeOperation = 'destination-out';
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(0,0,0,1)';
-    ctx.fill();
-    ctx.restore();
-    return;
-  }
-
-  const innerR = Math.max(0, r * (1 - soft));
-
-  if (mode === 'erase') {
-    ctx.save();
-    ctx.globalCompositeOperation = 'destination-out';
-    const grad = ctx.createRadialGradient(x, y, innerR, x, y, r);
-    grad.addColorStop(0, `rgba(0,0,0,${alpha})`);
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-    return;
-  }
-
-  if (!sourceEl) {
-    if (pattern) {
-      ctx.save();
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.globalAlpha = alpha;
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fillStyle = pattern;
-      ctx.fill();
-      ctx.restore();
-    }
-    return;
-  }
-
-  const stampSize = Math.max(4, Math.ceil(r * 2) + 2);
-  if (!cachedBrushStampCanvas) {
-    cachedBrushStampCanvas = document.createElement('canvas');
-  }
-  const stamp = cachedBrushStampCanvas;
-  if (stamp.width !== stampSize) stamp.width = stampSize;
-  if (stamp.height !== stampSize) stamp.height = stampSize;
-  const sCtx = stamp.getContext('2d');
-  if (!sCtx) return;
-
-  const srcW = sourceEl instanceof HTMLImageElement ? (sourceEl.naturalWidth || sourceEl.width) : sourceEl.width;
-  const srcH = sourceEl instanceof HTMLImageElement ? (sourceEl.naturalHeight || sourceEl.height) : sourceEl.height;
-  const dstW = ctx.canvas.width;
-  const dstH = ctx.canvas.height;
-  if (srcW <= 0 || srcH <= 0 || dstW <= 0 || dstH <= 0) return;
-
-  const half = stampSize / 2;
-  const dstLeft = x - half;
-  const dstTop = y - half;
-  const rawSx = (dstLeft / dstW) * srcW;
-  const rawSy = (dstTop / dstH) * srcH;
-  const rawSw = (stampSize / dstW) * srcW;
-  const rawSh = (stampSize / dstH) * srcH;
-
-  const sx = Math.max(0, rawSx);
-  const sy = Math.max(0, rawSy);
-  const sxEnd = Math.min(srcW, rawSx + rawSw);
-  const syEnd = Math.min(srcH, rawSy + rawSh);
-  const sw = sxEnd - sx;
-  const sh = syEnd - sy;
-  if (sw <= 0 || sh <= 0) return;
-
-  const dx = ((sx - rawSx) / rawSw) * stampSize;
-  const dy = ((sy - rawSy) / rawSh) * stampSize;
-  const dw = (sw / rawSw) * stampSize;
-  const dh = (sh / rawSh) * stampSize;
-
-  sCtx.save();
-  sCtx.globalCompositeOperation = 'source-over';
-  sCtx.clearRect(0, 0, stampSize, stampSize);
-  sCtx.imageSmoothingEnabled = true;
-  sCtx.imageSmoothingQuality = 'high';
-  sCtx.drawImage(sourceEl, sx, sy, sw, sh, dx, dy, dw, dh);
-  sCtx.globalCompositeOperation = 'destination-in';
-  if (soft <= 0.02 && alpha >= 0.99) {
-    sCtx.beginPath();
-    sCtx.arc(half, half, r, 0, Math.PI * 2);
-    sCtx.fillStyle = 'rgba(0,0,0,1)';
-    sCtx.fill();
-  } else {
-    const grad = sCtx.createRadialGradient(half, half, innerR, half, half, r);
-    grad.addColorStop(0, `rgba(0,0,0,${alpha})`);
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
-    sCtx.fillStyle = grad;
-    sCtx.fillRect(0, 0, stampSize, stampSize);
-  }
-  sCtx.restore();
-
-  ctx.save();
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.drawImage(stamp, dstLeft, dstTop);
-  ctx.restore();
-}
-
-export function paintBrushSegment(
-  ctx: CanvasRenderingContext2D,
-  x1: number,
-  y1: number,
-  x2: number,
-  y2: number,
-  lineW: number,
-  mode: 'erase' | 'restore',
-  pattern: CanvasPattern | null,
-  sourceEl: HTMLImageElement | HTMLCanvasElement | null = null,
-  softnessPct = 0,
-  opacityPct = 100
-): void {
-  const r = Math.max(1, lineW / 2);
-  if (mode === 'erase' && softnessPct <= 2 && opacityPct >= 99) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.lineWidth = lineW;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.globalCompositeOperation = 'destination-out';
-    ctx.strokeStyle = 'rgba(0,0,0,1)';
-    ctx.stroke();
-    ctx.restore();
-    return;
-  }
-
-  const dx = x2 - x1;
-  const dy = y2 - y1;
-  const dist = Math.hypot(dx, dy);
-  const step = Math.max(1.5, r * 0.24);
-  const steps = Math.max(1, Math.ceil(dist / step));
-  const effectiveOpacity = opacityPct < 99 ? Math.max(10, opacityPct * 0.5) : 100;
-  for (let i = 1; i <= steps; i++) {
-    const t = i / steps;
-    stampSoftBrushDot(
-      ctx,
-      x1 + dx * t,
-      y1 + dy * t,
-      r,
-      mode,
-      pattern,
-      sourceEl,
-      softnessPct,
-      effectiveOpacity
-    );
-  }
-}
-
 function clampByte(v: number): number {
   return v < 0 ? 0 : v > 255 ? 255 : Math.round(v);
 }
 
 /**
- * Perceptual color flood-fill magic eraser with anti-aliased feathered boundary.
- * Uses weighted RGB sensitivity so uneven studio walls/backdrops erase cleanly
- * without biting into hair, skin, or dark clothes.
- */
-export function applyMagicEraseAt(
-  workCanvas: HTMLCanvasElement,
-  px: number,
-  py: number,
-  tolerance: number
-): boolean {
-  const w = workCanvas.width;
-  const h = workCanvas.height;
-  if (w <= 0 || h <= 0) return false;
-
-  const sx = Math.max(0, Math.min(w - 1, Math.round(px)));
-  const sy = Math.max(0, Math.min(h - 1, Math.round(py)));
-  const ctx = workCanvas.getContext('2d');
-  if (!ctx) return false;
-
-  const imgData = ctx.getImageData(0, 0, w, h);
-  const data = imgData.data;
-  const seedIdx = (sy * w + sx) * 4;
-  if (data[seedIdx + 3] < 10) return false;
-
-  // Average a tiny 3x3 patch around seed to avoid single-pixel noise sensitivity
-  let sr = 0, sg = 0, sb = 0, sCnt = 0;
-  for (let oy = -1; oy <= 1; oy++) {
-    const ny = sy + oy;
-    if (ny < 0 || ny >= h) continue;
-    for (let ox = -1; ox <= 1; ox++) {
-      const nx = sx + ox;
-      if (nx < 0 || nx >= w) continue;
-      const nIdx = (ny * w + nx) * 4;
-      if (data[nIdx + 3] >= 12) {
-        sr += data[nIdx];
-        sg += data[nIdx + 1];
-        sb += data[nIdx + 2];
-        sCnt++;
-      }
-    }
-  }
-  if (sCnt > 0) {
-    sr /= sCnt;
-    sg /= sCnt;
-    sb /= sCnt;
-  } else {
-    sr = data[seedIdx];
-    sg = data[seedIdx + 1];
-    sb = data[seedIdx + 2];
-  }
-
-  // Perceptual weighted Euclidean distance: sqrt((2*dR^2 + 4*dG^2 + 3*dB^2) / 3)
-  const maxDist = Math.max(12, tolerance * 3.1);
-  const softDist = maxDist * 0.68;
-  const maxDistSq = maxDist * maxDist;
-
-  const total = w * h;
-  const visited = new Uint8Array(total);
-  const queue = new Int32Array(total);
-  let head = 0;
-  let tail = 0;
-  const startCell = sy * w + sx;
-  queue[tail++] = startCell;
-  visited[startCell] = 1;
-
-  let modified = 0;
-  while (head < tail) {
-    const cell = queue[head++];
-    const idx = cell * 4;
-    const a = data[idx + 3];
-    if (a < 6) continue;
-
-    const dr = data[idx] - sr;
-    const dg = data[idx + 1] - sg;
-    const db = data[idx + 2] - sb;
-    const distSq = (2 * dr * dr + 4 * dg * dg + 3 * db * db) / 3;
-    if (distSq > maxDistSq) continue;
-
-    const dist = Math.sqrt(distSq);
-    if (dist <= softDist) {
-      data[idx + 3] = 0;
-    } else {
-      const keepFactor = (dist - softDist) / Math.max(1e-3, maxDist - softDist);
-      data[idx + 3] = Math.min(a, Math.round(a * keepFactor * keepFactor * 0.72));
-    }
-    modified++;
-
-    const cx = cell % w;
-    const cy = (cell - cx) / w;
-    if (cx > 0 && !visited[cell - 1]) { visited[cell - 1] = 1; queue[tail++] = cell - 1; }
-    if (cx < w - 1 && !visited[cell + 1]) { visited[cell + 1] = 1; queue[tail++] = cell + 1; }
-    if (cy > 0 && !visited[cell - w]) { visited[cell - w] = 1; queue[tail++] = cell - w; }
-    if (cy < h - 1 && !visited[cell + w]) { visited[cell + w] = 1; queue[tail++] = cell + w; }
-  }
-
-  if (modified > 0) {
-    ctx.putImageData(imgData, 0, 0);
-    return true;
-  }
-  return false;
-}
-
-/**
- * Studio-grade, undetectable Acne, Pimple & Spot Healing.
- * Uses:
- * 1) Median + MAD outlier rejection on the clean skin ring (ignores hair, brows, lips, nostrils, adjacent spots).
- * 2) Ridge-regularized weighted 2D illumination plane + 8-sector smoothed harmonic boundary residual
- *    so curved cheeks, forehead highlights, and nose gradients blend with zero flat oval or seam.
- * 3) Variance-matched, cross-faded non-repeating pore micro-texture transferred from the cleanest skin donor
- *    so real camera sharpness & skin pores match seamlessly even at 400% zoom.
- * 4) Wide raised-cosine feathering so zero halo or edge ring is ever visible.
+ * Removes acne, pimples, dark spots, and blemishes while preserving natural pore texture
+ * and matching the surrounding face skin's 3D lighting gradient and tone.
  */
 export function applyAcneHealAt(
   workCanvas: HTMLCanvasElement,
@@ -416,13 +85,13 @@ export function applyAcneHealAt(
   const w = workCanvas.width;
   const h = workCanvas.height;
   const r = Math.max(4, radius);
-  const ringIn = Math.max(r + 1.5, r * 1.08);
-  const ringOut = Math.min(Math.max(r * 2.6, r + 14), r + 52);
+  const ringIn = Math.max(r + 1.2, r * 1.08);
+  const ringOut = Math.min(Math.max(r * 2.35, r + 9), r + 38);
 
-  const x0 = Math.max(0, Math.floor(cx - ringOut - 3));
-  const y0 = Math.max(0, Math.floor(cy - ringOut - 3));
-  const x1 = Math.min(w, Math.ceil(cx + ringOut + 3));
-  const y1 = Math.min(h, Math.ceil(cy + ringOut + 3));
+  const x0 = Math.max(0, Math.floor(cx - ringOut - 2));
+  const y0 = Math.max(0, Math.floor(cy - ringOut - 2));
+  const x1 = Math.min(w, Math.ceil(cx + ringOut + 2));
+  const y1 = Math.min(h, Math.ceil(cy + ringOut + 2));
   const pw = x1 - x0;
   const ph = y1 - y0;
   if (pw < 5 || ph < 5) return false;
@@ -430,7 +99,7 @@ export function applyAcneHealAt(
   const imgData = ctx.getImageData(x0, y0, pw, ph);
   const src = imgData.data;
   const out = new Uint8ClampedArray(src);
-  const strength = Math.max(0.3, Math.min(1, strengthPct / 100));
+  const strength = Math.max(0.2, Math.min(1, strengthPct / 100));
 
   const ringInSq = ringIn * ringIn;
   const ringOutSq = ringOut * ringOut;
@@ -445,9 +114,8 @@ export function applyAcneHealAt(
   const rawDx: number[] = [];
   const rawDy: number[] = [];
   const rawDist: number[] = [];
-  const rawAng: number[] = [];
 
-  const step = ringOut > 32 ? 2 : 1;
+  const step = ringOut > 24 ? 2 : 1;
   for (let py = 0; py < ph; py += step) {
     const dy = y0 + py - cy;
     const dySq = dy * dy;
@@ -457,7 +125,7 @@ export function applyAcneHealAt(
       const dSq = dx * dx + dySq;
       if (dSq < ringInSq || dSq > ringOutSq) continue;
       const idx = (py * pw + px) * 4;
-      if (src[idx + 3] < 190) continue;
+      if (src[idx + 3] < 200) continue;
       const pr = src[idx];
       const pg = src[idx + 1];
       const pb = src[idx + 2];
@@ -469,38 +137,10 @@ export function applyAcneHealAt(
       rawDx.push(dx);
       rawDy.push(dy);
       rawDist.push(Math.sqrt(dSq));
-      rawAng.push(Math.atan2(dy, dx));
     }
   }
 
-  // Fallback near image or cutout borders
-  if (rawR.length < 8) {
-    for (let py = 0; py < ph; py += step) {
-      const dy = y0 + py - cy;
-      const dySq = dy * dy;
-      for (let px = 0; px < pw; px += step) {
-        const dx = x0 + px - cx;
-        const dSq = dx * dx + dySq;
-        if (dSq < rSq * 0.85 || dSq > ringOutSq) continue;
-        const idx = (py * pw + px) * 4;
-        if (src[idx + 3] < 180) continue;
-        const pr = src[idx];
-        const pg = src[idx + 1];
-        const pb = src[idx + 2];
-        rawR.push(pr);
-        rawG.push(pg);
-        rawB.push(pb);
-        rawRed.push(pr - 0.5 * (pg + pb));
-        rawY.push(0.299 * pr + 0.587 * pg + 0.114 * pb);
-        rawDx.push(dx);
-        rawDy.push(dy);
-        rawDist.push(Math.sqrt(dSq));
-        rawAng.push(Math.atan2(dy, dx));
-      }
-    }
-  }
-
-  if (rawR.length < 4) return false;
+  if (rawR.length < 6) return false;
 
   const medianOf = (arr: number[]): number => {
     const copy = arr.slice().sort((a, b) => a - b);
@@ -513,40 +153,28 @@ export function applyAcneHealAt(
   const medRed = medianOf(rawRed);
   const medY = medianOf(rawY);
 
-  // Robust Median Absolute Deviation (MAD) for adaptive skin/shadow outlier rejection
-  const absDiffY = rawY.map((v) => Math.abs(v - medY));
-  const absDiffRed = rawRed.map((v) => Math.abs(v - medRed));
-  const madY = Math.max(4, medianOf(absDiffY) * 1.4826);
-  const madRed = Math.max(3, medianOf(absDiffRed) * 1.4826);
-
-  // 2. Reject hair, eyes, nostrils, edges, shadows, and adjacent pimples from ring reference
-  const yLimit = Math.min(42, Math.max(18, madY * 2.5));
-  const redLimit = Math.min(26, Math.max(11, madRed * 2.4));
-
+  // 2. Reject hair, eyes, nostrils, edges, and adjacent blemishes from ring reference
   const cleanIdx: number[] = [];
   for (let i = 0; i < rawR.length; i++) {
     const colorDiff =
       Math.abs(rawR[i] - medR) + Math.abs(rawG[i] - medG) + Math.abs(rawB[i] - medB);
     const redDiff = Math.abs(rawRed[i] - medRed);
     const yDiff = Math.abs(rawY[i] - medY);
-    if (colorDiff <= 86 && redDiff <= redLimit && yDiff <= yLimit) {
+    if (colorDiff <= 78 && redDiff <= 22 && yDiff <= 34) {
       cleanIdx.push(i);
     }
   }
-  if (cleanIdx.length < 10) {
+  if (cleanIdx.length < 8) {
     cleanIdx.length = 0;
     for (let i = 0; i < rawR.length; i++) {
       const colorDiff =
         Math.abs(rawR[i] - medR) + Math.abs(rawG[i] - medG) + Math.abs(rawB[i] - medB);
-      if (colorDiff <= 145) cleanIdx.push(i);
+      if (colorDiff <= 135) cleanIdx.push(i);
     }
   }
-  if (cleanIdx.length < 4) {
-    cleanIdx.length = 0;
-    for (let i = 0; i < rawR.length; i++) cleanIdx.push(i);
-  }
+  if (cleanIdx.length < 4) return false;
 
-  // 3. Fit ridge-regularized weighted 2D illumination plane (c + a*dx + b*dy) per channel
+  // 3. Fit weighted 2D linear illumination plane (c + a*dx + b*dy) per channel
   const ringSpan = Math.max(3, ringOut - ringIn);
   let sW = 0, sX = 0, sY = 0, sXX = 0, sXY = 0, sYY = 0;
   let sWR = 0, sXR = 0, sYR = 0;
@@ -589,7 +217,8 @@ export function applyAcneHealAt(
   const meanX = sX / sW;
   const meanY = sY / sW;
 
-  const reg = sW * Math.max(10, rSq * 0.25);
+  // Centered 2x2 covariance with gentle ridge penalty for slope stability
+  const reg = sW * Math.max(12, rSq * 0.35);
   const cxx = sXX - sW * meanX * meanX + reg;
   const cxy = sXY - sW * meanX * meanY;
   const cyy = sYY - sW * meanY * meanY + reg;
@@ -606,7 +235,7 @@ export function applyAcneHealAt(
       const vy = sYCh - sW * meanY * meanCh;
       const gx = (cyy * vx - cxy * vy) * invDet;
       const gy = (cxx * vy - cxy * vx) * invDet;
-      const maxSlope = 3.2;
+      const maxSlope = 2.6;
       const clampedGx = Math.max(-maxSlope, Math.min(maxSlope, gx));
       const clampedGy = Math.max(-maxSlope, Math.min(maxSlope, gy));
       return [clampedGx, clampedGy, meanCh - clampedGx * meanX - clampedGy * meanY];
@@ -616,195 +245,74 @@ export function applyAcneHealAt(
     [axB, ayB, c0B] = solvePlane(sXB, sYB, meanB);
   }
 
-  // 4. Build 16-sector angular residual table along the inner clean ring
-  //    so curved cheeks, forehead shading, and jawline contours match seamlessly with zero rim step!
-  const SECTORS = 16;
-  const secR = new Float32Array(SECTORS);
-  const secG = new Float32Array(SECTORS);
-  const secB = new Float32Array(SECTORS);
-  const secW = new Float32Array(SECTORS);
+  // 4. Pick cleanest skin donor sector in the ring to transfer real skin pore micro-texture
+  const dDonor = Math.min(ringOut - 2, Math.max(ringIn + 1.5, r * 1.48));
+  let bestDonorPx = -1;
+  let bestDonorPy = -1;
+  let bestDonorScore = Infinity;
 
-  let hpVarSum = 0;
-  let hpCnt = 0;
-
-  for (let k = 0; k < cleanIdx.length; k++) {
-    const i = cleanIdx[k];
-    const dx = rawDx[i];
-    const dy = rawDy[i];
-    const pR = c0R + axR * dx + ayR * dy;
-    const pG = c0G + axG * dx + ayG * dy;
-    const pB = c0B + axB * dx + ayB * dy;
-    const resR = rawR[i] - pR;
-    const resG = rawG[i] - pG;
-    const resB = rawB[i] - pB;
-
-    // Weight closer inner-ring pixels more strongly for exact seam matching
-    const distNorm = Math.max(0, (rawDist[i] - ringIn) / ringSpan);
-    const wgt = Math.exp(-distNorm * distNorm * 2.8);
-
-    const aNorm = ((rawAng[i] + Math.PI) / (Math.PI * 2)) * SECTORS;
-    const sIdx = Math.floor(aNorm) % SECTORS;
-    const nextIdx = (sIdx + 1) % SECTORS;
-    const frac = aNorm - Math.floor(aNorm);
-
-    secR[sIdx] += resR * wgt * (1 - frac);
-    secG[sIdx] += resG * wgt * (1 - frac);
-    secB[sIdx] += resB * wgt * (1 - frac);
-    secW[sIdx] += wgt * (1 - frac);
-
-    secR[nextIdx] += resR * wgt * frac;
-    secG[nextIdx] += resG * wgt * frac;
-    secB[nextIdx] += resB * wgt * frac;
-    secW[nextIdx] += wgt * frac;
-
-    // True 3x3 high-pass pore variance measurement (unaffected by curved lighting slope)
-    const lx = Math.round(cx + dx) - x0;
-    const ly = Math.round(cy + dy) - y0;
-    if (lx >= 1 && lx < pw - 1 && ly >= 1 && ly < ph - 1) {
-      let aY = 0;
-      let aCnt = 0;
-      for (let oy = -1; oy <= 1; oy++) {
-        for (let ox = -1; ox <= 1; ox++) {
-          const nIdx = ((ly + oy) * pw + (lx + ox)) * 4;
-          if (src[nIdx + 3] >= 190) {
-            aY += 0.299 * src[nIdx] + 0.587 * src[nIdx + 1] + 0.114 * src[nIdx + 2];
-            aCnt++;
-          }
-        }
-      }
-      if (aCnt >= 6) {
-        const hpY = rawY[i] - aY / aCnt;
-        hpVarSum += hpY * hpY;
-        hpCnt++;
-      }
-    }
-  }
-
-  // Smooth circularly across neighboring sectors to prevent radial pie wedges
-  const smoothSecR = new Float32Array(SECTORS);
-  const smoothSecG = new Float32Array(SECTORS);
-  const smoothSecB = new Float32Array(SECTORS);
-  for (let s = 0; s < SECTORS; s++) {
-    const prev = (s + SECTORS - 1) % SECTORS;
-    const next = (s + 1) % SECTORS;
-    const vCurW = secW[s];
-    const vPrevW = secW[prev];
-    const vNextW = secW[next];
-    const cR = vCurW > 1e-4 ? secR[s] / vCurW : 0;
-    const cG = vCurW > 1e-4 ? secG[s] / vCurW : 0;
-    const cB = vCurW > 1e-4 ? secB[s] / vCurW : 0;
-    const pR = vPrevW > 1e-4 ? secR[prev] / vPrevW : cR;
-    const pG = vPrevW > 1e-4 ? secG[prev] / vPrevW : cG;
-    const pB = vPrevW > 1e-4 ? secB[prev] / vPrevW : cB;
-    const nR = vNextW > 1e-4 ? secR[next] / vNextW : cR;
-    const nG = vNextW > 1e-4 ? secG[next] / vNextW : cG;
-    const nB = vNextW > 1e-4 ? secB[next] / vNextW : cB;
-    smoothSecR[s] = Math.max(-24, Math.min(24, pR * 0.24 + cR * 0.52 + nR * 0.24));
-    smoothSecG[s] = Math.max(-24, Math.min(24, pG * 0.24 + cG * 0.52 + nG * 0.24));
-    smoothSecB[s] = Math.max(-24, Math.min(24, pB * 0.24 + cB * 0.52 + nB * 0.24));
-  }
-
-  const sampleSectorResidual = (ang: number): [number, number, number] => {
-    const pos = ((ang + Math.PI) / (Math.PI * 2)) * SECTORS;
-    const i0 = Math.floor(pos) % SECTORS;
-    const i1 = (i0 + 1) % SECTORS;
-    const f = pos - Math.floor(pos);
-    return [
-      smoothSecR[i0] * (1 - f) + smoothSecR[i1] * f,
-      smoothSecG[i0] * (1 - f) + smoothSecG[i1] * f,
-      smoothSecB[i0] * (1 - f) + smoothSecB[i1] * f,
-    ];
-  };
-
-  // Measured true real camera/skin micro-pore std dev from clean ring
-  const targetGrainStd = Math.max(0.7, Math.min(6.5, Math.sqrt(hpCnt > 0 ? hpVarSum / hpCnt : 2.2) * 0.92));
-
-  // 5. Pick TWO cleanest matte skin donor patches over their actual footprint
-  //    (rejecting highlights, redness, hair strands, or edges so texture NEVER betrays the edit)
-  const donorHalf = Math.max(3, Math.min(18, Math.round(r * 0.78)));
-  const checkRad = Math.min(6, Math.max(3, Math.round(donorHalf * 0.75)));
-  const checkStep = checkRad >= 5 ? 2 : 1;
-  const dDonor = Math.min(ringOut - Math.min(4, checkRad), Math.max(ringIn + 2, r * 1.54));
-  const candidates: Array<{ px: number; py: number; score: number; hpStd: number }> = [];
-
-  for (let aIdx = 0; aIdx < 20; aIdx++) {
-    const ang = (aIdx * Math.PI) / 10;
+  for (let aIdx = 0; aIdx < 8; aIdx++) {
+    const ang = (aIdx * Math.PI) / 4;
     const tx = Math.round(cx + Math.cos(ang) * dDonor) - x0;
     const ty = Math.round(cy + Math.sin(ang) * dDonor) - y0;
-    if (tx < checkRad + 1 || tx >= pw - checkRad - 1 || ty < checkRad + 1 || ty >= ph - checkRad - 1) continue;
+    if (tx < 2 || tx >= pw - 2 || ty < 2 || ty >= ph - 2) continue;
 
     let sumDiff = 0;
     let valid = true;
     let cnt = 0;
-    let lumaSum = 0;
-    let lumaSqSum = 0;
-    let redPenalty = 0;
-    let highlightPenalty = 0;
-
-    for (let oy = -checkRad; oy <= checkRad && valid; oy += checkStep) {
-      for (let ox = -checkRad; ox <= checkRad; ox += checkStep) {
+    for (let oy = -2; oy <= 2 && valid; oy++) {
+      for (let ox = -2; ox <= 2; ox++) {
         const nIdx = ((ty + oy) * pw + (tx + ox)) * 4;
         if (src[nIdx + 3] < 210) {
           valid = false;
           break;
         }
-        const pr = src[nIdx];
-        const pg = src[nIdx + 1];
-        const pb = src[nIdx + 2];
-        const pY = 0.299 * pr + 0.587 * pg + 0.114 * pb;
-        const pRed = pr - 0.5 * (pg + pb);
-
-        // Reject candidate footprint touching dark hair/brows, bright specular shine, or adjacent acne
-        if (Math.abs(pY - medY) > Math.max(26, madY * 3.0) || Math.abs(pRed - medRed) > Math.max(14, madRed * 2.8)) {
-          valid = false;
-          break;
-        }
-
         const dx = x0 + tx + ox - cx;
         const dy = y0 + ty + oy - cy;
-        const planeR = c0R + axR * dx + ayR * dy;
-        const planeG = c0G + axG * dx + ayG * dy;
-        const planeB = c0B + axB * dx + ayB * dy;
-        sumDiff += Math.abs(pr - planeR) + Math.abs(pg - planeG) + Math.abs(pb - planeB);
-        if (pRed > medRed + 4) redPenalty += pRed - medRed - 4;
-        if (pY > medY + 12) highlightPenalty += (pY - medY - 12) * 0.8;
-
-        const lDiff = 0.299 * (pr - planeR) + 0.587 * (pg - planeG) + 0.114 * (pb - planeB);
-        lumaSum += lDiff;
-        lumaSqSum += lDiff * lDiff;
+        const pR = c0R + axR * dx + ayR * dy;
+        const pG = c0G + axG * dx + ayG * dy;
+        const pB = c0B + axB * dx + ayB * dy;
+        sumDiff +=
+          Math.abs(src[nIdx] - pR) +
+          Math.abs(src[nIdx + 1] - pG) +
+          Math.abs(src[nIdx + 2] - pB);
         cnt++;
       }
     }
     if (valid && cnt > 0) {
-      const meanL = lumaSum / cnt;
-      const variance = Math.max(0.25, lumaSqSum / cnt - meanL * meanL);
-      const score = (sumDiff + redPenalty * 2.2 + highlightPenalty * 1.4) / cnt;
-      candidates.push({ px: tx, py: ty, score, hpStd: Math.sqrt(variance) });
-    }
-  }
-  candidates.sort((a, b) => a.score - b.score);
-  const donorA = candidates[0] || null;
-  let donorB = candidates[1] || donorA;
-  if (donorA && candidates.length > 2) {
-    for (let i = 1; i < candidates.length; i++) {
-      if (Math.hypot(candidates[i].px - donorA.px, candidates[i].py - donorA.py) >= Math.max(6, r * 0.85)) {
-        donorB = candidates[i];
-        break;
+      const score = sumDiff / cnt;
+      if (score < bestDonorScore) {
+        bestDonorScore = score;
+        bestDonorPx = tx;
+        bestDonorPy = ty;
       }
     }
   }
 
-  const sampleHighPassAt = (sxRaw: number, syRaw: number): [number, number, number] => {
-    const sx = Math.max(1, Math.min(pw - 2, Math.round(sxRaw)));
-    const sy = Math.max(1, Math.min(ph - 2, Math.round(syRaw)));
-    const sIdx = (sy * pw + sx) * 4;
-    if (src[sIdx + 3] < 200) return [0, 0, 0];
+  const donorHalf = Math.max(2, Math.min(12, Math.round(r * 0.6)));
+  const hasDonor = bestDonorPx >= 2 && bestDonorPy >= 2;
 
+  const sampleDonorTexture = (dx: number, dy: number): [number, number, number] => {
+    if (!hasDonor) return [0, 0, 0];
+    // Fold target offset smoothly inside the clean donor neighborhood
+    const wrap = (v: number, lim: number): number => {
+      const span = lim * 2;
+      if (span <= 0) return 0;
+      let m = ((v + lim) % span + span) % span;
+      if (m > lim) m = span - m;
+      return Math.round(m - lim * 0.5);
+    };
+    const sx = Math.max(1, Math.min(pw - 2, bestDonorPx + wrap(dx, donorHalf)));
+    const sy = Math.max(1, Math.min(ph - 2, bestDonorPy + wrap(dy, donorHalf)));
+    const sIdx = (sy * pw + sx) * 4;
+    if (src[sIdx + 3] < 210) return [0, 0, 0];
+
+    // Local 3x3 smoothed mean around donor pixel extracts pure high-frequency pore detail
     let avgR = 0, avgG = 0, avgB = 0, kCnt = 0;
     for (let oy = -1; oy <= 1; oy++) {
       for (let ox = -1; ox <= 1; ox++) {
         const nIdx = ((sy + oy) * pw + (sx + ox)) * 4;
-        if (src[nIdx + 3] >= 190) {
+        if (src[nIdx + 3] >= 200) {
           avgR += src[nIdx];
           avgG += src[nIdx + 1];
           avgB += src[nIdx + 2];
@@ -813,52 +321,15 @@ export function applyAcneHealAt(
       }
     }
     if (kCnt === 0) return [0, 0, 0];
-    const dR = src[sIdx] - avgR / kCnt;
-    const dG = src[sIdx + 1] - avgG / kCnt;
-    const dB = src[sIdx + 2] - avgB / kCnt;
-    // Luminance-dominant real pore micro-contrast eliminates colored speckle artifacts
-    const dY = 0.299 * dR + 0.587 * dG + 0.114 * dB;
-    return [dY + (dR - dY) * 0.5, dY + (dG - dY) * 0.5, dY + (dB - dY) * 0.5];
-  };
-
-  const reflectOffset = (v: number, lim: number): number => {
-    const span = lim * 2;
-    if (span <= 0) return 0;
-    let m = ((v + lim) % span + span) % span;
-    if (m > lim) m = span - m;
-    return m - lim * 0.5;
-  };
-
-  const donorGain = donorA
-    ? Math.max(0.6, Math.min(1.18, targetGrainStd / Math.max(1.0, donorA.hpStd)))
-    : 0.78;
-
-  const sampleSynthesizedPore = (dx: number, dy: number): [number, number, number] => {
-    if (!donorA) {
-      const hash = Math.sin((cx + dx) * 12.9898 + (cy + dy) * 78.233) * 43758.5453;
-      const g = ((hash - Math.floor(hash)) * 2 - 1) * targetGrainStd * 0.55;
-      return [g, g, g];
-    }
-    // Cross-fade primary patch + orthogonally flipped/shifted secondary patch so zero tile repeats
-    const ax = donorA.px + reflectOffset(dx, donorHalf);
-    const ay = donorA.py + reflectOffset(dy, donorHalf);
-    const [aR, aG, aB] = sampleHighPassAt(ax, ay);
-
-    const bRef = donorB || donorA;
-    const bx = bRef.px + reflectOffset(dy + donorHalf * 0.43, donorHalf);
-    const by = bRef.py + reflectOffset(-dx + donorHalf * 0.31, donorHalf);
-    const [bR, bG, bB] = sampleHighPassAt(bx, by);
-
-    const mix = 0.5 + 0.35 * Math.sin(dx * 0.37 + dy * 0.29);
-    const clampTex = (t: number) => (t < -15 ? -15 : t > 15 ? 15 : t);
+    const clampTex = (t: number) => (t < -16 ? -16 : t > 16 ? 16 : t);
     return [
-      clampTex((aR * mix + bR * (1 - mix)) * donorGain),
-      clampTex((aG * mix + bG * (1 - mix)) * donorGain),
-      clampTex((aB * mix + bB * (1 - mix)) * donorGain),
+      clampTex((src[sIdx] - avgR / kCnt) * 0.92),
+      clampTex((src[sIdx + 1] - avgG / kCnt) * 0.92),
+      clampTex((src[sIdx + 2] - avgB / kCnt) * 0.92),
     ];
   };
 
-  // 6. Reconstruct blemish area with curved plane + harmonic sector residual + matched real pore texture
+  // 5. Reconstruct blemish area with matched lighting plane + real pore texture
   let changed = false;
   for (let py = 0; py < ph; py++) {
     const gy = y0 + py;
@@ -872,30 +343,21 @@ export function applyAcneHealAt(
       if (dSq > rSq) continue;
 
       const idx = (py * pw + px) * 4;
-      if (src[idx + 3] < 160) continue;
+      if (src[idx + 3] < 180) continue;
 
       const normD = Math.sqrt(dSq) / r;
-      // Solid plateau clears both pimple core & pink inflammatory halo on first tap;
-      // wide C1 raised-cosine feather prevents ANY visible boundary ring or seam
       let falloff = 1;
-      if (normD > 0.48) {
-        const t = Math.min(1, Math.max(0, (normD - 0.48) / 0.52));
-        falloff = 0.5 * (1 + Math.cos(Math.PI * t));
+      if (normD > 0.56) {
+        const t = Math.min(1, Math.max(0, (1 - normD) / 0.44));
+        falloff = t * t * (3 - 2 * t);
       }
-      const effectiveStrength = Math.max(0.72, strength);
-      const blend = Math.min(1, falloff * (normD <= 0.48 ? Math.max(0.84, effectiveStrength) : effectiveStrength));
-      if (blend <= 0.006) continue;
+      const blend = falloff * strength;
+      if (blend <= 0.01) continue;
 
-      // Harmonic boundary residual blend: 0 distortion at dead center, exact rim match at perimeter
-      const ang = Math.atan2(dy, dx);
-      const [resR, resG, resB] = sampleSectorResidual(ang);
-      const resWeight = Math.min(1, normD * normD * 1.15);
-
-      const [texR, texG, texB] = sampleSynthesizedPore(dx, dy);
-
-      const targetR = Math.max(0, Math.min(255, c0R + axR * dx + ayR * dy + resR * resWeight + texR));
-      const targetG = Math.max(0, Math.min(255, c0G + axG * dx + ayG * dy + resG * resWeight + texG));
-      const targetB = Math.max(0, Math.min(255, c0B + axB * dx + ayB * dy + resB * resWeight + texB));
+      const [texR, texG, texB] = sampleDonorTexture(dx, dy);
+      const targetR = Math.max(0, Math.min(255, c0R + axR * dx + ayR * dy + texR));
+      const targetG = Math.max(0, Math.min(255, c0G + axG * dx + ayG * dy + texG));
+      const targetB = Math.max(0, Math.min(255, c0B + axB * dx + ayB * dy + texB));
 
       out[idx] = clampByte(src[idx] + (targetR - src[idx]) * blend);
       out[idx + 1] = clampByte(src[idx + 1] + (targetG - src[idx + 1]) * blend);
@@ -912,10 +374,8 @@ export function applyAcneHealAt(
 }
 
 /**
- * Studio Portrait Skin Glow & Under-Eye Lifter.
- * Uses adaptive resolution-aware sampling to visibly lift dark under-eye shadows,
- * reduce oily glare, even patchy redness, and add natural warm studio radiance
- * while keeping crisp real skin pore texture intact.
+ * Gently evens dark under-eye shadows, redness patches, and oily highlights
+ * while keeping natural skin pores and crisp facial details intact.
  */
 export function applySkinGlowAt(
   workCanvas: HTMLCanvasElement,
@@ -929,9 +389,7 @@ export function applySkinGlowAt(
   const w = workCanvas.width;
   const h = workCanvas.height;
   const r = Math.max(4, radius);
-  const sampleRad = Math.max(4, Math.min(14, Math.round(r * 0.48)));
-  const stride = sampleRad >= 10 ? 3 : 2;
-  const pad = sampleRad + 2;
+  const pad = Math.min(18, Math.max(6, Math.round(r * 0.65)));
 
   const x0 = Math.max(0, Math.floor(cx - r - pad));
   const y0 = Math.max(0, Math.floor(cy - r - pad));
@@ -944,36 +402,28 @@ export function applySkinGlowAt(
   const imgData = ctx.getImageData(x0, y0, pw, ph);
   const src = imgData.data;
   const out = new Uint8ClampedArray(src);
-  const strength = Math.max(0.2, Math.min(1, strengthPct / 100));
+  const strength = Math.max(0.15, Math.min(1, strengthPct / 100));
   const rSq = r * r;
 
-  // Estimate bright-healthy mid-tone reference inside the brushed skin area
+  // Estimate healthy local mid-tone reference inside patch
   let refR = 0, refG = 0, refB = 0, refW = 0;
   for (let py = 0; py < ph; py += 2) {
-    const dy = y0 + py - cy;
-    const dySq = dy * dy;
-    if (dySq > rSq) continue;
     for (let px = 0; px < pw; px += 2) {
-      const dx = x0 + px - cx;
-      if (dx * dx + dySq > rSq) continue;
       const idx = (py * pw + px) * 4;
-      if (src[idx + 3] < 180) continue;
-      const yVal = 0.299 * src[idx] + 0.587 * src[idx + 1] + 0.114 * src[idx + 2];
-      // Slight preference toward healthier mid-high tones rather than dark hollows
-      const wgt = 0.6 + (yVal / 255) * 0.9;
-      refR += src[idx] * wgt;
-      refG += src[idx + 1] * wgt;
-      refB += src[idx + 2] * wgt;
-      refW += wgt;
+      if (src[idx + 3] < 200) continue;
+      refR += src[idx];
+      refG += src[idx + 1];
+      refB += src[idx + 2];
+      refW++;
     }
   }
   if (refW === 0) return false;
   refR /= refW;
   refG /= refW;
   refB /= refW;
-  const refY = 0.299 * refR + 0.587 * refG + 0.114 * refB;
 
   let changed = false;
+  const sampleRad = Math.max(3, Math.min(7, Math.round(r * 0.42)));
 
   for (let py = 1; py < ph - 1; py++) {
     const dy = y0 + py - cy;
@@ -985,43 +435,44 @@ export function applySkinGlowAt(
       if (dSq > rSq) continue;
 
       const idx = (py * pw + px) * 4;
-      if (src[idx + 3] < 160) continue;
+      if (src[idx + 3] < 200) continue;
 
       const cr = src[idx];
       const cg = src[idx + 1];
       const cb = src[idx + 2];
 
-      // Adaptive edge-preserving surrounding skin color
+      // Low-frequency edge-preserving surrounding skin color
       let sumR = 0, sumG = 0, sumB = 0, wSum = 0;
-      for (let oy = -sampleRad; oy <= sampleRad; oy += stride) {
+      for (let oy = -sampleRad; oy <= sampleRad; oy += 2) {
         const ny = py + oy;
         if (ny < 0 || ny >= ph) continue;
-        for (let ox = -sampleRad; ox <= sampleRad; ox += stride) {
+        for (let ox = -sampleRad; ox <= sampleRad; ox += 2) {
           const nx = px + ox;
           if (nx < 0 || nx >= pw) continue;
           const nIdx = (ny * pw + nx) * 4;
-          if (src[nIdx + 3] < 170) continue;
+          if (src[nIdx + 3] < 200) continue;
           const diff =
             Math.abs(src[nIdx] - cr) + Math.abs(src[nIdx + 1] - cg) + Math.abs(src[nIdx + 2] - cb);
-          if (diff > 96) continue;
-          const wt = (1 - diff / 108) / (1 + (ox * ox + oy * oy) * 0.04);
+          if (diff > 68) continue;
+          const wt = (1 - diff / 76) / (1 + (ox * ox + oy * oy) * 0.08);
           sumR += src[nIdx] * wt;
           sumG += src[nIdx + 1] * wt;
           sumB += src[nIdx + 2] * wt;
           wSum += wt;
         }
       }
+      if (wSum <= 0) continue;
 
-      const lowR = wSum > 0 ? sumR / wSum : cr;
-      const lowG = wSum > 0 ? sumG / wSum : cg;
-      const lowB = wSum > 0 ? sumB / wSum : cb;
+      const lowR = sumR / wSum;
+      const lowG = sumG / wSum;
+      const lowB = sumB / wSum;
 
-      // Preserve fine natural pore detail
+      // Preserve fine natural skin pore detail (cr - smallAvg)
       let fR = 0, fG = 0, fB = 0, fCnt = 0;
       for (let oy = -1; oy <= 1; oy++) {
         for (let ox = -1; ox <= 1; ox++) {
           const nIdx = ((py + oy) * pw + (px + ox)) * 4;
-          if (src[nIdx + 3] >= 170) {
+          if (src[nIdx + 3] >= 200) {
             fR += src[nIdx];
             fG += src[nIdx + 1];
             fB += src[nIdx + 2];
@@ -1033,25 +484,20 @@ export function applySkinGlowAt(
       const detG = fCnt > 0 ? cg - fG / fCnt : 0;
       const detB = fCnt > 0 ? cb - fB / fCnt : 0;
 
-      // Natural studio radiance lift (protects highlights from blowing out, works for all skin tones)
+      // Subtle under-eye / shadow lift + tone balance toward healthy skin reference
       const cY = 0.299 * cr + 0.587 * cg + 0.114 * cb;
-      const shadowDeficit = cY < refY ? Math.min(1, (refY - cY) / 72) : 0;
-      const highlightProtect = 1 - Math.pow(cY / 255, 2.2) * 0.65;
-      const baseGlow = (14 + shadowDeficit * 22) * highlightProtect;
+      const refY = 0.299 * refR + 0.587 * refG + 0.114 * refB;
+      const shadowPull = cY < refY ? Math.min(0.28, ((refY - cY) / 90) * 0.28) : 0;
+      const liftR = lowR + (refR - lowR) * shadowPull + Math.min(8, 6 * shadowPull);
+      const liftG = lowG + (refG - lowG) * shadowPull + Math.min(7, 5 * shadowPull);
+      const liftB = lowB + (refB - lowB) * shadowPull + Math.min(6, 4 * shadowPull);
 
-      // Warm balanced tone pull + gentle dodge radiance
-      const tonePull = shadowDeficit * 0.42;
-      const liftR = lowR + (refR - lowR) * tonePull + baseGlow * 1.05;
-      const liftG = lowG + (refG - lowG) * tonePull + baseGlow * 0.94;
-      const liftB = lowB + (refB - lowB) * tonePull + baseGlow * 0.80;
+      const targetR = Math.max(0, Math.min(255, liftR + detR * 0.88));
+      const targetG = Math.max(0, Math.min(255, liftG + detG * 0.88));
+      const targetB = Math.max(0, Math.min(255, liftB + detB * 0.88));
 
-      const targetR = Math.max(0, Math.min(255, liftR + detR * 0.92));
-      const targetG = Math.max(0, Math.min(255, liftG + detG * 0.92));
-      const targetB = Math.max(0, Math.min(255, liftB + detB * 0.92));
-
-      const normD = Math.sqrt(dSq) / r;
-      const falloff = normD < 0.35 ? 1 : Math.pow(Math.max(0, (1 - normD) / 0.65), 1.3);
-      const blend = Math.min(1, falloff) * strength * 0.55;
+      const falloff = 1 - Math.sqrt(dSq) / r;
+      const blend = Math.min(1, falloff * 1.4) * strength * 0.62;
 
       out[idx] = clampByte(cr + (targetR - cr) * blend);
       out[idx + 1] = clampByte(cg + (targetG - cg) * blend);
@@ -1068,11 +514,10 @@ export function applySkinGlowAt(
 }
 
 /**
- * Frequency-Separation Studio Skin Smoother.
- * Adaptive radius scales cleanly with photo/brush size so high-res portraits
- * get visibly silky, natural skin while keeping eyes, eyebrows, lips, and beard crisp.
+ * Frequency-separation style edge-preserving Skin Smooth brush:
+ * evens out low-frequency skin blotches while preserving natural pores, eyes, brows, lips, and hair sharpness.
  */
-export function applySkinSmoothAt(
+export function applyFrequencySkinSmoothAt(
   workCanvas: HTMLCanvasElement,
   cx: number,
   cy: number,
@@ -1084,8 +529,7 @@ export function applySkinSmoothAt(
   const w = workCanvas.width;
   const h = workCanvas.height;
   const r = Math.max(4, radius);
-  const sampleRad = Math.max(4, Math.min(14, Math.round(r * 0.46)));
-  const stride = sampleRad >= 10 ? 3 : sampleRad >= 7 ? 2 : 1;
+  const sampleRad = Math.max(3, Math.min(8, Math.round(r * 0.36)));
   const pad = sampleRad + 2;
 
   const x0 = Math.max(0, Math.floor(cx - r - pad));
@@ -1099,7 +543,7 @@ export function applySkinSmoothAt(
   const imgData = ctx.getImageData(x0, y0, pw, ph);
   const src = imgData.data;
   const out = new Uint8ClampedArray(src);
-  const strength = Math.max(0.2, Math.min(1, strengthPct / 100));
+  const strength = Math.max(0.1, Math.min(1, strengthPct / 100));
   const rSq = r * r;
   let changed = false;
 
@@ -1111,69 +555,60 @@ export function applySkinSmoothAt(
       const dx = x0 + px - cx;
       const dSq = dx * dx + dySq;
       if (dSq > rSq) continue;
-
       const idx = (py * pw + px) * 4;
-      if (src[idx + 3] < 160) continue;
+      if (src[idx + 3] < 200) continue;
 
       const cr = src[idx];
       const cg = src[idx + 1];
       const cb = src[idx + 2];
 
-      let sumR = 0, sumG = 0, sumB = 0, wSum = 0;
-      for (let oy = -sampleRad; oy <= sampleRad; oy += stride) {
+      // 1) Low-frequency bilateral average (ignores strong edges like eyes, brows, hair, beard)
+      let lR = 0, lG = 0, lB = 0, lW = 0;
+      const step = sampleRad > 5 ? 2 : 1;
+      for (let oy = -sampleRad; oy <= sampleRad; oy += step) {
         const ny = py + oy;
         if (ny < 0 || ny >= ph) continue;
-        for (let ox = -sampleRad; ox <= sampleRad; ox += stride) {
+        for (let ox = -sampleRad; ox <= sampleRad; ox += step) {
           const nx = px + ox;
           if (nx < 0 || nx >= pw) continue;
           const nIdx = (ny * pw + nx) * 4;
-          if (src[nIdx + 3] < 170) continue;
-          const colorDiff =
-            Math.abs(src[nIdx] - cr) +
-            Math.abs(src[nIdx + 1] - cg) +
-            Math.abs(src[nIdx + 2] - cb);
-          // Edge-preserving gate keeps eyes, brows, lips, glasses, and beard crisp
-          if (colorDiff > 86) continue;
-          const spatialW = ox === 0 && oy === 0 ? 1.4 : 1 / (1 + (ox * ox + oy * oy) * 0.05);
-          const rangeW = 1 - colorDiff / 98;
-          const weight = spatialW * rangeW;
-          sumR += src[nIdx] * weight;
-          sumG += src[nIdx + 1] * weight;
-          sumB += src[nIdx + 2] * weight;
-          wSum += weight;
+          if (src[nIdx + 3] < 200) continue;
+          const diff = Math.abs(src[nIdx] - cr) + Math.abs(src[nIdx + 1] - cg) + Math.abs(src[nIdx + 2] - cb);
+          if (diff > 64) continue;
+          const wt = (1 - diff / 72) / (1 + (ox * ox + oy * oy) * 0.08);
+          lR += src[nIdx] * wt;
+          lG += src[nIdx + 1] * wt;
+          lB += src[nIdx + 2] * wt;
+          lW += wt;
         }
       }
+      if (lW <= 0) continue;
 
-      if (wSum <= 0) continue;
-      const lowR = sumR / wSum;
-      const lowG = sumG / wSum;
-      const lowB = sumB / wSum;
-
-      // Retain subtle micro-pore detail so skin looks real, never waxy
-      let fR = 0, fG = 0, fB = 0, fCnt = 0;
+      // 2) Micro 3x3 high-frequency pore detail (preserved so skin never turns blurry/plastic!)
+      let mR = 0, mG = 0, mB = 0, mC = 0;
       for (let oy = -1; oy <= 1; oy++) {
         for (let ox = -1; ox <= 1; ox++) {
           const nIdx = ((py + oy) * pw + (px + ox)) * 4;
-          if (src[nIdx + 3] >= 170) {
-            fR += src[nIdx];
-            fG += src[nIdx + 1];
-            fB += src[nIdx + 2];
-            fCnt++;
+          if (src[nIdx + 3] >= 200) {
+            mR += src[nIdx];
+            mG += src[nIdx + 1];
+            mB += src[nIdx + 2];
+            mC++;
           }
         }
       }
-      const texKeep = 0.56 - strength * 0.14;
-      const texR = fCnt > 0 ? (cr - fR / fCnt) * texKeep : 0;
-      const texG = fCnt > 0 ? (cg - fG / fCnt) * texKeep : 0;
-      const texB = fCnt > 0 ? (cb - fB / fCnt) * texKeep : 0;
+      const hiR = mC > 0 ? cr - mR / mC : 0;
+      const hiG = mC > 0 ? cg - mG / mC : 0;
+      const hiB = mC > 0 ? cb - mB / mC : 0;
+      const clampHi = (v: number) => (v < -14 ? -14 : v > 14 ? 14 : v);
+
+      const targetR = lR / lW + clampHi(hiR) * 0.88;
+      const targetG = lG / lW + clampHi(hiG) * 0.88;
+      const targetB = lB / lW + clampHi(hiB) * 0.88;
 
       const normD = Math.sqrt(dSq) / r;
-      const falloff = normD < 0.3 ? 1 : Math.pow(Math.max(0, (1 - normD) / 0.7), 1.25);
-      const blend = Math.min(1, falloff) * strength * 0.85;
-
-      const targetR = Math.max(0, Math.min(255, lowR + texR));
-      const targetG = Math.max(0, Math.min(255, lowG + texG));
-      const targetB = Math.max(0, Math.min(255, lowB + texB));
+      const falloff = normD > 0.5 ? Math.pow(Math.max(0, 1 - (normD - 0.5) / 0.5), 1.5) : 1;
+      const blend = falloff * strength * 0.72;
 
       out[idx] = clampByte(cr + (targetR - cr) * blend);
       out[idx + 1] = clampByte(cg + (targetG - cg) * blend);
@@ -1190,9 +625,257 @@ export function applySkinSmoothAt(
 }
 
 /**
- * Dual-mode Smart Edge & Surface Smooth tool.
- * - On cutout transparency borders: silky Gaussian alpha feathering + premultiplied RGB smoothing.
- * - On opaque interior pixels: soft bilateral blending so every brush stroke always shows live results.
+ * Natural Dodge (brighten) or Burn (darken) luminance brush.
+ * Great for softening under-eye shadows, brightening teeth/eyes, or deepening eyebrows/hair.
+ */
+export function applyDodgeBurnAt(
+  workCanvas: HTMLCanvasElement,
+  cx: number,
+  cy: number,
+  radius: number,
+  strengthPct: number,
+  mode: 'brighten' | 'darken'
+): boolean {
+  const ctx = workCanvas.getContext('2d');
+  if (!ctx) return false;
+  const w = workCanvas.width;
+  const h = workCanvas.height;
+  const r = Math.max(3, radius);
+
+  const x0 = Math.max(0, Math.floor(cx - r - 1));
+  const y0 = Math.max(0, Math.floor(cy - r - 1));
+  const x1 = Math.min(w, Math.ceil(cx + r + 1));
+  const y1 = Math.min(h, Math.ceil(cy + r + 1));
+  const pw = x1 - x0;
+  const ph = y1 - y0;
+  if (pw < 2 || ph < 2) return false;
+
+  const imgData = ctx.getImageData(x0, y0, pw, ph);
+  const data = imgData.data;
+  const strength = Math.max(0.05, Math.min(1, strengthPct / 100));
+  const rSq = r * r;
+  let changed = false;
+
+  for (let py = 0; py < ph; py++) {
+    const dy = y0 + py - cy;
+    const dySq = dy * dy;
+    if (dySq > rSq) continue;
+    for (let px = 0; px < pw; px++) {
+      const dx = x0 + px - cx;
+      const dSq = dx * dx + dySq;
+      if (dSq > rSq) continue;
+      const idx = (py * pw + px) * 4;
+      if (data[idx + 3] < 40) continue;
+
+      const normD = Math.sqrt(dSq) / r;
+      const falloff = (1 - normD) * (1 - normD);
+      const amt = falloff * strength * 0.22;
+      if (amt <= 0.002) continue;
+
+      if (mode === 'brighten') {
+        data[idx] = clampByte(data[idx] + (255 - data[idx]) * amt);
+        data[idx + 1] = clampByte(data[idx + 1] + (255 - data[idx + 1]) * amt);
+        data[idx + 2] = clampByte(data[idx + 2] + (255 - data[idx + 2]) * amt);
+      } else {
+        data[idx] = clampByte(data[idx] * (1 - amt));
+        data[idx + 1] = clampByte(data[idx + 1] * (1 - amt));
+        data[idx + 2] = clampByte(data[idx + 2] * (1 - amt));
+      }
+      changed = true;
+    }
+  }
+
+  if (changed) ctx.putImageData(imgData, x0, y0);
+  return changed;
+}
+
+/**
+ * Crisp unsharp-mask Detail Sharpen brush for eyes, eyebrows, eyelashes, glasses, and lips.
+ */
+export function applySharpenAt(
+  workCanvas: HTMLCanvasElement,
+  cx: number,
+  cy: number,
+  radius: number,
+  strengthPct: number
+): boolean {
+  const ctx = workCanvas.getContext('2d');
+  if (!ctx) return false;
+  const w = workCanvas.width;
+  const h = workCanvas.height;
+  const r = Math.max(3, radius);
+
+  const x0 = Math.max(0, Math.floor(cx - r - 2));
+  const y0 = Math.max(0, Math.floor(cy - r - 2));
+  const x1 = Math.min(w, Math.ceil(cx + r + 2));
+  const y1 = Math.min(h, Math.ceil(cy + r + 2));
+  const pw = x1 - x0;
+  const ph = y1 - y0;
+  if (pw < 4 || ph < 4) return false;
+
+  const imgData = ctx.getImageData(x0, y0, pw, ph);
+  const src = imgData.data;
+  const out = new Uint8ClampedArray(src);
+  const strength = Math.max(0.1, Math.min(1, strengthPct / 100));
+  const rSq = r * r;
+  let changed = false;
+
+  for (let py = 1; py < ph - 1; py++) {
+    const dy = y0 + py - cy;
+    const dySq = dy * dy;
+    if (dySq > rSq) continue;
+    for (let px = 1; px < pw - 1; px++) {
+      const dx = x0 + px - cx;
+      const dSq = dx * dx + dySq;
+      if (dSq > rSq) continue;
+      const idx = (py * pw + px) * 4;
+      if (src[idx + 3] < 200) continue;
+
+      const tIdx = ((py - 1) * pw + px) * 4;
+      const bIdx = ((py + 1) * pw + px) * 4;
+      const lIdx = (py * pw + px - 1) * 4;
+      const rIdx = (py * pw + px + 1) * 4;
+      if (src[tIdx + 3] < 180 || src[bIdx + 3] < 180 || src[lIdx + 3] < 180 || src[rIdx + 3] < 180) continue;
+
+      const normD = Math.sqrt(dSq) / r;
+      const falloff = 1 - normD;
+      const amt = falloff * strength * 0.42;
+
+      for (let c = 0; c < 3; c++) {
+        const blur = (src[tIdx + c] + src[bIdx + c] + src[lIdx + c] + src[rIdx + c]) * 0.25;
+        const detail = src[idx + c] - blur;
+        // Skip tiny sensor noise so smooth skin doesn't get grainy
+        if (Math.abs(detail) < 2) continue;
+        const clamped = detail < -28 ? -28 : detail > 28 ? 28 : detail;
+        out[idx + c] = clampByte(src[idx + c] + clamped * amt);
+      }
+      changed = true;
+    }
+  }
+
+  if (changed) {
+    imgData.data.set(out);
+    ctx.putImageData(imgData, x0, y0);
+  }
+  return changed;
+}
+
+/**
+ * True Clone / Healing Stamp brush.
+ * Copies crisp donor texture from (srcX, srcY) -> (dstX, dstY) with smooth radial feathering
+ * and optional luminance/tone match when heal=true.
+ */
+export function applyCloneHealAt(
+  workCanvas: HTMLCanvasElement,
+  srcX: number,
+  srcY: number,
+  dstX: number,
+  dstY: number,
+  radius: number,
+  strengthPct: number,
+  heal = true
+): boolean {
+  const ctx = workCanvas.getContext('2d');
+  if (!ctx) return false;
+  const w = workCanvas.width;
+  const h = workCanvas.height;
+  const r = Math.max(3, radius);
+
+  const dx0 = Math.max(0, Math.floor(dstX - r - 1));
+  const dy0 = Math.max(0, Math.floor(dstY - r - 1));
+  const dx1 = Math.min(w, Math.ceil(dstX + r + 1));
+  const dy1 = Math.min(h, Math.ceil(dstY + r + 1));
+  const pw = dx1 - dx0;
+  const ph = dy1 - dy0;
+  if (pw < 3 || ph < 3) return false;
+
+  const offX = Math.round(srcX - dstX);
+  const offY = Math.round(srcY - dstY);
+
+  const sx0 = Math.max(0, dx0 + offX);
+  const sy0 = Math.max(0, dy0 + offY);
+  const sx1 = Math.min(w, dx1 + offX);
+  const sy1 = Math.min(h, dy1 + offY);
+  if (sx1 - sx0 < 3 || sy1 - sy0 < 3) return false;
+
+  const dstImg = ctx.getImageData(dx0, dy0, pw, ph);
+  const srcImg = ctx.getImageData(sx0, sy0, sx1 - sx0, sy1 - sy0);
+  const dstData = dstImg.data;
+  const srcData = srcImg.data;
+  const sw = sx1 - sx0;
+  const sh = sy1 - sy0;
+
+  // Optional mean color offset for seamless healing blend
+  let dR = 0, dG = 0, dB = 0, sR = 0, sG = 0, sB = 0, cnt = 0;
+  if (heal) {
+    for (let py = 0; py < ph; py += 2) {
+      const sy = dy0 + py + offY - sy0;
+      if (sy < 0 || sy >= sh) continue;
+      for (let px = 0; px < pw; px += 2) {
+        const sx = dx0 + px + offX - sx0;
+        if (sx < 0 || sx >= sw) continue;
+        const dIdx = (py * pw + px) * 4;
+        const sIdx = (sy * sw + sx) * 4;
+        if (dstData[dIdx + 3] < 180 || srcData[sIdx + 3] < 180) continue;
+        dR += dstData[dIdx]; dG += dstData[dIdx + 1]; dB += dstData[dIdx + 2];
+        sR += srcData[sIdx]; sG += srcData[sIdx + 1]; sB += srcData[sIdx + 2];
+        cnt++;
+      }
+    }
+  }
+  const shiftR = cnt > 0 ? Math.max(-42, Math.min(42, (dR - sR) / cnt)) : 0;
+  const shiftG = cnt > 0 ? Math.max(-42, Math.min(42, (dG - sG) / cnt)) : 0;
+  const shiftB = cnt > 0 ? Math.max(-42, Math.min(42, (dB - sB) / cnt)) : 0;
+
+  const strength = Math.max(0.1, Math.min(1, strengthPct / 100));
+  const rSq = r * r;
+  let changed = false;
+
+  for (let py = 0; py < ph; py++) {
+    const gy = dy0 + py;
+    const dy = gy - dstY;
+    const dySq = dy * dy;
+    if (dySq > rSq) continue;
+    const sy = gy + offY - sy0;
+    if (sy < 0 || sy >= sh) continue;
+
+    for (let px = 0; px < pw; px++) {
+      const gx = dx0 + px;
+      const dx = gx - dstX;
+      const dSq = dx * dx + dySq;
+      if (dSq > rSq) continue;
+      const sx = gx + offX - sx0;
+      if (sx < 0 || sx >= sw) continue;
+
+      const sIdx = (sy * sw + sx) * 4;
+      const dIdx = (py * pw + px) * 4;
+      if (srcData[sIdx + 3] < 120) continue;
+
+      const normD = Math.sqrt(dSq) / r;
+      const falloff = normD > 0.45 ? Math.pow(Math.max(0, 1 - (normD - 0.45) / 0.55), 1.6) : 1;
+      const blend = falloff * strength;
+      if (blend <= 0.01) continue;
+
+      const tr = srcData[sIdx] + (heal ? shiftR * 0.65 : 0);
+      const tg = srcData[sIdx + 1] + (heal ? shiftG * 0.65 : 0);
+      const tb = srcData[sIdx + 2] + (heal ? shiftB * 0.65 : 0);
+
+      dstData[dIdx] = clampByte(dstData[dIdx] + (tr - dstData[dIdx]) * blend);
+      dstData[dIdx + 1] = clampByte(dstData[dIdx + 1] + (tg - dstData[dIdx + 1]) * blend);
+      dstData[dIdx + 2] = clampByte(dstData[dIdx + 2] + (tb - dstData[dIdx + 2]) * blend);
+      if (dstData[dIdx + 3] < srcData[sIdx + 3]) {
+        dstData[dIdx + 3] = clampByte(dstData[dIdx + 3] + (srcData[sIdx + 3] - dstData[dIdx + 3]) * blend);
+      }
+      changed = true;
+    }
+  }
+
+  if (changed) ctx.putImageData(dstImg, dx0, dy0);
+  return changed;
+}
+
+/**
+ * Alpha-only edge anti-aliasing smooth brush (never blurs interior subject pixels).
  */
 export function applyEdgeSmoothAt(
   workCanvas: HTMLCanvasElement,
@@ -1206,57 +889,42 @@ export function applyEdgeSmoothAt(
   const w = workCanvas.width;
   const h = workCanvas.height;
   const r = Math.max(3, radius);
-  const pad = 6;
+  const pad = 4;
   const x0 = Math.max(0, Math.floor(cx - r - pad));
   const y0 = Math.max(0, Math.floor(cy - r - pad));
   const x1 = Math.min(w, Math.ceil(cx + r + pad));
   const y1 = Math.min(h, Math.ceil(cy + r + pad));
   const pw = x1 - x0;
   const ph = y1 - y0;
-  if (pw < 5 || ph < 5) return false;
+  if (pw < 3 || ph < 3) return false;
 
   const imgData = ctx.getImageData(x0, y0, pw, ph);
   const src = imgData.data;
   const out = new Uint8ClampedArray(src);
-  const strength = Math.max(0.2, Math.min(1, strengthPct / 100));
+  const strength = Math.max(0.15, Math.min(1, strengthPct / 100));
   const rSq = r * r;
   let changed = false;
 
-  for (let py = 2; py < ph - 2; py++) {
+  for (let py = 1; py < ph - 1; py++) {
     const dy = y0 + py - cy;
-    const dySq = dy * dy;
-    if (dySq > rSq) continue;
-    for (let px = 2; px < pw - 2; px++) {
+    for (let px = 1; px < pw - 1; px++) {
       const dx = x0 + px - cx;
-      const dSq = dx * dx + dySq;
+      const dSq = dx * dx + dy * dy;
       if (dSq > rSq) continue;
-
-      const falloff = 1 - Math.sqrt(dSq) / r;
-      const brushW = Math.min(1, falloff * 1.45) * strength;
       const idx = (py * pw + px) * 4;
       const a = src[idx + 3];
-
-      let minA = a;
-      let maxA = a;
-      let sumA = 0;
-      let sumR = 0;
-      let sumG = 0;
-      let sumB = 0;
-      let fgW = 0;
-      let kW = 0;
-
-      for (let ky = -2; ky <= 2; ky++) {
-        for (let kx = -2; kx <= 2; kx++) {
-          const dist2 = kx * kx + ky * ky;
-          const weight = 1 / (1 + dist2 * 0.45);
+      let minA = a, maxA = a, sumA = 0, sumR = 0, sumG = 0, sumB = 0, fgW = 0, kW = 0;
+      for (let ky = -1; ky <= 1; ky++) {
+        for (let kx = -1; kx <= 1; kx++) {
+          const wt = kx === 0 && ky === 0 ? 4 : kx === 0 || ky === 0 ? 2 : 1;
           const nIdx = ((py + ky) * pw + (px + kx)) * 4;
           const na = src[nIdx + 3];
           if (na < minA) minA = na;
           if (na > maxA) maxA = na;
-          sumA += na * weight;
-          kW += weight;
-          if (na > 16) {
-            const cw = weight * (na / 255);
+          sumA += na * wt;
+          kW += wt;
+          if (na > 20) {
+            const cw = wt * (na / 255);
             sumR += src[nIdx] * cw;
             sumG += src[nIdx + 1] * cw;
             sumB += src[nIdx + 2] * cw;
@@ -1264,60 +932,118 @@ export function applyEdgeSmoothAt(
           }
         }
       }
+      if (maxA - minA < 12 && (a === 0 || a === 255)) continue;
+      const brushW = Math.min(1, (1 - Math.sqrt(dSq) / r) * 1.45) * strength;
+      out[idx + 3] = Math.round(a + (sumA / kW - a) * brushW * 0.7);
+      if (fgW > 0 && a > 0 && a < 245) {
+        out[idx] = Math.round(src[idx] + (sumR / fgW - src[idx]) * brushW * 0.45);
+        out[idx + 1] = Math.round(src[idx + 1] + (sumG / fgW - src[idx + 1]) * brushW * 0.45);
+        out[idx + 2] = Math.round(src[idx + 2] + (sumB / fgW - src[idx + 2]) * brushW * 0.45);
+      }
+      changed = true;
+    }
+  }
 
-      if (maxA - minA >= 12 || (a > 0 && a < 252)) {
-        // Cutout edge pixel: smooth alpha transition + color bleed
-        const avgA = sumA / kW;
-        out[idx + 3] = clampByte(a + (avgA - a) * brushW * 0.78);
-        if (fgW > 0 && a > 0) {
-          out[idx] = clampByte(src[idx] + (sumR / fgW - src[idx]) * brushW * 0.65);
-          out[idx + 1] = clampByte(src[idx + 1] + (sumG / fgW - src[idx + 1]) * brushW * 0.65);
-          out[idx + 2] = clampByte(src[idx + 2] + (sumB / fgW - src[idx + 2]) * brushW * 0.65);
-        }
-        changed = true;
-      } else if (a >= 252) {
-        // Solid opaque interior pixel: crisp edge-preserving bilateral + pore detail retention
-        // (never applies a blurry box blur to faces, eyes, lips, hair, or clothing)
-        const cr = src[idx];
-        const cg = src[idx + 1];
-        const cb = src[idx + 2];
-        let bR = 0, bG = 0, bB = 0, bW = 0;
-        let fR = 0, fG = 0, fB = 0, fCnt = 0;
+  if (changed) {
+    imgData.data.set(out);
+    ctx.putImageData(imgData, x0, y0);
+  }
+  return changed;
+}
 
-        for (let ky = -2; ky <= 2; ky++) {
-          for (let kx = -2; kx <= 2; kx++) {
-            const nIdx = ((py + ky) * pw + (px + kx)) * 4;
-            if (src[nIdx + 3] < 200) continue;
-            const nr = src[nIdx];
-            const ng = src[nIdx + 1];
-            const nb = src[nIdx + 2];
-            if (kx >= -1 && kx <= 1 && ky >= -1 && ky <= 1) {
-              fR += nr;
-              fG += ng;
-              fB += nb;
-              fCnt++;
+/**
+ * Edge De-Halo / color-fringe cleaner targeting only pixels near transparent borders.
+ */
+export function applyEdgeDehaloAt(
+  workCanvas: HTMLCanvasElement,
+  cx: number,
+  cy: number,
+  radius: number,
+  strengthPct: number
+): boolean {
+  const ctx = workCanvas.getContext('2d');
+  if (!ctx) return false;
+  const w = workCanvas.width;
+  const h = workCanvas.height;
+  const r = Math.max(3, radius);
+  const pad = 8;
+  const x0 = Math.max(0, Math.floor(cx - r - pad));
+  const y0 = Math.max(0, Math.floor(cy - r - pad));
+  const x1 = Math.min(w, Math.ceil(cx + r + pad));
+  const y1 = Math.min(h, Math.ceil(cy + r + pad));
+  const pw = x1 - x0;
+  const ph = y1 - y0;
+  if (pw < 3 || ph < 3) return false;
+
+  const imgData = ctx.getImageData(x0, y0, pw, ph);
+  const src = imgData.data;
+  const out = new Uint8ClampedArray(src);
+  const strength = Math.max(0.15, Math.min(1, strengthPct / 100));
+  const rSq = r * r;
+  let changed = false;
+
+  for (let py = 1; py < ph - 1; py++) {
+    const dy = y0 + py - cy;
+    for (let px = 1; px < pw - 1; px++) {
+      const dx = x0 + px - cx;
+      const dSq = dx * dx + dy * dy;
+      if (dSq > rSq) continue;
+      const idx = (py * pw + px) * 4;
+      const a = src[idx + 3];
+      if (a === 0) continue;
+
+      let nearBg = a < 248;
+      if (!nearBg) {
+        for (let oy = -3; oy <= 3 && !nearBg; oy += 3) {
+          for (let ox = -3; ox <= 3; ox += 3) {
+            const ny = Math.max(0, Math.min(ph - 1, py + oy));
+            const nx = Math.max(0, Math.min(pw - 1, px + ox));
+            if (src[(ny * pw + nx) * 4 + 3] < 40) {
+              nearBg = true;
+              break;
             }
-            const cDiff = Math.abs(nr - cr) + Math.abs(ng - cg) + Math.abs(nb - cb);
-            if (cDiff > 54) continue;
-            const sW = 1 / (1 + (kx * kx + ky * ky) * 0.4);
-            const rW = 1 - cDiff / 60;
-            const wt = sW * rW;
-            bR += nr * wt;
-            bG += ng * wt;
-            bB += nb * wt;
-            bW += wt;
           }
         }
-        if (bW > 0) {
-          const detR = fCnt > 0 ? (cr - fR / fCnt) * 0.65 : 0;
-          const detG = fCnt > 0 ? (cg - fG / fCnt) * 0.65 : 0;
-          const detB = fCnt > 0 ? (cb - fB / fCnt) * 0.65 : 0;
-          const blend = Math.min(0.68, brushW * 0.52);
-          out[idx] = clampByte(cr + (bR / bW + detR - cr) * blend);
-          out[idx + 1] = clampByte(cg + (bG / bW + detG - cg) * blend);
-          out[idx + 2] = clampByte(cb + (bB / bW + detB - cb) * blend);
-          changed = true;
+      }
+      if (!nearBg) continue;
+
+      let bestR = 0, bestG = 0, bestB = 0, bestCount = 0;
+      for (let oy = -6; oy <= 6; oy += 2) {
+        const ny = py + oy;
+        if (ny < 0 || ny >= ph) continue;
+        for (let ox = -6; ox <= 6; ox += 2) {
+          const nx = px + ox;
+          if (nx < 0 || nx >= pw) continue;
+          const nIdx = (ny * pw + nx) * 4;
+          if (src[nIdx + 3] >= 248) {
+            const iy0 = Math.max(0, ny - 2);
+            const iy1 = Math.min(ph - 1, ny + 2);
+            const ix0 = Math.max(0, nx - 2);
+            const ix1 = Math.min(pw - 1, nx + 2);
+            if (
+              src[(iy0 * pw + nx) * 4 + 3] >= 230 &&
+              src[(iy1 * pw + nx) * 4 + 3] >= 230 &&
+              src[(ny * pw + ix0) * 4 + 3] >= 230 &&
+              src[(ny * pw + ix1) * 4 + 3] >= 230
+            ) {
+              bestR += src[nIdx];
+              bestG += src[nIdx + 1];
+              bestB += src[nIdx + 2];
+              bestCount++;
+            }
+          }
         }
+      }
+      if (bestCount > 0) {
+        const brushW = Math.min(1, (1 - Math.sqrt(dSq) / r) * 1.45) * strength;
+        const blend = brushW * (a < 230 ? 0.85 : 0.65);
+        out[idx] = Math.round(src[idx] + (bestR / bestCount - src[idx]) * blend);
+        out[idx + 1] = Math.round(src[idx + 1] + (bestG / bestCount - src[idx + 1]) * blend);
+        out[idx + 2] = Math.round(src[idx + 2] + (bestB / bestCount - src[idx + 2]) * blend);
+        if (a < 18 && strength > 0.65) {
+          out[idx + 3] = Math.round(a * (1 - 0.5 * brushW));
+        }
+        changed = true;
       }
     }
   }
@@ -1330,24 +1056,98 @@ export function applyEdgeSmoothAt(
 }
 
 /**
- * Pro Dehalo & Color-Fringe Clean tool.
- * Strips white/colored background halo leak along hair, ears, and shirt borders
- * by replacing fringe color with weighted clean interior foreground color,
- * and cleans faint stray dust pixels.
+ * Connected flood-fill Magic Eraser with soft edge falloff.
  */
-export function applyEdgeCleanAt(
+export function applyMagicEraseFloodAt(
+  workCanvas: HTMLCanvasElement,
+  px: number,
+  py: number,
+  tolerance: number
+): boolean {
+  const w = workCanvas.width;
+  const h = workCanvas.height;
+  const sx = Math.max(0, Math.min(w - 1, Math.round(px)));
+  const sy = Math.max(0, Math.min(h - 1, Math.round(py)));
+  const ctx = workCanvas.getContext('2d');
+  if (!ctx) return false;
+
+  const imgData = ctx.getImageData(0, 0, w, h);
+  const data = imgData.data;
+  const seedIdx = (sy * w + sx) * 4;
+  if (data[seedIdx + 3] < 12) return false;
+
+  const sr = data[seedIdx];
+  const sg = data[seedIdx + 1];
+  const sb = data[seedIdx + 2];
+  const maxDist = Math.max(10, tolerance * 2.75);
+  const softDist = maxDist * 0.72;
+  const maxDistSq = maxDist * maxDist;
+
+  const visited = new Uint8Array(w * h);
+  const queue = new Int32Array(w * h);
+  let head = 0;
+  let tail = 0;
+  const startCell = sy * w + sx;
+  queue[tail++] = startCell;
+  visited[startCell] = 1;
+
+  let modified = 0;
+  while (head < tail) {
+    const cell = queue[head++];
+    const idx = cell * 4;
+    const a = data[idx + 3];
+    if (a < 8) continue;
+
+    const dr = data[idx] - sr;
+    const dg = data[idx + 1] - sg;
+    const db = data[idx + 2] - sb;
+    const distSq = dr * dr + dg * dg + db * db;
+    if (distSq > maxDistSq) continue;
+
+    const dist = Math.sqrt(distSq);
+    if (dist <= softDist) {
+      data[idx + 3] = 0;
+    } else {
+      const keepFactor = (dist - softDist) / Math.max(1e-3, maxDist - softDist);
+      data[idx + 3] = Math.min(a, Math.round(a * keepFactor * 0.65));
+    }
+    modified++;
+
+    const cx = cell % w;
+    const cy = (cell - cx) / w;
+    if (cx > 0 && !visited[cell - 1]) { visited[cell - 1] = 1; queue[tail++] = cell - 1; }
+    if (cx < w - 1 && !visited[cell + 1]) { visited[cell + 1] = 1; queue[tail++] = cell + 1; }
+    if (cy > 0 && !visited[cell - w]) { visited[cell - w] = 1; queue[tail++] = cell - w; }
+    if (cy < h - 1 && !visited[cell + w]) { visited[cell + w] = 1; queue[tail++] = cell + w; }
+  }
+
+  if (modified > 0) {
+    ctx.putImageData(imgData, 0, 0);
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Face Clean brush matching Background Studio's exact bilateral edge-preserving
+ * skin smoothing algorithm (keeps eyes, brows, lips, and hair crisp while cleaning uneven face skin).
+ */
+export function applyFaceCleanAt(
   workCanvas: HTMLCanvasElement,
   cx: number,
   cy: number,
   radius: number,
-  strengthPct: number
+  strengthPct: number,
+  hardnessPct = 45
 ): boolean {
   const ctx = workCanvas.getContext('2d');
   if (!ctx) return false;
   const w = workCanvas.width;
   const h = workCanvas.height;
-  const r = Math.max(4, radius);
-  const pad = 12;
+  const r = Math.max(4, Math.round(radius));
+  const kStep = Math.max(2, Math.min(4, Math.round(r * 0.14)));
+  const pad = kStep * 2 + 2;
+
   const x0 = Math.max(0, Math.floor(cx - r - pad));
   const y0 = Math.max(0, Math.floor(cy - r - pad));
   const x1 = Math.min(w, Math.ceil(cx + r + pad));
@@ -1357,148 +1157,16 @@ export function applyEdgeCleanAt(
   if (pw < 5 || ph < 5) return false;
 
   const imgData = ctx.getImageData(x0, y0, pw, ph);
-  const src = imgData.data;
-  const out = new Uint8ClampedArray(src);
-  const strength = Math.max(0.2, Math.min(1, strengthPct / 100));
-  const rSq = r * r;
-  let changed = false;
+  const srcSnap = new Uint8ClampedArray(imgData.data);
+  const strength = Math.max(0.1, Math.min(1, strengthPct / 100));
+  const hardness = Math.max(0, Math.min(1, hardnessPct / 100));
 
-  // Estimate dominant clean interior color inside patch as reliable fallback for thin hair
-  let patchR = 0, patchG = 0, patchB = 0, patchW = 0;
-  let patchLumaSum = 0, patchLumaCnt = 0;
-  for (let py = 0; py < ph; py += 2) {
-    for (let px = 0; px < pw; px += 2) {
-      const idx = (py * pw + px) * 4;
-      if (src[idx + 3] >= 242) {
-        const y = 0.299 * src[idx] + 0.587 * src[idx + 1] + 0.114 * src[idx + 2];
-        patchLumaSum += y;
-        patchLumaCnt++;
-      }
-    }
-  }
-  const avgPatchLuma = patchLumaCnt > 0 ? patchLumaSum / patchLumaCnt : 128;
-
-  for (let py = 1; py < ph - 1; py++) {
-    const dy = y0 + py - cy;
-    const dySq = dy * dy;
-    if (dySq > rSq) continue;
-    for (let px = 1; px < pw - 1; px++) {
-      const dx = x0 + px - cx;
-      const dSq = dx * dx + dySq;
-      if (dSq > rSq) continue;
-
-      const idx = (py * pw + px) * 4;
-      const a = src[idx + 3];
-      if (a === 0) continue;
-
-      const falloff = 1 - Math.sqrt(dSq) / r;
-      const brushW = Math.min(1, falloff * 1.5) * strength;
-
-      // Detect cutout edges within 6px of transparency OR bright desaturated halo pixels
-      let nearBg = a < 252;
-      if (!nearBg) {
-        for (let oy = -6; oy <= 6 && !nearBg; oy += 3) {
-          const ny = Math.max(0, Math.min(ph - 1, py + oy));
-          for (let ox = -6; ox <= 6; ox += 3) {
-            const nx = Math.max(0, Math.min(pw - 1, px + ox));
-            if (src[(ny * pw + nx) * 4 + 3] < 60) {
-              nearBg = true;
-              break;
-            }
-          }
-        }
-      }
-
-      const cr = src[idx];
-      const cg = src[idx + 1];
-      const cb = src[idx + 2];
-      const cY = 0.299 * cr + 0.587 * cg + 0.114 * cb;
-
-      if (!nearBg) {
-        // On solid regions, still gently suppress isolated bright white/color halo speckles
-        const isBrightFringe = cY > avgPatchLuma + 28 && patchLumaCnt > 8;
-        if (!isBrightFringe) continue;
-      }
-
-      // Sample deepest clean interior pixels weighted toward non-fringe darker/richer foreground
-      let bestR = 0, bestG = 0, bestB = 0, bestW = 0;
-      for (let oy = -10; oy <= 10; oy += 2) {
-        const ny = py + oy;
-        if (ny < 0 || ny >= ph) continue;
-        for (let ox = -10; ox <= 10; ox += 2) {
-          const nx = px + ox;
-          if (nx < 0 || nx >= pw) continue;
-          const nIdx = (ny * pw + nx) * 4;
-          const na = src[nIdx + 3];
-          if (na < 245) continue;
-
-          // Verify pixel is inside foreground (not touching transparent bg)
-          const iy0 = Math.max(0, ny - 2);
-          const iy1 = Math.min(ph - 1, ny + 2);
-          const ix0 = Math.max(0, nx - 2);
-          const ix1 = Math.min(pw - 1, nx + 2);
-          if (
-            src[(iy0 * pw + nx) * 4 + 3] < 220 ||
-            src[(iy1 * pw + nx) * 4 + 3] < 220 ||
-            src[(ny * pw + ix0) * 4 + 3] < 220 ||
-            src[(ny * pw + ix1) * 4 + 3] < 220
-          ) {
-            continue;
-          }
-
-          const nyLuma = 0.299 * src[nIdx] + 0.587 * src[nIdx + 1] + 0.114 * src[nIdx + 2];
-          // Prefer pixels at least as rich/clean as the average interior to avoid picking the white halo itself
-          const lumaBias = nyLuma <= cY + 8 ? 1.6 : 0.45;
-          const spatialW = 1 / (1 + (ox * ox + oy * oy) * 0.04);
-          const wgt = spatialW * lumaBias * (na / 255);
-          bestR += src[nIdx] * wgt;
-          bestG += src[nIdx + 1] * wgt;
-          bestB += src[nIdx + 2] * wgt;
-          bestW += wgt;
-        }
-      }
-
-      if (bestW <= 0) {
-        if (patchW <= 0) {
-          for (let py2 = 0; py2 < ph; py2 += 2) {
-            for (let px2 = 0; px2 < pw; px2 += 2) {
-              const i2 = (py2 * pw + px2) * 4;
-              if (src[i2 + 3] >= 245) {
-                patchR += src[i2];
-                patchG += src[i2 + 1];
-                patchB += src[i2 + 2];
-                patchW++;
-              }
-            }
-          }
-        }
-        if (patchW <= 0) continue;
-        bestR = patchR;
-        bestG = patchG;
-        bestB = patchB;
-        bestW = patchW;
-      }
-
-      const targetR = bestR / bestW;
-      const targetG = bestG / bestW;
-      const targetB = bestB / bestW;
-      const blend = Math.min(1, brushW * (a < 235 ? 0.92 : nearBg ? 0.72 : 0.45));
-
-      out[idx] = clampByte(cr + (targetR - cr) * blend);
-      out[idx + 1] = clampByte(cg + (targetG - cg) * blend);
-      out[idx + 2] = clampByte(cb + (targetB - cb) * blend);
-
-      // Remove faint semi-transparent background dust specks cleanly
-      if (a < 28 && strength > 0.45) {
-        out[idx + 3] = Math.round(a * (1 - 0.75 * brushW));
-      }
-      changed = true;
-    }
-  }
-
+  const changed = applySkinSmoothDab(imgData, srcSnap, cx - x0, cy - y0, r, strength, hardness);
   if (changed) {
-    imgData.data.set(out);
     ctx.putImageData(imgData, x0, y0);
   }
   return changed;
 }
+
+
+

@@ -5,6 +5,8 @@ import { useState, useEffect, useRef, lazy, Suspense, type ComponentType } from 
 import SEO from '../components/SEO';
 import { getToolSeoProfile } from '../utils/seoCopy.js';
 import type { LayoutOutletContext } from '../components/Layout';
+import { peekHandoffFiles } from '../lib/fileHandoff';
+import { PRELOAD_ENABLED_TOOL_IDS } from '../data/smartToolRegistry';
 
 function lazyWithRetry<T extends ComponentType<any>>(
   factory: () => Promise<{ default: T }>,
@@ -37,14 +39,16 @@ function lazyWithRetry<T extends ComponentType<any>>(
   });
 }
 
-// Lazy load ONLY the 26 image tool components
-const ImageCompressor = lazyWithRetry(() => import('../tools/ImageCompressor'));
+// Lazy load all Image & PDF tool components
+const SmartFileAssistant = lazyWithRetry(() => import('../tools/SmartFileAssistant'));
 const BackgroundRemover = lazyWithRetry(() => import('../tools/BackgroundRemover'));
+const BackgroundChanger = lazyWithRetry(() => import('../tools/BackgroundChanger'));
 const AiPhotoEnhancer = lazyWithRetry(() => import('../tools/AiPhotoEnhancer'));
 const PassportPhotoMaker = lazyWithRetry(() => import('../tools/PassportPhotoMaker'));
 const A4PhotoSheetMaker = lazyWithRetry(() => import('../tools/A4PhotoSheetMaker'));
 const IdCardPrintStudio = lazyWithRetry(() => import('../tools/IdCardPrintStudio'));
 const GovernmentFormPhotoChecker = lazyWithRetry(() => import('../tools/GovernmentFormPhotoChecker'));
+const ImageCompressor = lazyWithRetry(() => import('../tools/ImageCompressor'));
 const PhotoSignResizer = lazyWithRetry(() => import('../tools/PhotoSignResizer'));
 const ImageTools = lazyWithRetry(() => import('../tools/ImageTools'));
 const ImageCropper = lazyWithRetry(() => import('../tools/ImageCropper'));
@@ -62,9 +66,15 @@ const StickerSheetMaker = lazyWithRetry(() => import('../tools/StickerSheetMaker
 const ImageToAsciiArt = lazyWithRetry(() => import('../tools/ImageToAsciiArt'));
 const ImageWatermarkRemover = lazyWithRetry(() => import('../tools/ImageWatermarkRemover'));
 const WatermarkAdder = lazyWithRetry(() => import('../tools/WatermarkAdder'));
-const QrGenerator = lazyWithRetry(() => import('../tools/QrGenerator'));
+const VisitingCardDesigner = lazyWithRetry(() => import('../tools/VisitingCardDesigner'));
+const StampDesigner = lazyWithRetry(() => import('../tools/StampDesigner'));
+const CalendarMaker = lazyWithRetry(() => import('../tools/CalendarMaker'));
+const IdCardMaker = lazyWithRetry(() => import('../tools/IdCardMaker'));
+
 const PdfTools = lazyWithRetry(() => import('../tools/PdfTools'));
 const WordToPdfTool = lazyWithRetry(() => import('../tools/WordToPdfTool'));
+const WordToOnePage = lazyWithRetry(() => import('../tools/WordToOnePage'));
+const SmartLetterheadStudio = lazyWithRetry(() => import('../tools/SmartLetterheadStudio'));
 const AdvancedPdfEditor = lazyWithRetry(() => import('../tools/AdvancedPdfEditor'));
 const AdvancedPdfCropper = lazyWithRetry(() => import('../tools/AdvancedPdfCropper'));
 const PdfMetadataEditor = lazyWithRetry(() => import('../tools/PdfMetadataEditor'));
@@ -78,6 +88,9 @@ const PdfSecurityAndContentTools = lazyWithRetry(() => import('../tools/PdfSecur
 const PdfFormSignCompareTools = lazyWithRetry(() => import('../tools/PdfFormSignCompareTools'));
 const PdfInvoiceGenerator = lazyWithRetry(() => import('../tools/PdfInvoiceGenerator'));
 const PdfReaderStudio = lazyWithRetry(() => import('../tools/pdfReader/PdfReaderStudio'));
+const MarriageBiodataMaker = lazyWithRetry(() => import('../tools/MarriageBiodataMaker'));
+const AffidavitDraftMaker = lazyWithRetry(() => import('../tools/AffidavitDraftMaker'));
+const SchoolAdmitCardMaker = lazyWithRetry(() => import('../tools/SchoolAdmitCardMaker'));
 const GenericTool = lazyWithRetry(() => import('../tools/GenericTool'));
 
 const ToolLoader = () => (
@@ -94,9 +107,13 @@ export default function ToolPage() {
   const resolvedId = cleanId === 'pdf-to-text' ? 'pdf-to-word' : cleanId;
   const tool = tools.find((t) => t.id.toLowerCase() === resolvedId);
   const [copied, setCopied] = useState(false);
+  const [fallbackHandoffFiles, setFallbackHandoffFiles] = useState<File[] | null>(null);
   const toolRef = useRef<HTMLDivElement>(null);
   const outletCtx = useOutletContext<LayoutOutletContext | undefined>();
-  const isFullHeightStudio = tool?.id === 'passport-photo-maker' || tool?.id === 'qr-code-generator';
+  const isFullHeightStudio =
+    tool?.id === 'passport-photo-maker' ||
+    tool?.id === 'background-changer' ||
+    tool?.id === 'pdf-reader-online';
 
   const isFreshToolWindow = Boolean(outletCtx?.isFreshToolWindow);
 
@@ -104,18 +121,37 @@ export default function ToolPage() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [id, tool, isFreshToolWindow]);
 
+  useEffect(() => {
+    if (!tool?.id || PRELOAD_ENABLED_TOOL_IDS.has(tool.id.toLowerCase())) {
+      setFallbackHandoffFiles(null);
+      return;
+    }
+    let active = true;
+    peekHandoffFiles(tool.id)
+      .then((files) => {
+        if (!active) return;
+        setFallbackHandoffFiles(files && files.length > 0 ? files : null);
+      })
+      .catch(() => {
+        if (active) setFallbackHandoffFiles(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [tool?.id]);
+
   if (!tool) {
     return (
       <div className="max-w-md mx-auto px-4 py-20 text-center space-y-3">
         <SEO
           title="Tool Not Found – SonuPix"
-          description="The requested image tool could not be found on SonuPix."
+          description="The requested image or PDF tool could not be found on SonuPix."
           url="https://www.sonupix.com/404"
           noindex
         />
         <h1 className="text-xl font-bold text-text-primary">Tool Not Found</h1>
         <p className="text-xs sm:text-sm text-text-secondary">
-          This tool is not available. Select a tool from the left menu.
+          This tool is not available. Select an Image or PDF tool from the menu.
         </p>
         <Link to="/" className="btn bp text-xs">
           Back to Home
@@ -125,7 +161,9 @@ export default function ToolPage() {
   }
 
   const renderTool = () => {
+    if (tool.id === 'smart-file-assistant') return <SmartFileAssistant />;
     if (tool.id === 'background-remover') return <BackgroundRemover />;
+    if (tool.id === 'background-changer') return <BackgroundChanger />;
     if (tool.id === 'ai-photo-enhancer') return <AiPhotoEnhancer />;
     if (tool.id === 'passport-photo-maker') return <PassportPhotoMaker />;
     if (tool.id === 'a4-photo-sheet-maker') return <A4PhotoSheetMaker />;
@@ -149,10 +187,15 @@ export default function ToolPage() {
     if (tool.id === 'gif-maker') return <GifMaker />;
     if (tool.id === 'favicon-generator') return <FaviconGenerator />;
     if (tool.id === 'svg-to-png') return <SvgToPngConverter />;
-    if (tool.id === 'qr-code-generator') return <QrGenerator />;
+    if (tool.id === 'visiting-card-designer') return <VisitingCardDesigner />;
+    if (tool.id === 'stamp-designer') return <StampDesigner />;
+    if (tool.id === 'calendar-maker') return <CalendarMaker />;
+    if (tool.id === 'id-card-maker') return <IdCardMaker />;
     if (tool.id === 'pdf-editor') return <AdvancedPdfEditor />;
     if (tool.id === 'crop-pdf') return <AdvancedPdfCropper />;
     if (tool.id === 'word-to-pdf') return <WordToPdfTool />;
+    if (tool.id === 'word-to-one-page') return <WordToOnePage />;
+    if (tool.id === 'smart-letterhead-studio') return <SmartLetterheadStudio />;
     if (tool.id === 'pdf-metadata-editor') return <PdfMetadataEditor />;
     if (tool.id === 'pdf-image-extractor') return <PdfImageExtractor />;
     if (tool.id === 'pdf-grayscale-converter') return <PdfGrayscaleConverter />;
@@ -172,41 +215,48 @@ export default function ToolPage() {
     }
     if (tool.id === 'pdf-invoice-generator') return <PdfInvoiceGenerator />;
     if (tool.id === 'pdf-reader-online') return <PdfReaderStudio />;
+    if (tool.id === 'marriage-biodata-maker') return <MarriageBiodataMaker />;
+    if (tool.id === 'affidavit-draft-maker') return <AffidavitDraftMaker />;
+    if (tool.id === 'school-admit-card-maker') return <SchoolAdmitCardMaker />;
     if (tool.c === 'image') return <ImageTools toolId={tool.id} />;
     if (tool.c === 'pdf') return <PdfTools toolId={tool.id} />;
     return <GenericTool tool={tool} />;
   };
 
   const toolUrl = `https://www.sonupix.com/${tool.id}`;
-  const categoryLabel =
-    tool.c === 'pdf' ? 'PDF' : tool.c === 'generator' ? 'Generator' : 'Image';
-  const seoProfile = getToolSeoProfile(tool, categoryLabel);
+  const categoryName = tool.c === 'pdf' ? 'PDF Tools' : 'Image Tools';
+  const seoProfile = getToolSeoProfile(tool, categoryName);
 
   const softwareSchema = {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
     name: tool.n,
-    url: toolUrl,
-    description: tool.d,
     applicationCategory: 'MultimediaApplication',
-    operatingSystem: 'All',
+    operatingSystem: 'Web, Windows, macOS, Android, iOS',
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    description: seoProfile.description,
+    url: toolUrl,
+    publisher: { '@type': 'Organization', name: 'SonuPix', url: 'https://www.sonupix.com/' },
   };
 
   const breadcrumbSchema = {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
     itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://www.sonupix.com' },
-      { '@type': 'ListItem', position: 2, name: `${categoryLabel} Tools`, item: tool.c === 'pdf' ? 'https://www.sonupix.com/pdf' : 'https://www.sonupix.com/' },
+      { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://www.sonupix.com/' },
+      { '@type': 'ListItem', position: 2, name: categoryName, item: `https://www.sonupix.com/${tool.c}` },
       { '@type': 'ListItem', position: 3, name: tool.n, item: toolUrl },
     ],
   };
 
   const handleCopy = () => {
-    navigator.clipboard?.writeText(toolUrl).catch(() => {});
+    try {
+      navigator.clipboard.writeText(toolUrl);
+    } catch {
+      // Ignore clipboard restrictions
+    }
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    setTimeout(() => setCopied(false), 1800);
   };
 
   const handleShare = async () => {
@@ -239,7 +289,6 @@ export default function ToolPage() {
         schema={[softwareSchema, breadcrumbSchema]}
       />
 
-      {/* Slim full-window top bar when editing; compact header when selecting file */}
       <header
         className={
           isFreshToolWindow
@@ -253,7 +302,7 @@ export default function ToolPage() {
               <Link
                 to="/"
                 className="h-8 px-2.5 rounded-lg border border-border bg-bg hover:bg-bg-secondary text-text-primary text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
-                aria-label="Back to Image Tools"
+                aria-label="Back to Tools"
               >
                 <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
                 <span className="hidden sm:inline">Tools</span>
@@ -284,70 +333,46 @@ export default function ToolPage() {
                 {tool.n}
               </h1>
               {!isFreshToolWindow && (
-                <p className="text-[11px] sm:text-xs text-text-secondary truncate">
+                <p className="text-[11px] sm:text-xs text-text-secondary truncate max-w-[60vw] sm:max-w-[520px]">
                   {tool.d}
                 </p>
               )}
             </div>
-            {isFreshToolWindow && (
-              <span className="hidden xl:inline text-xs text-text-muted truncate max-w-[340px]">
-                &mdash; {tool.d}
-              </span>
-            )}
           </div>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          {isFreshToolWindow && (
-            <>
-              <Link
-                to="/"
-                className="hidden md:flex items-center shrink-0 pr-1"
-                aria-label="SonuPix Home"
-              >
-                <img
-                  src="/logo-header.webp"
-                  alt="SonuPix"
-                  width={100}
-                  height={33}
-                  decoding="async"
-                  className="h-6.5 w-auto object-contain select-none"
-                />
-              </Link>
-              <span className="hidden md:block h-5 w-px bg-border shrink-0" aria-hidden="true" />
-            </>
-          )}
-
           <button
             type="button"
             onClick={handleCopy}
-            className={`h-8 px-2.5 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer ${
-              copied
-                ? 'border-success/40 bg-success/10 text-success'
-                : 'border-border bg-surface hover:bg-bg-secondary text-text-primary'
-            }`}
-            aria-label="Copy tool link"
+            className="h-8 px-2.5 rounded-lg border border-border bg-surface hover:bg-bg-secondary text-text-secondary hover:text-text-primary text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            title="Copy link"
           >
-            {copied ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-            <span className="hidden sm:inline">{copied ? 'Copied' : 'Copy'}</span>
+            {copied ? (
+              <CheckCircle2 className="w-3.5 h-3.5 text-success" />
+            ) : (
+              <Copy className="w-3.5 h-3.5" />
+            )}
+            <span className="hidden sm:inline">{copied ? 'Copied' : 'Copy Link'}</span>
           </button>
 
           <button
             type="button"
             onClick={handleShare}
-            className="h-8 px-2.5 rounded-lg border border-border bg-surface hover:bg-bg-secondary text-text-primary text-[11px] font-semibold inline-flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer"
-            aria-label="Share this tool"
+            className="h-8 w-8 rounded-lg border border-border bg-surface hover:bg-bg-secondary text-text-secondary hover:text-text-primary inline-flex items-center justify-center transition-colors cursor-pointer"
+            title="Share tool"
+            aria-label="Share tool"
           >
             <Share2 className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Share</span>
           </button>
 
-          {isFreshToolWindow && outletCtx && (
+          {isFreshToolWindow && outletCtx?.toggleTheme && (
             <button
               type="button"
               onClick={outletCtx.toggleTheme}
-              className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-border bg-surface hover:bg-bg-secondary text-text-secondary hover:text-text-primary transition-colors shrink-0 cursor-pointer"
+              className="h-8 w-8 rounded-lg border border-border bg-surface hover:bg-bg-secondary text-text-secondary hover:text-text-primary inline-flex items-center justify-center transition-colors cursor-pointer"
               aria-label={outletCtx.isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={outletCtx.isDark ? 'Light mode' : 'Dark mode'}
             >
               {outletCtx.isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
             </button>
@@ -355,7 +380,22 @@ export default function ToolPage() {
         </div>
       </header>
 
-      {/* Constant fiber wrapper so file selection state never resets on mode transition */}
+      {fallbackHandoffFiles && fallbackHandoffFiles.length > 0 && (
+        <div className="mx-1 sm:mx-1.5 px-3 py-2 rounded-lg bg-accent/10 border border-accent/25 text-xs text-text-primary flex items-center justify-between gap-2 shrink-0">
+          <span className="truncate">
+            Ready with <strong>{fallbackHandoffFiles.length}</strong> file
+            {fallbackHandoffFiles.length > 1 ? 's' : ''} from Smart File Assistant. Drop or select them below if not auto-loaded.
+          </span>
+          <button
+            type="button"
+            onClick={() => setFallbackHandoffFiles(null)}
+            className="text-[11px] font-semibold text-accent hover:underline shrink-0 cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       <div
         className={
           isFreshToolWindow

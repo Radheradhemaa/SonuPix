@@ -1,7 +1,9 @@
 const prefetchedTools = new Set<string>();
 
 const SPECIFIC_PREFETCHERS: Record<string, () => Promise<unknown>> = {
+  'smart-file-assistant': () => import('../tools/SmartFileAssistant'),
   'background-remover': () => import('../tools/BackgroundRemover'),
+  'background-changer': () => import('../tools/BackgroundChanger'),
   'ai-photo-enhancer': () => import('../tools/AiPhotoEnhancer'),
   'passport-photo-maker': () => import('../tools/PassportPhotoMaker'),
   'a4-photo-sheet-maker': () => import('../tools/A4PhotoSheetMaker'),
@@ -25,10 +27,15 @@ const SPECIFIC_PREFETCHERS: Record<string, () => Promise<unknown>> = {
   'gif-maker': () => import('../tools/GifMaker'),
   'favicon-generator': () => import('../tools/FaviconGenerator'),
   'svg-to-png': () => import('../tools/SvgToPngConverter'),
-  'qr-code-generator': () => import('../tools/QrGenerator'),
+  'visiting-card-designer': () => import('../tools/VisitingCardDesigner'),
+  'stamp-designer': () => import('../tools/StampDesigner'),
+  'calendar-maker': () => import('../tools/CalendarMaker'),
+  'id-card-maker': () => import('../tools/IdCardMaker'),
   'pdf-editor': () => import('../tools/AdvancedPdfEditor'),
   'crop-pdf': () => import('../tools/AdvancedPdfCropper'),
   'word-to-pdf': () => import('../tools/WordToPdfTool'),
+  'word-to-one-page': () => import('../tools/WordToOnePage'),
+  'smart-letterhead-studio': () => import('../tools/SmartLetterheadStudio'),
   'pdf-metadata-editor': () => import('../tools/PdfMetadataEditor'),
   'pdf-image-extractor': () => import('../tools/PdfImageExtractor'),
   'pdf-grayscale-converter': () => import('../tools/PdfGrayscaleConverter'),
@@ -48,20 +55,26 @@ const SPECIFIC_PREFETCHERS: Record<string, () => Promise<unknown>> = {
   'pdf-signature-studio': () => import('../tools/PdfFormSignCompareTools'),
   'pdf-compare-tool': () => import('../tools/PdfFormSignCompareTools'),
   'pdf-invoice-generator': () => import('../tools/PdfInvoiceGenerator'),
+  'pdf-reader-online': () => import('../tools/pdfReader/PdfReaderStudio'),
+  'marriage-biodata-maker': () => import('../tools/MarriageBiodataMaker'),
+  'affidavit-draft-maker': () => import('../tools/AffidavitDraftMaker'),
+  'school-admit-card-maker': () => import('../tools/SchoolAdmitCardMaker'),
 };
 
-const fallbackImageTools = () => import('../tools/ImageTools');
-const fallbackPdfTools = () => import('../tools/PdfTools');
+const CATEGORY_PREFETCHERS: Record<string, () => Promise<unknown>> = {
+  image: () => import('../tools/ImageTools'),
+  pdf: () => import('../tools/PdfTools'),
+};
 
 export function prefetchToolChunk(toolId: string, categoryId?: string) {
   const key = `${toolId}:${categoryId || ''}`;
   if (prefetchedTools.has(key)) return;
   prefetchedTools.add(key);
 
-  const fn =
-    SPECIFIC_PREFETCHERS[toolId] ||
-    (categoryId === 'pdf' ? fallbackPdfTools : fallbackImageTools);
-  void fn().catch(() => {
-    prefetchedTools.delete(key);
-  });
+  const fn = SPECIFIC_PREFETCHERS[toolId] || (categoryId ? CATEGORY_PREFETCHERS[categoryId] : undefined);
+  if (fn) {
+    void fn().catch(() => {
+      prefetchedTools.delete(key);
+    });
+  }
 }

@@ -354,6 +354,31 @@ const CUSTOM_META = {
     keywords:
       'ai background remover free, remove background from image online hd, transparent png maker, photo bg remover free, remove bg instant no signup',
   },
+  'ai-photo-enhancer': {
+    title: 'AI Photo Enhancer 4X Free | Face Restore & 2440×2578 Export',
+    description:
+      'Enhance blurry photos, restore faces with GFPGAN v1.4, and upscale 4× using Real-ESRGAN ONNX locally in your browser with WebGPU/WASM. Exports exact 2440 × 2578 px privately.',
+    keywords:
+      'ai photo enhancer 4x browser, real-esrgan online free no api, gfpgan face restoration browser onnx, upscale photo 2440x2578, unblur photo locally private, webgpu photo enhancer',
+    faqs: [
+      {
+        q: 'Are my photos uploaded to any server during AI enhancement?',
+        a: 'No. YuNet face detection, Real-ESRGAN 4× super-resolution, and GFPGAN v1.4 face restoration all execute locally inside your browser using ONNX Runtime Web (WebGPU or WebAssembly).',
+      },
+      {
+        q: 'Does this AI Photo Enhancer require paid APIs or API keys?',
+        a: 'Never. It runs entirely with open-source ONNX models cached inside your browser storage—zero paid APIs, zero subscriptions, and zero watermarks.',
+      },
+      {
+        q: 'What resolution is the final exported image?',
+        a: 'The default export is locked at exactly 2440 × 2578 pixels (with optional higher scale presets up to 4880 × 5156 px) using face-aware Smart Crop, Fill, or proportional Fit padding.',
+      },
+      {
+        q: 'What if my device does not support WebGPU?',
+        a: 'The runtime detects WebGPU availability automatically and falls back seamlessly to WebAssembly (WASM) so the enhancer works across modern desktop and mobile browsers.',
+      },
+    ],
+  },
   'image-compressor': {
     title: 'Image Compressor Free | Reduce JPG PNG WebP to Exact KB',
     description:
@@ -416,6 +441,20 @@ const CUSTOM_META = {
       'Convert Word (.docx) files to crisp PDF documents free online preserving tables, fonts, images, logos, and pagination with zero watermarks.',
     keywords:
       'word to pdf converter free, convert docx to pdf online, doc to pdf no watermark, word to pdf without losing formatting',
+  },
+  'word-to-one-page': {
+    title: 'Word to One Page Online Free – Fit DOCX on One Page',
+    description:
+      'Convert a 2-page or multi-page Word document, PDF, or text into a single page online. Automatically adjust margins, font size, grid layout and spacing.',
+    keywords:
+      'Word to One Page, Fit Word Document on One Page, DOCX to One Page, PDF to One Page, Text to One Page, Reduce Word Document Pages, Word Page Shrinker, Make Word Document One Page',
+  },
+  'smart-letterhead-studio': {
+    title: 'Smart Letterhead Studio – Print Word, PDF & Text on Letterhead Online',
+    description:
+      'Upload your letterhead and automatically print Word documents, PDF files or normal text on it. Adjust content position, margins and layout with Smart Letterhead Studio. Free online tool.',
+    keywords:
+      'Letterhead Printer Online, Print Word on Letterhead, PDF on Letterhead, Print Text on Letterhead, Smart Letterhead Maker, Letterhead Document Editor, Letterhead PDF Generator',
   },
   'pdf-password-protect': {
     title: 'Protect PDF with Password Free | Encrypt PDF Online',
@@ -584,6 +623,69 @@ const CUSTOM_META = {
       'Generate crisp favicon.ico, 16x16, 32x32, 48x48, 64x64, Apple Touch Icon, and Android PWA icons from any image free online.',
     keywords:
       'favicon generator free, image to favicon ico converter, apple touch icon generator, pwa icon generator',
+  },
+  'visiting-card-designer': {
+    title: 'Visiting Card Designer Free | Front & Back Print PDF Maker',
+    description:
+      'Design professional front-and-back business visiting cards free online with 10 templates, QR vCard, custom elements, PNG/JPG, and A4 sheet PDF.',
+    keywords:
+      'visiting card designer online free, business card maker pdf, front and back visiting card, printable visiting card a4 sheet',
+  },
+  'stamp-designer': {
+    title: 'Stamp Designer Online Free | Round, Seal & Transparent PNG',
+    description:
+      'Create vector round, oval, square, and rectangular rubber stamps with curved text, custom ink color, transparent PNG, SVG, and mm-exact print PDF.',
+    keywords:
+      'stamp designer online free, round stamp maker transparent png, company seal maker svg, rubber stamp generator',
+  },
+  'calendar-maker': {
+    title: 'Calendar Maker Free Online | Photo, Monthly & 2026 Yearly PDF',
+    description:
+      'Make custom monthly, photo, business, desk, wall, and full-year 12-page A4 calendars with editable holidays, birthdays, and print PDF export.',
+    keywords:
+      'calendar maker online free, custom photo calendar pdf, printable 2026 calendar maker, editable holiday calendar',
+  },
+  'spin-wheel-random-picker': {
+    title: 'Spin Wheel & Random Picker | Fair Lucky Draw & Giveaway Tool',
+    description:
+      'Spin a customizable prize wheel with equal or weighted odds, Web Crypto randomness, sound effects, confetti, presets, and winner history.',
+    keywords:
+      'spin wheel online free, random picker wheel, lucky draw wheel generator, classroom name wheel',
+  },
+  'id-card-maker': {
+    title: 'ID Card Maker Online Free | Bulk CSV, QR, Barcode & A4 PDF',
+    description:
+      'Design employee, student, school, college, and event ID cards with front/back layouts, QR/barcode, CSV bulk import, ZIP download, and A4 sheet PDF.',
+    keywords:
+      'id card maker online free, employee id card generator, student id card maker bulk csv, printable id card pdf',
+  },
+  'marriage-biodata-maker': {
+    title: 'Marriage Biodata Maker Free | English, Hindi & Marathi PDF',
+    description:
+      'Create clean traditional or modern Indian marriage biodata in English, Hindi, or Marathi with optional fields, photo crop, and instant A4 PDF export.',
+    keywords:
+      'marriage biodata maker free, marathi marriage biodata pdf, hindi shaadi biodata format, matrimonial biodata maker',
+  },
+  'affidavit-draft-maker': {
+    title: 'Affidavit Draft Maker | Editable Sample Draft in PDF & DOCX',
+    description:
+      'Prepare editable sample affidavit drafts in English or Hindi for name correction, DOB, address, gap certificate, or lost document. Export DOCX & PDF.',
+    keywords:
+      'affidavit draft maker online, name correction affidavit format, gap certificate draft docx, self declaration draft pdf',
+  },
+  'school-admit-card-maker': {
+    title: 'School Admit Card Maker | Exam Timetable, Bulk CSV & PDF',
+    description:
+      'Generate printable school, college, and coaching exam admit cards with timetables, signatures, QR codes, CSV bulk import, ZIP, and multi-page A4 PDF.',
+    keywords:
+      'school admit card maker free, hall ticket generator csv pdf, exam admit card template printable',
+  },
+  'random-picker': {
+    title: 'Random Picker Online Free | Names, Teams, Numbers & Dates',
+    description:
+      'Pick random names, winners, numbers, dates, balanced teams, or groups fairly using Web Crypto randomness with CSV/TXT import and export.',
+    keywords:
+      'random picker online free, random name picker, random team generator, random number and date picker',
   },
 };
 

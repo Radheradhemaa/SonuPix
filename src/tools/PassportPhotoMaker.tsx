@@ -1,25 +1,15 @@
 import React, { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
-import { Download, ImageDown, Layout, Loader2, X, Scissors, Wand2, ArrowRight, ArrowLeft, Sparkles, Printer, Check, ZoomIn, ZoomOut, Maximize2, Expand, Undo, Redo, RefreshCw, Upload, FileText, Shirt, RotateCw, RotateCcw, FlipHorizontal2, Move, Eye, EyeOff, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Eraser, Paintbrush, Droplets, Sun, Grid, Gauge, Square, CircleDot, Smile } from 'lucide-react';
+import { Download, ImageDown, Layout, Loader2, X, Scissors, Wand2, ArrowRight, ArrowLeft, Sparkles, Printer, Check, ZoomIn, ZoomOut, Maximize2, Undo, Redo, RefreshCw, Upload, FileText, Shirt, RotateCw, RotateCcw, FlipHorizontal2, Move, Eye, EyeOff, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Eraser, Paintbrush, Droplets, Sun, Grid, Gauge, Square, CircleDot, Smile } from 'lucide-react';
 import jsPDF from 'jspdf';
 import ReactCrop, { type Crop as CropType, centerCrop, makeAspectCrop, PixelCrop } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
-import PassportPhotoLanding, { LoveyoutoolsHeader, PassportSocialShareIcons, isSupportedPassportImageFile } from '../components/PassportPhotoLanding';
+import PassportPhotoLanding, { SonuPixHeader, PassportSocialShareIcons, isSupportedPassportImageFile } from '../components/PassportPhotoLanding';
 import AiScannerOverlay from '../components/AiScannerOverlay';
+import TouchupStudioModal from '../components/TouchupStudioModal';
 import { removePassportBackground, preloadPassportSegmentation } from '../lib/passportBgRemoval';
+import { consumeHandoffFiles } from '../lib/fileHandoff';
 import { detectAutoAlignAndCrop, renderAlignedCanvas } from '../lib/autoAlignCrop';
-import {
-  computeCrispDisplaySize,
-  drawSteppedHighQuality,
-  stampSoftBrushDot,
-  paintBrushSegment,
-  applyMagicEraseAt,
-  applyAcneHealAt,
-  applySkinGlowAt,
-  applySkinSmoothAt,
-  applyEdgeSmoothAt,
-  applyEdgeCleanAt,
-} from '../lib/touchupCanvas';
-import { useToolWindowMode } from '../contexts/FocusModeContext';
+import { drawSteppedHighQuality, applyAcneHealAt, applyFaceCleanAt, applySkinGlowAt, applyFrequencySkinSmoothAt } from '../lib/touchupCanvas';
 import {
   SUIT_CATALOG,
   DEFAULT_SUIT_TRANSFORM,
@@ -85,79 +75,6 @@ export default function PassportPhotoMaker() {
   
   // Image States
   const [imageSrc, setImageSrc] = useState<string | null>(null);
-  const [isTouchupFullView, setIsTouchupFullView] = useState(false);
-  const fullViewHistoryPushedRef = useRef(false);
-
-  // Open Passport Photo Maker in a fresh full-space window once an image is selected
-  useToolWindowMode(Boolean(imageSrc));
-
-  const openTouchupFullView = useCallback(() => {
-    setIsPreviewTouchupOpen(false);
-    setIsPreviewLightingOpen(false);
-    setIsPreviewDpiOpen(false);
-    setIsPreviewBorderOpen(false);
-    setActiveEditTool('touchup');
-    setIsManualMode(true);
-    setZoom(1);
-    setIsTouchupFullView(true);
-    if (typeof window !== 'undefined' && !fullViewHistoryPushedRef.current) {
-      try {
-        window.history.pushState({ sonupixTouchupFullView: true }, '');
-        fullViewHistoryPushedRef.current = true;
-      } catch {
-        // Ignore history restrictions in sandboxed iframes
-      }
-    }
-  }, []);
-
-  const commitTouchupFnRef = useRef<(exitManual?: boolean) => void>(() => {});
-
-  const closeTouchupFullView = useCallback((exitManual = false) => {
-    commitTouchupFnRef.current(exitManual);
-    setIsTouchupFullView(false);
-    setZoom(1);
-    if (typeof window !== 'undefined' && fullViewHistoryPushedRef.current) {
-      fullViewHistoryPushedRef.current = false;
-      try {
-        if ((window.history.state as { sonupixTouchupFullView?: boolean } | null)?.sonupixTouchupFullView) {
-          window.history.back();
-        }
-      } catch {
-        // Ignore history restrictions
-      }
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!isTouchupFullView) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        closeTouchupFullView();
-      }
-    };
-    const handlePop = () => {
-      fullViewHistoryPushedRef.current = false;
-      setIsTouchupFullView(false);
-      setZoom(1);
-    };
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    window.addEventListener('keydown', handleKey);
-    window.addEventListener('popstate', handlePop);
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener('keydown', handleKey);
-      window.removeEventListener('popstate', handlePop);
-    };
-  }, [isTouchupFullView, closeTouchupFullView]);
-
-  useEffect(() => {
-    if (isTouchupFullView && (step !== 'edit' || !imageSrc)) {
-      setIsTouchupFullView(false);
-      fullViewHistoryPushedRef.current = false;
-    }
-  }, [isTouchupFullView, step, imageSrc]);
   const [isPreparingImage, setIsPreparingImage] = useState(false);
   const [imageLoadError, setImageLoadError] = useState<string | null>(null);
   const activeObjectUrlRef = useRef<string | null>(null);
@@ -465,7 +382,7 @@ export default function PassportPhotoMaker() {
   });
 
   const applyZoom = (targetZoom: number, focalClientX?: number, focalClientY?: number) => {
-    const nextZoom = Math.max(0.1, Math.min(5, Math.round(targetZoom * 100) / 100));
+    const nextZoom = Math.max(0.3, Math.min(4, Math.round(targetZoom * 100) / 100));
     const prevZoom = zoomRef.current;
     if (Math.abs(nextZoom - prevZoom) < 0.005) return;
 
@@ -534,7 +451,7 @@ export default function PassportPhotoMaker() {
     const observer = new ResizeObserver(updateSize);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [editorState, step, imageSrc, isTouchupFullView]);
+  }, [editorState, step, imageSrc]);
 
   // Smartphone 2-finger pinch-to-zoom & pan + Desktop Ctrl/Trackpad wheel zoom + Space/Middle-drag pan + +/- shortcuts
   useEffect(() => {
@@ -701,7 +618,7 @@ export default function PassportPhotoMaker() {
   const [statusText, setStatusText] = useState('');
 
   // Manual Touchup State
-  type TouchupToolId = 'erase' | 'restore' | 'magic-erase' | 'smooth' | 'dehalo' | 'retouch' | 'acne-remove' | 'skin-glow';
+  type TouchupToolId = 'erase' | 'restore' | 'magic-erase' | 'smooth' | 'dehalo' | 'retouch' | 'acne-remove' | 'face-clean' | 'skin-glow';
   const [isManualMode, setIsManualMode] = useState(false);
   const [touchupTool, setTouchupTool] = useState<TouchupToolId>('erase');
   const [brushMode, setBrushMode] = useState<'erase' | 'restore'>('erase');
@@ -710,7 +627,6 @@ export default function PassportPhotoMaker() {
   const [brushOpacity, setBrushOpacity] = useState(100);
   const [magicTolerance, setMagicTolerance] = useState(28);
   const [showTouchupChecker, setShowTouchupChecker] = useState(false);
-  const [isComparingOriginal, setIsComparingOriginal] = useState(false);
   const [isDrawing, setIsDrawing] = useState(false);
   const touchupCanvasRef = useRef<HTMLCanvasElement>(null);
   const workCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -721,7 +637,7 @@ export default function PassportPhotoMaker() {
   const lastPosRef = useRef<{x: number, y: number} | null>(null);
   const lastPixelStampPosRef = useRef<{x: number, y: number} | null>(null);
   const didTouchupModifyRef = useRef(false);
-
+  const softStampCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const isDrawingUpdateRef = useRef(false);
   const [canvasDims, setCanvasDims] = useState<{ width: number; height: number } | null>(null);
   const [isPreviewLightingOpen, setIsPreviewLightingOpen] = useState(false);
@@ -729,6 +645,14 @@ export default function PassportPhotoMaker() {
   const [isPreviewDpiOpen, setIsPreviewDpiOpen] = useState(false);
   const [isPreviewBorderOpen, setIsPreviewBorderOpen] = useState(false);
   const [isPreviewTouchupOpen, setIsPreviewTouchupOpen] = useState(false);
+  const [isFullTouchupOpen, setIsFullTouchupOpen] = useState(false);
+  const isFullTouchupOpenRef = useRef(false);
+  isFullTouchupOpenRef.current = isFullTouchupOpen;
+  const isManualModeRef = useRef(false);
+  isManualModeRef.current = isManualMode;
+  const isDrawingRef = useRef(false);
+  isDrawingRef.current = isDrawing;
+  const [fullTouchupInitialStep, setFullTouchupInitialStep] = useState<'touchup' | 'suit' | 'background' | 'print'>('touchup');
   const [sheetDownloadFormat, setSheetDownloadFormat] = useState<'jpg' | 'png'>('jpg');
   const [isSheetDownloadMenuOpen, setIsSheetDownloadMenuOpen] = useState(false);
 
@@ -850,14 +774,10 @@ export default function PassportPhotoMaker() {
 
   const getManualCanvasCssDims = (dims: { width: number; height: number } | null) => {
     const isNarrow = previewViewport.width < 640 || (typeof window !== 'undefined' && window.innerWidth < 768);
-    const padX = isTouchupFullView ? (isNarrow ? 16 : 36) : (isNarrow ? 16 : 28);
-    const padY = isTouchupFullView ? (isNarrow ? 16 : 28) : (isNarrow ? 16 : 28);
-    const availW = isTouchupFullView
-      ? Math.max(160, (previewViewport.width || (isNarrow ? 300 : 640)) - padX)
-      : Math.min(isNarrow ? 240 : 340, Math.max(140, (previewViewport.width || (isNarrow ? 260 : 380)) - padX));
-    const availH = isTouchupFullView
-      ? Math.max(160, (previewViewport.height || (isNarrow ? 360 : 560)) - padY)
-      : Math.min(isNarrow ? 200 : 270, Math.max(140, (previewViewport.height || (isNarrow ? 200 : 280)) - padY));
+    const padX = isNarrow ? 16 : 28;
+    const padY = isNarrow ? 16 : 28;
+    const availW = Math.min(isNarrow ? 240 : 340, Math.max(140, (previewViewport.width || (isNarrow ? 260 : 380)) - padX));
+    const availH = Math.min(isNarrow ? 200 : 270, Math.max(140, (previewViewport.height || (isNarrow ? 200 : 280)) - padY));
     const presetRatio = selectedPreset.id !== 'free'
       ? selectedPreset.width / selectedPreset.height
       : (dims ? dims.width / dims.height : (completedCrop && completedCrop.height ? completedCrop.width / completedCrop.height : 35 / 45));
@@ -913,7 +833,9 @@ export default function PassportPhotoMaker() {
 
     const dims = nativeW && nativeH ? { width: nativeW, height: nativeH } : { width: workCanvas.width, height: workCanvas.height };
     const { canvasCssW, canvasCssH } = getManualCanvasCssDims(dims);
-    const { targetW, targetH } = computeCrispDisplaySize(dims.width, dims.height, canvasCssW, canvasCssH);
+    const dpr = typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 3) : 1;
+    const targetW = Math.max(1, Math.round(canvasCssW * dpr));
+    const targetH = Math.max(1, Math.round(canvasCssH * dpr));
 
     drawSteppedHighQuality(workCanvas, displayCanvas, targetW, targetH);
     syncTouchupSuitOverlays(targetW, targetH);
@@ -935,12 +857,16 @@ export default function PassportPhotoMaker() {
   const cursorFadeTimerRef = useRef<any>(null);
 
   useEffect(() => {
-    if (!isManualMode || isTouchupFullView || step !== 'edit') return;
+    if (!isManualMode || step !== 'edit') return;
     const handleOutsideTouchupPointerDown = (e: PointerEvent) => {
       if (isDrawing) return;
       const target = e.target as HTMLElement | null;
       if (!target) return;
-      if (target.closest('[data-touchup-preview]') || target.closest('[data-touchup-keep-open]')) return;
+      if (
+        target.closest('[data-touchup-preview]') ||
+        target.closest('[data-touchup-keep-open]') ||
+        target.closest('[data-touchup-studio]')
+      ) return;
       setIsManualMode(false);
       setTouchupCursor(null);
       if (touchupTarget === 'suit') {
@@ -950,7 +876,7 @@ export default function PassportPhotoMaker() {
     };
     document.addEventListener('pointerdown', handleOutsideTouchupPointerDown, true);
     return () => document.removeEventListener('pointerdown', handleOutsideTouchupPointerDown, true);
-  }, [isManualMode, isTouchupFullView, step, isDrawing, touchupTarget]);
+  }, [isManualMode, step, isDrawing, touchupTarget]);
 
   const updateTouchupCursor = (e: React.MouseEvent | React.TouchEvent, isTouch = false) => {
     if (cursorFadeTimerRef.current) clearTimeout(cursorFadeTimerRef.current);
@@ -973,7 +899,7 @@ export default function PassportPhotoMaker() {
     if (!canvas) return Math.max(12, brushSize);
     const rect = canvas.getBoundingClientRect();
     const scale = rect.width / nativeW;
-    return Math.max(12, Math.round(brushSize * scale));
+    return Math.max(8, Math.round(brushSize * scale));
   };
 
   // --- Manual Touchup Logic ---
@@ -1039,9 +965,9 @@ export default function PassportPhotoMaker() {
       initCanvas();
       return () => { isMounted = false; };
     }
-  }, [isManualMode, step, croppedImageSrc, bgRemovedImageSrc]); // Re-syncs if crop finishes async or BG removal updates
+  }, [isManualMode, step, bgRemovedImageSrc]); // Now depends on bgRemovedImageSrc to update when AI finishes
 
-  // Keep visible HiDPI canvas razor-sharp when zooming or changing preset in manual mode
+  // Keep visible HiDPI canvas razor-sharp when zooming or changing preset in manual mode (debounced on zoom for 60fps pinch/slider)
   const prevManualZoomRef = useRef(zoom);
   useEffect(() => {
     if (!(isManualMode && step === 'edit' && workCanvasRef.current && workCanvasRef.current.width > 0)) return;
@@ -1055,9 +981,9 @@ export default function PassportPhotoMaker() {
       if (isManualMode && step === 'edit' && workCanvasRef.current && workCanvasRef.current.width > 0) {
         syncDisplayCanvas();
       }
-    }, 16);
+    }, 75);
     return () => clearTimeout(timer);
-  }, [zoom, selectedPreset, isManualMode, isTouchupFullView, previewViewport.width, previewViewport.height, step]);
+  }, [zoom, selectedPreset, isManualMode, step]);
 
   // Keep live suit layers synced in Manual Touchup whenever suit, transform, mask, or visibility changes
   useEffect(() => {
@@ -1092,7 +1018,227 @@ export default function PassportPhotoMaker() {
     };
   };
 
+  const stampSoftBrushDot = (
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    radius: number,
+    mode: 'erase' | 'restore',
+    pattern: CanvasPattern | null,
+    sourceEl: HTMLImageElement | HTMLCanvasElement | null,
+    softnessPct: number,
+    opacityPct: number
+  ) => {
+    const r = Math.max(1, radius);
+    const alpha = Math.max(0.05, Math.min(1, opacityPct / 100));
+    const soft = Math.max(0, Math.min(100, softnessPct)) / 100;
 
+    if (soft <= 0.02 && alpha >= 0.99) {
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      if (mode === 'erase') {
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.fillStyle = 'rgba(0,0,0,1)';
+        ctx.fill();
+      } else if (pattern) {
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = pattern;
+        ctx.fill();
+      }
+      return;
+    }
+
+    const innerR = Math.max(0, r * (1 - soft));
+
+    if (mode === 'erase') {
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-out';
+      const grad = ctx.createRadialGradient(x, y, innerR, x, y, r);
+      grad.addColorStop(0, `rgba(0,0,0,${alpha})`);
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    // Soft / partial opacity Restore using offscreen stamp canvas
+    if (!sourceEl) {
+      if (pattern) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fillStyle = pattern;
+        ctx.fill();
+        ctx.restore();
+      }
+      return;
+    }
+
+    const stampSize = Math.max(4, Math.ceil(r * 2) + 2);
+    if (!softStampCanvasRef.current) {
+      softStampCanvasRef.current = document.createElement('canvas');
+    }
+    const stamp = softStampCanvasRef.current;
+    if (stamp.width !== stampSize) stamp.width = stampSize;
+    if (stamp.height !== stampSize) stamp.height = stampSize;
+    const sCtx = stamp.getContext('2d');
+    if (!sCtx) return;
+
+    const srcW = sourceEl instanceof HTMLImageElement ? (sourceEl.naturalWidth || sourceEl.width) : sourceEl.width;
+    const srcH = sourceEl instanceof HTMLImageElement ? (sourceEl.naturalHeight || sourceEl.height) : sourceEl.height;
+    const dstW = ctx.canvas.width;
+    const dstH = ctx.canvas.height;
+    if (srcW <= 0 || srcH <= 0 || dstW <= 0 || dstH <= 0) return;
+
+    const half = stampSize / 2;
+    const sx = ((x - half) / dstW) * srcW;
+    const sy = ((y - half) / dstH) * srcH;
+    const sw = (stampSize / dstW) * srcW;
+    const sh = (stampSize / dstH) * srcH;
+
+    sCtx.save();
+    sCtx.globalCompositeOperation = 'source-over';
+    sCtx.clearRect(0, 0, stampSize, stampSize);
+    sCtx.drawImage(sourceEl, sx, sy, sw, sh, 0, 0, stampSize, stampSize);
+    sCtx.globalCompositeOperation = 'destination-in';
+    const grad = sCtx.createRadialGradient(half, half, innerR, half, half, r);
+    grad.addColorStop(0, `rgba(0,0,0,${alpha})`);
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    sCtx.fillStyle = grad;
+    sCtx.fillRect(0, 0, stampSize, stampSize);
+    sCtx.restore();
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(stamp, x - half, y - half);
+    ctx.restore();
+  };
+
+  const paintBrushSegment = (
+    ctx: CanvasRenderingContext2D,
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    lineW: number,
+    mode: 'erase' | 'restore',
+    pattern: CanvasPattern | null,
+    sourceEl: HTMLImageElement | HTMLCanvasElement | null = null,
+    softnessPct = 0,
+    opacityPct = 100
+  ) => {
+    const r = Math.max(1, lineW / 2);
+    if (softnessPct <= 2 && opacityPct >= 99) {
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.lineWidth = lineW;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      if (mode === 'erase') {
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.strokeStyle = 'rgba(0,0,0,1)';
+        ctx.stroke();
+      } else if (pattern) {
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.strokeStyle = pattern;
+        ctx.stroke();
+      }
+      return;
+    }
+
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const dist = Math.hypot(dx, dy);
+    const step = Math.max(1.5, r * 0.28);
+    const steps = Math.max(1, Math.ceil(dist / step));
+    // Scale per-stamp opacity slightly so overlapping stamps do not overshoot abruptly
+    const effectiveOpacity = opacityPct < 99 ? Math.max(8, opacityPct * 0.42) : 100;
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      stampSoftBrushDot(
+        ctx,
+        x1 + dx * t,
+        y1 + dy * t,
+        r,
+        mode,
+        pattern,
+        sourceEl,
+        softnessPct,
+        effectiveOpacity
+      );
+    }
+  };
+
+  const applyMagicEraseAt = (workCanvas: HTMLCanvasElement, px: number, py: number, tolerance: number): boolean => {
+    const w = workCanvas.width;
+    const h = workCanvas.height;
+    const sx = Math.max(0, Math.min(w - 1, Math.round(px)));
+    const sy = Math.max(0, Math.min(h - 1, Math.round(py)));
+    const ctx = workCanvas.getContext('2d');
+    if (!ctx) return false;
+
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const data = imgData.data;
+    const seedIdx = (sy * w + sx) * 4;
+    if (data[seedIdx + 3] < 12) return false;
+
+    const sr = data[seedIdx];
+    const sg = data[seedIdx + 1];
+    const sb = data[seedIdx + 2];
+    const maxDist = Math.max(10, tolerance * 2.75);
+    const softDist = maxDist * 0.72;
+    const maxDistSq = maxDist * maxDist;
+
+    const visited = new Uint8Array(w * h);
+    const queue = new Int32Array(w * h);
+    let head = 0;
+    let tail = 0;
+    const startCell = sy * w + sx;
+    queue[tail++] = startCell;
+    visited[startCell] = 1;
+
+    let modified = 0;
+    while (head < tail) {
+      const cell = queue[head++];
+      const idx = cell * 4;
+      const a = data[idx + 3];
+      if (a < 8) continue;
+
+      const dr = data[idx] - sr;
+      const dg = data[idx + 1] - sg;
+      const db = data[idx + 2] - sb;
+      const distSq = dr * dr + dg * dg + db * db;
+      if (distSq > maxDistSq) continue;
+
+      const dist = Math.sqrt(distSq);
+      if (dist <= softDist) {
+        data[idx + 3] = 0;
+      } else {
+        const keepFactor = (dist - softDist) / Math.max(1e-3, maxDist - softDist);
+        data[idx + 3] = Math.min(a, Math.round(a * keepFactor * 0.65));
+      }
+      modified++;
+
+      const cx = cell % w;
+      const cy = (cell - cx) / w;
+      if (cx > 0 && !visited[cell - 1]) { visited[cell - 1] = 1; queue[tail++] = cell - 1; }
+      if (cx < w - 1 && !visited[cell + 1]) { visited[cell + 1] = 1; queue[tail++] = cell + 1; }
+      if (cy > 0 && !visited[cell - w]) { visited[cell - w] = 1; queue[tail++] = cell - w; }
+      if (cy < h - 1 && !visited[cell + w]) { visited[cell + w] = 1; queue[tail++] = cell + w; }
+    }
+
+    if (modified > 0) {
+      ctx.putImageData(imgData, 0, 0);
+      return true;
+    }
+    return false;
+  };
 
   const applyPixelTouchupAt = (
     workCanvas: HTMLCanvasElement,
@@ -1102,13 +1248,195 @@ export default function PassportPhotoMaker() {
     strengthPct: number,
     tool: 'smooth' | 'dehalo' | 'retouch'
   ): boolean => {
-    if (tool === 'smooth') return applyEdgeSmoothAt(workCanvas, cx, cy, radius, strengthPct);
-    if (tool === 'dehalo') return applyEdgeCleanAt(workCanvas, cx, cy, radius, strengthPct);
-    return applySkinSmoothAt(workCanvas, cx, cy, radius, strengthPct);
+    const ctx = workCanvas.getContext('2d');
+    if (!ctx) return false;
+    const w = workCanvas.width;
+    const h = workCanvas.height;
+    const pad = tool === 'dehalo' ? 8 : 5;
+    const r = Math.max(3, radius);
+    const x0 = Math.max(0, Math.floor(cx - r - pad));
+    const y0 = Math.max(0, Math.floor(cy - r - pad));
+    const x1 = Math.min(w, Math.ceil(cx + r + pad));
+    const y1 = Math.min(h, Math.ceil(cy + r + pad));
+    const pw = x1 - x0;
+    const ph = y1 - y0;
+    if (pw < 3 || ph < 3) return false;
+
+    const imgData = ctx.getImageData(x0, y0, pw, ph);
+    const src = imgData.data;
+    const out = new Uint8ClampedArray(src);
+    const strength = Math.max(0.15, Math.min(1, strengthPct / 100));
+    const rSq = r * r;
+    let changed = false;
+
+    for (let py = 1; py < ph - 1; py++) {
+      const gy = y0 + py;
+      const dy = gy - cy;
+      for (let px = 1; px < pw - 1; px++) {
+        const gx = x0 + px;
+        const dx = gx - cx;
+        const dSq = dx * dx + dy * dy;
+        if (dSq > rSq) continue;
+
+        const falloff = 1 - Math.sqrt(dSq) / r;
+        const brushW = Math.min(1, falloff * 1.45) * strength;
+        const idx = (py * pw + px) * 4;
+        const a = src[idx + 3];
+
+        if (tool === 'smooth') {
+          // Only smooth boundary pixels near transparency transitions
+          let minA = a;
+          let maxA = a;
+          let sumA = 0;
+          let sumR = 0;
+          let sumG = 0;
+          let sumB = 0;
+          let fgW = 0;
+          let kW = 0;
+          for (let ky = -1; ky <= 1; ky++) {
+            for (let kx = -1; kx <= 1; kx++) {
+              const weight = kx === 0 && ky === 0 ? 4 : (kx === 0 || ky === 0 ? 2 : 1);
+              const nIdx = ((py + ky) * pw + (px + kx)) * 4;
+              const na = src[nIdx + 3];
+              if (na < minA) minA = na;
+              if (na > maxA) maxA = na;
+              sumA += na * weight;
+              kW += weight;
+              if (na > 20) {
+                const cw = weight * (na / 255);
+                sumR += src[nIdx] * cw;
+                sumG += src[nIdx + 1] * cw;
+                sumB += src[nIdx + 2] * cw;
+                fgW += cw;
+              }
+            }
+          }
+          if (maxA - minA < 14 && (a === 0 || a === 255)) continue;
+
+          const avgA = sumA / kW;
+          const nextA = Math.round(a + (avgA - a) * brushW * 0.72);
+          out[idx + 3] = nextA;
+          if (fgW > 0 && a > 0 && a < 245) {
+            out[idx] = Math.round(src[idx] + (sumR / fgW - src[idx]) * brushW * 0.5);
+            out[idx + 1] = Math.round(src[idx + 1] + (sumG / fgW - src[idx + 1]) * brushW * 0.5);
+            out[idx + 2] = Math.round(src[idx + 2] + (sumB / fgW - src[idx + 2]) * brushW * 0.5);
+          }
+          changed = true;
+        } else if (tool === 'dehalo') {
+          if (a === 0) continue;
+          // Check if pixel is within 4px of transparency
+          let nearBg = a < 248;
+          if (!nearBg) {
+            for (let oy = -3; oy <= 3 && !nearBg; oy += 3) {
+              for (let ox = -3; ox <= 3; ox += 3) {
+                const ny = Math.max(0, Math.min(ph - 1, py + oy));
+                const nx = Math.max(0, Math.min(pw - 1, px + ox));
+                if (src[(ny * pw + nx) * 4 + 3] < 40) {
+                  nearBg = true;
+                  break;
+                }
+              }
+            }
+          }
+          if (!nearBg) continue;
+
+          // Sample deepest clean interior foreground pixels nearby
+          let bestR = 0;
+          let bestG = 0;
+          let bestB = 0;
+          let bestCount = 0;
+          for (let oy = -6; oy <= 6; oy += 2) {
+            const ny = py + oy;
+            if (ny < 0 || ny >= ph) continue;
+            for (let ox = -6; ox <= 6; ox += 2) {
+              const nx = px + ox;
+              if (nx < 0 || nx >= pw) continue;
+              const nIdx = (ny * pw + nx) * 4;
+              if (src[nIdx + 3] >= 248) {
+                // Verify neighbor itself is interior (not touching bg)
+                const iy0 = Math.max(0, ny - 2);
+                const iy1 = Math.min(ph - 1, ny + 2);
+                const ix0 = Math.max(0, nx - 2);
+                const ix1 = Math.min(pw - 1, nx + 2);
+                if (
+                  src[(iy0 * pw + nx) * 4 + 3] >= 230 &&
+                  src[(iy1 * pw + nx) * 4 + 3] >= 230 &&
+                  src[(ny * pw + ix0) * 4 + 3] >= 230 &&
+                  src[(ny * pw + ix1) * 4 + 3] >= 230
+                ) {
+                  bestR += src[nIdx];
+                  bestG += src[nIdx + 1];
+                  bestB += src[nIdx + 2];
+                  bestCount++;
+                }
+              }
+            }
+          }
+          if (bestCount > 0) {
+            const targetR = bestR / bestCount;
+            const targetG = bestG / bestCount;
+            const targetB = bestB / bestCount;
+            const blend = brushW * (a < 230 ? 0.85 : 0.65);
+            out[idx] = Math.round(src[idx] + (targetR - src[idx]) * blend);
+            out[idx + 1] = Math.round(src[idx + 1] + (targetG - src[idx + 1]) * blend);
+            out[idx + 2] = Math.round(src[idx + 2] + (targetB - src[idx + 2]) * blend);
+            if (a < 18 && strength > 0.65) {
+              out[idx + 3] = Math.round(a * (1 - 0.5 * brushW));
+            }
+            changed = true;
+          }
+        } else if (tool === 'retouch') {
+          if (a < 200) continue;
+          const cr = src[idx];
+          const cg = src[idx + 1];
+          const cb = src[idx + 2];
+          let sumR = 0;
+          let sumG = 0;
+          let sumB = 0;
+          let wSum = 0;
+          for (let oy = -3; oy <= 3; oy++) {
+            const ny = py + oy;
+            if (ny < 0 || ny >= ph) continue;
+            for (let ox = -3; ox <= 3; ox++) {
+              const nx = px + ox;
+              if (nx < 0 || nx >= pw) continue;
+              const nIdx = (ny * pw + nx) * 4;
+              if (src[nIdx + 3] < 200) continue;
+              const colorDiff =
+                Math.abs(src[nIdx] - cr) +
+                Math.abs(src[nIdx + 1] - cg) +
+                Math.abs(src[nIdx + 2] - cb);
+              // Edge-preserving threshold so eyes/brows/collar edges stay crisp
+              if (colorDiff > 72) continue;
+              const spatialW = ox === 0 && oy === 0 ? 1.5 : 1 / (1 + (ox * ox + oy * oy) * 0.2);
+              const rangeW = 1 - colorDiff / 80;
+              const weight = spatialW * rangeW;
+              sumR += src[nIdx] * weight;
+              sumG += src[nIdx + 1] * weight;
+              sumB += src[nIdx + 2] * weight;
+              wSum += weight;
+            }
+          }
+          if (wSum > 0) {
+            const blend = brushW * 0.68;
+            out[idx] = Math.round(cr + (sumR / wSum - cr) * blend);
+            out[idx + 1] = Math.round(cg + (sumG / wSum - cg) * blend);
+            out[idx + 2] = Math.round(cb + (sumB / wSum - cb) * blend);
+            changed = true;
+          }
+        }
+      }
+    }
+
+    if (changed) {
+      imgData.data.set(out);
+      ctx.putImageData(imgData, x0, y0);
+    }
+    return changed;
   };
 
   const syncFastWorkToDisplay = (workCanvas: HTMLCanvasElement, displayCanvas: HTMLCanvasElement) => {
-    if (displayCanvas.width <= 0 || displayCanvas.height <= 0) return;
+    if (workCanvas.width <= 0 || workCanvas.height <= 0 || displayCanvas.width <= 0 || displayCanvas.height <= 0) return;
     drawSteppedHighQuality(workCanvas, displayCanvas, displayCanvas.width, displayCanvas.height);
   };
 
@@ -1259,6 +1587,22 @@ export default function PassportPhotoMaker() {
       return;
     }
 
+    if (touchupTool === 'face-clean') {
+      const modified = applyFaceCleanAt(
+        workCanvas,
+        pos.x,
+        pos.y,
+        brushSize / 2,
+        brushOpacity,
+        Math.max(0, 100 - brushSoftness)
+      );
+      if (modified) {
+        didTouchupModifyRef.current = true;
+        syncFastWorkToDisplay(workCanvas, displayCanvas);
+      }
+      return;
+    }
+
     if (touchupTool === 'skin-glow') {
       const modified = applySkinGlowAt(workCanvas, pos.x, pos.y, brushSize / 2, brushOpacity);
       if (modified) {
@@ -1269,7 +1613,10 @@ export default function PassportPhotoMaker() {
     }
 
     if (touchupTool === 'smooth' || touchupTool === 'dehalo' || touchupTool === 'retouch') {
-      const modified = applyPixelTouchupAt(workCanvas, pos.x, pos.y, brushSize / 2, brushOpacity, touchupTool);
+      const modified =
+        touchupTool === 'retouch'
+          ? applyFrequencySkinSmoothAt(workCanvas, pos.x, pos.y, brushSize / 2, brushOpacity)
+          : applyPixelTouchupAt(workCanvas, pos.x, pos.y, brushSize / 2, brushOpacity, touchupTool);
       if (modified) {
         didTouchupModifyRef.current = true;
         syncFastWorkToDisplay(workCanvas, displayCanvas);
@@ -1355,25 +1702,37 @@ export default function PassportPhotoMaker() {
       touchupTool === 'dehalo' ||
       touchupTool === 'retouch' ||
       touchupTool === 'acne-remove' ||
+      touchupTool === 'face-clean' ||
       touchupTool === 'skin-glow'
     ) {
       const anchor = lastPixelStampPosRef.current || lastPosRef.current;
       const dist = Math.hypot(currentPos.x - anchor.x, currentPos.y - anchor.y);
-      const minStep = Math.max(3, brushSize * (touchupTool === 'acne-remove' ? 0.42 : 0.28));
+      const minStep = Math.max(3, brushSize * (touchupTool === 'acne-remove' ? 0.36 : 0.24));
       if (dist >= minStep) {
         const modified =
           touchupTool === 'acne-remove'
             ? applyAcneHealAt(workCanvas, currentPos.x, currentPos.y, brushSize / 2, brushOpacity)
-            : touchupTool === 'skin-glow'
-              ? applySkinGlowAt(workCanvas, currentPos.x, currentPos.y, brushSize / 2, brushOpacity)
-              : applyPixelTouchupAt(
+            : touchupTool === 'face-clean'
+              ? applyFaceCleanAt(
                   workCanvas,
                   currentPos.x,
                   currentPos.y,
                   brushSize / 2,
                   brushOpacity,
-                  touchupTool
-                );
+                  Math.max(0, 100 - brushSoftness)
+                )
+              : touchupTool === 'skin-glow'
+                ? applySkinGlowAt(workCanvas, currentPos.x, currentPos.y, brushSize / 2, brushOpacity)
+                : touchupTool === 'retouch'
+                  ? applyFrequencySkinSmoothAt(workCanvas, currentPos.x, currentPos.y, brushSize / 2, brushOpacity)
+                  : applyPixelTouchupAt(
+                      workCanvas,
+                      currentPos.x,
+                      currentPos.y,
+                      brushSize / 2,
+                      brushOpacity,
+                      touchupTool
+                    );
         if (modified) {
           didTouchupModifyRef.current = true;
           syncFastWorkToDisplay(workCanvas, displayCanvas);
@@ -1423,43 +1782,6 @@ export default function PassportPhotoMaker() {
     }
     lastPosRef.current = currentPos;
   };
-
-  commitTouchupFnRef.current = (exitManual = false) => {
-    if (didTouchupModifyRef.current && workCanvasRef.current && workCanvasRef.current.width > 0) {
-      didTouchupModifyRef.current = false;
-      if (touchupTarget === 'suit' && processedSuit) {
-        const maskUrl = suitEraseMaskRef.current ? suitEraseMaskRef.current.toDataURL('image/png') : '';
-        addToSuitMaskHistory(maskUrl);
-        setSuitMaskVersion((v) => v + 1);
-      } else {
-        const result = workCanvasRef.current.toDataURL('image/png', 1.0);
-        isDrawingUpdateRef.current = true;
-        setBgRemovedImageSrc(result);
-        addToHistory(result);
-      }
-    }
-    setIsDrawing(false);
-    lastPosRef.current = null;
-    lastPixelStampPosRef.current = null;
-    setIsComparingOriginal(false);
-    setTouchupCursor(null);
-    if (exitManual) {
-      setIsManualMode(false);
-    }
-  };
-
-  useEffect(() => {
-    if (!isDrawing) return;
-    const finishStroke = () => stopDrawing();
-    window.addEventListener('mouseup', finishStroke);
-    window.addEventListener('touchend', finishStroke);
-    window.addEventListener('touchcancel', finishStroke);
-    return () => {
-      window.removeEventListener('mouseup', finishStroke);
-      window.removeEventListener('touchend', finishStroke);
-      window.removeEventListener('touchcancel', finishStroke);
-    };
-  }, [isDrawing]);
 
   const stopDrawing = () => {
     if (isDrawing && workCanvasRef.current) {
@@ -1834,7 +2156,16 @@ export default function PassportPhotoMaker() {
         {
           onRefinedBlob: (refinedBlob) => {
             if (uploadSessionRef.current !== sessionToken) return;
-            if (historyRef.current.length > 2 || historyIndexRef.current > 1) return;
+            if (
+              isFullTouchupOpenRef.current ||
+              isManualModeRef.current ||
+              isDrawingRef.current ||
+              didTouchupModifyRef.current ||
+              historyRef.current.length > 2 ||
+              historyIndexRef.current > 1
+            ) {
+              return;
+            }
             const refinedUrl = URL.createObjectURL(refinedBlob);
             setBgRemovedImageSrc(refinedUrl);
             if (historyRef.current.length === 2 && historyIndexRef.current === 1) {
@@ -1854,13 +2185,13 @@ export default function PassportPhotoMaker() {
     } catch (error) {
       if (uploadSessionRef.current !== sessionToken) return;
       console.error("BG Removal Error:", error);
-      let errorMessage = error instanceof Error ? error.message : "Background removal failed.";
+      let errorMessage = error instanceof Error ? error.message : "AI background removal failed.";
       if (errorMessage.includes('Failed to fetch')) {
-        errorMessage = "Network Error: Please check your internet connection and try again.";
+        errorMessage = "Network Error: Failed to download AI models. Please check your internet connection and try again.";
       } else if (errorMessage.includes('Resource') && errorMessage.includes('not found')) {
-        errorMessage = "Unable to process right now. Please refresh and try again.";
+        errorMessage = "AI Model Error: Could not load background removal models. Please refresh and try again.";
       } else if (errorMessage.includes('processing failed')) {
-        errorMessage = "Background removal failed. Please try again.";
+        errorMessage = "AI Processing Error: Background removal failed. Please try again.";
       }
       setProcessingError(errorMessage);
     } finally {
@@ -3822,9 +4153,20 @@ export default function PassportPhotoMaker() {
     [handleSelectedFile]
   );
 
+  useEffect(() => {
+    let active = true;
+    consumeHandoffFiles('passport-photo-maker')
+      .then((incoming) => {
+        if (!active || !incoming || incoming.length === 0) return;
+        handleLandingUploadFile(incoming[0]);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [handleLandingUploadFile]);
+
   const onReset = useCallback(() => {
-    setIsTouchupFullView(false);
-    fullViewHistoryPushedRef.current = false;
     handleSelectedFile(null);
     setActiveFileName('');
     setEditorState('BEFORE');
@@ -3971,7 +4313,7 @@ export default function PassportPhotoMaker() {
     return (
       <div className="min-h-[100dvh] bg-[#F8FAFC] text-[#0F172A] flex flex-col">
         {hiddenHeaderFileInput}
-        <LoveyoutoolsHeader
+        <SonuPixHeader
           mode="after"
           onTriggerUpload={() => headerFileInputRef.current?.click()}
           onStartOver={onReset}
@@ -4393,6 +4735,23 @@ export default function PassportPhotoMaker() {
           Manual Touchup
         </span>
         <div className="flex items-center gap-1">
+          {(bgRemovedImageSrc || croppedImageSrc) && (
+            <button
+              type="button"
+              onClick={() => {
+                setIsDrawing(false);
+                setTouchupCursor(null);
+                setFullTouchupInitialStep('touchup');
+                setIsFullTouchupOpen(true);
+              }}
+              className="px-1.5 py-1 rounded border border-[#F97316]/40 bg-orange-50 text-[#EA580C] hover:bg-[#F97316] hover:text-white transition-colors flex items-center gap-1 text-[10px] font-bold cursor-pointer"
+              title="Open Full-View Touchup Studio (Original full resolution)"
+              aria-label="Open Full-View Touchup Studio"
+            >
+              <Maximize2 className="w-3 h-3" />
+              <span>Full View</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setShowTouchupChecker((v) => !v)}
@@ -4500,18 +4859,20 @@ export default function PassportPhotoMaker() {
             {touchupTool === 'dehalo' && 'Edge Clean'}
             {touchupTool === 'retouch' && 'Skin Smooth'}
             {touchupTool === 'acne-remove' && 'Acne Remove'}
+            {touchupTool === 'face-clean' && 'Face Clean'}
             {touchupTool === 'skin-glow' && 'Skin Glow'}
           </span>
         </div>
-        <div className="grid grid-cols-4 gap-1.5">
+        <div className="grid grid-cols-3 gap-1.5">
           {(
             [
               { id: 'erase', label: 'Erase', shortLabel: 'Erase', icon: Eraser, desc: 'Erase background or stray cloth edges', suitSupported: true },
               { id: 'restore', label: 'Restore', shortLabel: 'Restore', icon: Paintbrush, desc: 'Paint back original photo details', suitSupported: true },
               { id: 'magic-erase', label: 'Magic Erase', shortLabel: 'Magic', icon: Wand2, desc: 'Tap matching background area to erase', suitSupported: false },
               { id: 'smooth', label: 'Edge Smooth', shortLabel: 'Smooth', icon: Droplets, desc: 'Soften rough shoulder or hair edges', suitSupported: false },
-              { id: 'dehalo', label: 'Edge Clean', shortLabel: 'Clean', icon: Sparkles, desc: 'Clean background colour leak on borders', suitSupported: false },
+              { id: 'dehalo', label: 'Edge Clean', shortLabel: 'Edge Clean', icon: Sparkles, desc: 'Clean background colour leak on borders', suitSupported: false },
               { id: 'acne-remove', label: 'Acne Remove', shortLabel: 'Acne', icon: CircleDot, desc: 'Tap or brush acne/pimples — matches face skin perfectly', suitSupported: false },
+              { id: 'face-clean', label: 'Face Clean', shortLabel: 'Face Clean', icon: Droplets, desc: 'Brush cheeks or forehead to smooth uneven skin while keeping eyes, brows & hair sharp', suitSupported: false },
               { id: 'retouch', label: 'Skin Smooth', shortLabel: 'Skin', icon: Sun, desc: 'Gently smooth skin texture & glare', suitSupported: false },
               { id: 'skin-glow', label: 'Skin Glow', shortLabel: 'Glow', icon: Smile, desc: 'Even dark under-eye shadows & skin tone naturally', suitSupported: false },
             ] as const
@@ -4555,6 +4916,7 @@ export default function PassportPhotoMaker() {
           {touchupTool === 'smooth' && 'Brush along jagged hair or shoulder edges to smooth them.'}
           {touchupTool === 'dehalo' && 'Brush over white/colour fringe along hair and shirt borders.'}
           {touchupTool === 'acne-remove' && 'Tap or brush directly on pimples, acne, or dark spots to remove & match surrounding face skin.'}
+          {touchupTool === 'face-clean' && 'Brush over cheeks or forehead to smooth uneven skin cleanly while keeping eyes, brows & hair sharp.'}
           {touchupTool === 'retouch' && 'Brush gently over skin spots or shine while preserving detail.'}
           {touchupTool === 'skin-glow' && 'Brush over under-eye shadows or uneven patches to brighten & match natural skin.'}
         </p>
@@ -4646,7 +5008,7 @@ export default function PassportPhotoMaker() {
   return (
     <div className="min-h-[100dvh] bg-[#F8FAFC] text-[#0F172A] flex flex-col">
       {hiddenHeaderFileInput}
-      <LoveyoutoolsHeader
+      <SonuPixHeader
         mode="editor"
         activeStep={activeStudioStep}
         onSelectStep={selectStudioStep}
@@ -4657,7 +5019,7 @@ export default function PassportPhotoMaker() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-start">
             
             {/* --- LEFT COLUMN: COMPACT STUDIO CONTROLS CARD --- */}
-            <aside className="lg:col-span-4 order-2 lg:order-1 bg-white border border-slate-200/90 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col lg:max-h-[calc(100dvh-76px)] overflow-hidden">
+            <aside className="lg:col-span-4 order-2 lg:order-1 bg-white border border-slate-200/90 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col lg:sticky lg:top-[64px] lg:max-h-[calc(100dvh-76px)] overflow-hidden">
               
               {/* Controls Card Header */}
               <div className="px-3.5 py-2.5 border-b border-slate-100 flex items-center justify-between gap-2 shrink-0 bg-white">
@@ -4720,7 +5082,7 @@ export default function PassportPhotoMaker() {
               </div>
 
               {/* Scrollable Controls Body */}
-              <div className="flex-1 overflow-y-auto p-3 sm:p-3.5 space-y-3 custom-scrollbar">
+              <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-3.5 pb-8 space-y-3 custom-scrollbar">
                 
                 {/* STEP 1: CROP & ALIGN */}
                 {step === 'crop' && (
@@ -4744,12 +5106,12 @@ export default function PassportPhotoMaker() {
                         {isProcessing ? (
                           <span className="inline-flex items-center gap-1.5">
                             <Sparkles className="w-3.5 h-3.5 text-[#F97316] animate-pulse" />
-                            Removing background...
+                            <span>Processing...</span>
                           </span>
                         ) : (
                           <>
                             <Sparkles className="w-3.5 h-3.5 text-[#F97316]" />
-                            <span>Auto Remove BG</span>
+                            <span>AI Auto Remove</span>
                           </>
                         )}
                       </button>
@@ -4938,9 +5300,11 @@ export default function PassportPhotoMaker() {
                                       ? 'rgba(245, 158, 11, 0.45)'
                                       : touchupTool === 'acne-remove'
                                         ? 'rgba(244, 63, 94, 0.45)'
-                                        : touchupTool === 'skin-glow'
-                                          ? 'rgba(234, 179, 8, 0.45)'
-                                          : 'rgba(239, 68, 68, 0.45)',
+                                        : touchupTool === 'face-clean'
+                                          ? 'rgba(14, 165, 233, 0.45)'
+                                          : touchupTool === 'skin-glow'
+                                            ? 'rgba(234, 179, 8, 0.45)'
+                                            : 'rgba(239, 68, 68, 0.45)',
                           }}
                         >
                           <div className="w-1 h-1 rounded-full bg-white shadow-xs" />
@@ -4954,7 +5318,7 @@ export default function PassportPhotoMaker() {
                         <input
                           type="range"
                           min="5"
-                          max={Math.max(120, Math.round((canvasDims?.width || 800) * 0.2))}
+                          max="100"
                           value={brushSize}
                           onChange={(e) => {
                             setIsManualMode(true);
@@ -4992,22 +5356,40 @@ export default function PassportPhotoMaker() {
                     {/* STEP 4: FORMAL SUIT / OUTFIT */}
                     {step === 'edit' && activeEditTool === 'clothes' && (
                     <div className="space-y-3">
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <h3 className="text-[11px] font-bold text-slate-600 uppercase tracking-wider flex items-center gap-1">
                           <Shirt className="w-3 h-3" /> Suit Gallery
                         </h3>
-                        {selectedSuitId && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedSuitId(null);
-                              setProcessedSuit(null);
-                            }}
-                            className="text-[11px] text-red-600 font-semibold hover:underline cursor-pointer"
-                          >
-                            Remove Suit
-                          </button>
-                        )}
+                        <div className="flex items-center gap-2">
+                          {(bgRemovedImageSrc || croppedImageSrc) && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setIsDrawing(false);
+                                setTouchupCursor(null);
+                                setFullTouchupInitialStep('suit');
+                                setIsFullTouchupOpen(true);
+                              }}
+                              className="px-1.5 py-0.5 rounded border border-[#F97316]/40 bg-orange-50 text-[#EA580C] hover:bg-[#F97316] hover:text-white transition-colors flex items-center gap-1 text-[10px] font-bold cursor-pointer"
+                              title="Adjust suit in full-view studio with 1mm hairline handler box"
+                            >
+                              <Maximize2 className="w-2.5 h-2.5" />
+                              <span>Full View</span>
+                            </button>
+                          )}
+                          {selectedSuitId && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedSuitId(null);
+                                setProcessedSuit(null);
+                              }}
+                              className="text-[11px] text-red-600 font-semibold hover:underline cursor-pointer"
+                            >
+                              Remove Suit
+                            </button>
+                          )}
+                        </div>
                       </div>
 
                       {/* Category Tabs */}
@@ -5674,94 +6056,17 @@ export default function PassportPhotoMaker() {
 
             {/* --- RIGHT COLUMN: STUDIO PREVIEW CARD + RIGHT-SIDE SETTINGS PANEL ON DESKTOP --- */}
             <div className="lg:col-span-8 order-1 lg:order-2 flex flex-col lg:flex-row items-stretch lg:items-start lg:justify-start gap-3 min-w-0">
-            <main
-              className={
-                isTouchupFullView
-                  ? 'fixed inset-0 z-[120] w-screen h-[100dvh] max-w-none m-0 rounded-none border-0 bg-[#0F172A] p-2 sm:p-3 flex flex-col gap-2 overflow-hidden'
-                  : 'w-full max-w-[560px] mx-auto lg:mx-0 lg:flex-1 min-w-0 bg-white border border-slate-200/90 rounded-xl p-2 sm:p-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col'
-              }
-            >
-              {/* Optional Full View Header Bar (only shown when user opens Full View) */}
-              {isTouchupFullView && (
-                <div className="shrink-0 flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-white/95 border border-slate-200/80 shadow-sm" data-touchup-keep-open="true">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <button
-                      type="button"
-                      onClick={() => closeTouchupFullView(false)}
-                      className="h-8 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
-                      aria-label="Back to touchup editor"
-                    >
-                      <ArrowLeft className="w-4 h-4" />
-                      <span>Back</span>
-                    </button>
-                    <div className="min-w-0">
-                      <div className="text-xs sm:text-sm font-bold text-[#0F172A] truncate">
-                        Touchup Full View
-                      </div>
-                      <div className="text-[10px] font-semibold text-[#EA580C] truncate">
-                        {touchupTool === 'erase' && 'Erase — Remove background or stray edges'}
-                        {touchupTool === 'restore' && 'Restore — Bring back original photo'}
-                        {touchupTool === 'magic-erase' && 'Magic Erase — Tap matching color'}
-                        {touchupTool === 'smooth' && 'Smooth — Soften edges & surface'}
-                        {touchupTool === 'dehalo' && 'Edge Clean — Remove white/color fringe'}
-                        {touchupTool === 'retouch' && 'Skin Smooth — Natural studio retouch'}
-                        {touchupTool === 'acne-remove' && 'Acne Remove — Tap pimples & spots'}
-                        {touchupTool === 'skin-glow' && 'Skin Glow — Lift shadows & brighten'}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0" data-touchup-keep-open="true">
-                    <button
-                      type="button"
-                      onClick={undo}
-                      disabled={
-                        isManualMode && touchupTarget === 'suit' && processedSuit
-                          ? suitMaskHistoryIndex <= 0
-                          : historyIndex <= 0
-                      }
-                      className="w-8 h-8 flex items-center justify-center rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 disabled:opacity-35 transition-colors cursor-pointer"
-                      title="Undo"
-                      aria-label="Undo"
-                    >
-                      <Undo className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={redo}
-                      disabled={
-                        isManualMode && touchupTarget === 'suit' && processedSuit
-                          ? suitMaskHistoryIndex >= suitMaskHistory.length - 1
-                          : historyIndex >= history.length - 1
-                      }
-                      className="w-8 h-8 flex items-center justify-center rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 disabled:opacity-35 transition-colors cursor-pointer"
-                      title="Redo"
-                      aria-label="Redo"
-                    >
-                      <Redo className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => closeTouchupFullView(true)}
-                      className="h-8 px-3 rounded-lg bg-[#F97316] hover:bg-[#EA580C] text-white text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer shadow-xs"
-                      title="Save & Exit Full View"
-                      aria-label="Done"
-                    >
-                      <Check className="w-4 h-4" />
-                      <span>Done</span>
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* Top Preview Controls Bar (Row 1: Zoom + Optional Full View + Print/Download Sheet; Row 2: Contextual Tools) */}
-              <div className={`relative ${isTouchupFullView ? 'px-2 py-1.5 rounded-xl bg-white/95 border border-slate-200/80' : 'pb-2 mb-2 border-b border-slate-100'} flex flex-col gap-1.5 shrink-0`}>
+            <main className="w-full max-w-[560px] mx-auto lg:mx-0 lg:flex-1 min-w-0 bg-white border border-slate-200/90 rounded-xl p-2 sm:p-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col">
+              
+              {/* Top Preview Controls Bar (Row 1: Zoom + Print/Download Sheet right beside Zoom; Row 2: Contextual Tools) */}
+              <div className="relative pb-2 mb-2 border-b border-slate-100 flex flex-col gap-1.5 shrink-0">
                 <div className="flex flex-wrap items-center justify-between gap-1.5 min-w-0">
                   <div className="flex flex-wrap min-[380px]:flex-nowrap items-center gap-1 sm:gap-1.5 min-w-0">
                     <div className="flex items-center gap-0.5 bg-slate-50 border border-slate-200/80 px-1 py-0.5 rounded-lg shrink-0" data-touchup-keep-open="true">
                       <button
                         type="button"
-                        onClick={() => applyZoom(zoom - (zoom <= 0.5 ? 0.1 : zoom > 1.5 ? 0.25 : 0.15))}
-                        disabled={zoom <= 0.11}
+                        onClick={() => applyZoom(zoom - (zoom > 1.5 ? 0.25 : 0.15))}
+                        disabled={zoom <= 0.31}
                         className="w-6 h-6 sm:w-[24px] sm:h-[26px] flex items-center justify-center hover:bg-slate-200/70 rounded text-slate-700 transition-colors disabled:opacity-35 touch-manipulation cursor-pointer"
                         title="Zoom Out (-)"
                         aria-label="Zoom Out"
@@ -5771,8 +6076,8 @@ export default function PassportPhotoMaker() {
 
                       <input
                         type="range"
-                        min="0.1"
-                        max="5"
+                        min="0.3"
+                        max="4"
                         step="0.05"
                         value={zoom}
                         onChange={(e) => applyZoom(parseFloat(e.target.value))}
@@ -5782,8 +6087,8 @@ export default function PassportPhotoMaker() {
 
                       <button
                         type="button"
-                        onClick={() => applyZoom(zoom + (zoom < 0.5 ? 0.1 : zoom >= 1.5 ? 0.25 : 0.15))}
-                        disabled={zoom >= 4.99}
+                        onClick={() => applyZoom(zoom + (zoom >= 1.5 ? 0.25 : 0.15))}
+                        disabled={zoom >= 3.99}
                         className="w-6 h-6 sm:w-[24px] sm:h-[26px] flex items-center justify-center hover:bg-slate-200/70 rounded text-slate-700 transition-colors disabled:opacity-35 touch-manipulation cursor-pointer"
                         title="Zoom In (+)"
                         aria-label="Zoom In"
@@ -5813,20 +6118,7 @@ export default function PassportPhotoMaker() {
                       </button>
                     </div>
 
-                    {step === 'edit' && !isTouchupFullView && (
-                      <button
-                        type="button"
-                        onClick={openTouchupFullView}
-                        className="h-7 sm:h-[28px] px-1.5 sm:px-2 rounded-md text-[10.5px] sm:text-[11px] font-semibold bg-slate-50 hover:bg-orange-50 text-slate-700 hover:text-[#EA580C] border border-slate-200 hover:border-[#F97316]/40 flex items-center justify-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                        title="Optional: Open Touchup in Full View"
-                        aria-label="Open Touchup in Full View"
-                      >
-                        <Expand className="w-3.5 h-3.5 text-[#F97316] shrink-0" />
-                        <span className="hidden min-[440px]:inline">Full View</span>
-                      </button>
-                    )}
-
-                    {(step === 'edit' || step === 'print') && !isTouchupFullView && (
+                    {(step === 'edit' || step === 'print') && (
                       <div className="flex items-center gap-1 shrink-0">
                         <button
                           type="button"
@@ -5938,7 +6230,7 @@ export default function PassportPhotoMaker() {
                   )}
                 </div>
 
-                {(step === 'edit' || step === 'print') && !isTouchupFullView && (
+                {(step === 'edit' || step === 'print') && (
                   <div className="w-full min-w-0 flex flex-wrap items-center justify-between gap-1 sm:gap-1.5">
                     <div className="flex flex-wrap items-center gap-1 sm:gap-1.5">
                       {step === 'edit' && (
@@ -5972,6 +6264,24 @@ export default function PassportPhotoMaker() {
                             <Scissors className="w-3.5 h-3.5 text-[#F97316] shrink-0" />
                             <span>Touchup</span>
                           </button>
+
+                          {(bgRemovedImageSrc || croppedImageSrc) && (
+                            <button
+                              type="button"
+                              data-touchup-keep-open="true"
+                              onClick={() => {
+                                setIsDrawing(false);
+                                setTouchupCursor(null);
+                                setFullTouchupInitialStep('touchup');
+                                setIsFullTouchupOpen(true);
+                              }}
+                              className="h-7 sm:h-auto px-1.5 py-1 rounded-md text-[11px] font-semibold border border-[#F97316]/35 bg-orange-50/70 hover:bg-[#F97316] text-[#EA580C] hover:text-white flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+                              title="Open Full-View Touchup Studio"
+                              aria-label="Open Full-View Touchup Studio"
+                            >
+                              <Maximize2 className="w-3.5 h-3.5 shrink-0" />
+                            </button>
+                          )}
 
                           <button
                             type="button"
@@ -6122,21 +6432,19 @@ export default function PassportPhotoMaker() {
               </div>
 
               {/* Preview Stage with Left Back Button and Right Next Button */}
-              <div className="flex items-stretch gap-1.5 sm:gap-2 flex-1 min-h-0">
-                {!isTouchupFullView && (
-                  <button
-                    type="button"
-                    onClick={handleStudioBack}
-                    className="self-center flex flex-col items-center justify-center gap-0.5 w-10 sm:w-[54px] py-2.5 sm:py-3 px-1 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:border-slate-300 text-slate-700 hover:text-[#0F172A] transition-all shrink-0 cursor-pointer shadow-xs"
-                    title={activeStudioStep === 1 ? 'Cancel and return to upload' : 'Go to previous step'}
-                    aria-label={activeStudioStep === 1 ? 'Cancel' : 'Back'}
-                  >
-                    <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                    <span className="text-[10px] font-bold leading-tight whitespace-nowrap">
-                      {activeStudioStep === 1 ? 'Cancel' : 'Back'}
-                    </span>
-                  </button>
-                )}
+              <div className="flex items-stretch gap-1.5 sm:gap-2 flex-1">
+                <button
+                  type="button"
+                  onClick={handleStudioBack}
+                  className="self-center flex flex-col items-center justify-center gap-0.5 w-10 sm:w-[54px] py-2.5 sm:py-3 px-1 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:border-slate-300 text-slate-700 hover:text-[#0F172A] transition-all shrink-0 cursor-pointer shadow-xs"
+                  title={activeStudioStep === 1 ? 'Cancel and return to upload' : 'Go to previous step'}
+                  aria-label={activeStudioStep === 1 ? 'Cancel' : 'Back'}
+                >
+                  <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                  <span className="text-[10px] font-bold leading-tight whitespace-nowrap">
+                    {activeStudioStep === 1 ? 'Cancel' : 'Back'}
+                  </span>
+                </button>
 
                 {/* Neutral Slate Studio Stage (supports 2-finger pinch/pan & Ctrl+wheel zoom) */}
                 <div
@@ -6148,11 +6456,7 @@ export default function PassportPhotoMaker() {
                     applyZoom(zoom > 1.35 ? 1 : 2, e.clientX, e.clientY);
                   }}
                   style={{ touchAction: isManualMode ? 'none' : 'pan-x pan-y' }}
-                  className={
-                    isTouchupFullView
-                      ? 'flex-1 min-w-0 min-h-0 overflow-auto p-2 sm:p-4 bg-[#1e293b] border border-slate-700/80 rounded-xl overscroll-contain'
-                      : 'flex-1 min-w-0 h-[27dvh] min-h-[190px] max-h-[250px] sm:h-[290px] sm:max-h-[310px] lg:h-[325px] lg:min-h-[300px] lg:max-h-[340px] overflow-auto p-2 sm:p-3 bg-[#F1F5F9] border border-slate-200/80 rounded-lg overscroll-contain'
-                  }
+                  className="flex-1 min-w-0 h-[27dvh] min-h-[190px] max-h-[250px] sm:h-[290px] sm:max-h-[310px] lg:h-[325px] lg:min-h-[300px] lg:max-h-[340px] overflow-auto p-2 sm:p-3 bg-[#F1F5F9] border border-slate-200/80 rounded-lg overscroll-contain"
                 >
                   <div className="min-h-full flex items-center justify-center m-auto w-max min-w-full">
                   
@@ -6345,7 +6649,6 @@ export default function PassportPhotoMaker() {
                                 imageRendering: 'auto',
                               }}
                             />
-                            {isProcessing && <AiScannerOverlay statusText={statusText} />}
                           </div>
                         </div>
                       ) : (
@@ -6507,244 +6810,30 @@ export default function PassportPhotoMaker() {
                   </div>
                 </div>
 
-                {!isTouchupFullView && (
-                  <button
-                    type="button"
-                    onClick={handleStudioNext}
-                    disabled={isStudioNextDisabled}
-                    className="self-center flex flex-col items-center justify-center gap-0.5 w-10 sm:w-[54px] py-2.5 sm:py-3 px-1 rounded-xl bg-[#F97316] hover:bg-[#EA580C] active:bg-[#C2410C] text-white transition-all shrink-0 cursor-pointer shadow-sm disabled:opacity-45 disabled:cursor-not-allowed"
-                    title={studioNextTitle}
-                    aria-label={studioNextTitle}
-                  >
-                    {activeStudioStep === 5 ? (
-                      <Download className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                    ) : (
-                      <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-                    )}
-                    <span className="text-[10px] font-bold leading-tight whitespace-nowrap">
-                      {activeStudioStep === 5 ? (paperSize.id === 'single' ? 'Save' : 'Export') : 'Next'}
-                    </span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={handleStudioNext}
+                  disabled={isStudioNextDisabled}
+                  className="self-center flex flex-col items-center justify-center gap-0.5 w-10 sm:w-[54px] py-2.5 sm:py-3 px-1 rounded-xl bg-[#F97316] hover:bg-[#EA580C] active:bg-[#C2410C] text-white transition-all shrink-0 cursor-pointer shadow-sm disabled:opacity-45 disabled:cursor-not-allowed"
+                  title={studioNextTitle}
+                  aria-label={studioNextTitle}
+                >
+                  {activeStudioStep === 5 ? (
+                    <Download className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                  ) : (
+                    <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                  )}
+                  <span className="text-[10px] font-bold leading-tight whitespace-nowrap">
+                    {activeStudioStep === 5 ? (paperSize.id === 'single' ? 'Save' : 'Export') : 'Next'}
+                  </span>
+                </button>
               </div>
-
-              {/* Pro Bottom Touchup Toolbar inside Full View */}
-              {isTouchupFullView && (
-                <div className="shrink-0 rounded-xl bg-white/95 border border-slate-200/80 px-2.5 py-2 flex flex-col gap-2 shadow-sm" data-touchup-keep-open="true">
-                  {/* Row 1: All 8 Studio Touchup Tools */}
-                  <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
-                    {processedSuit && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setTouchupTarget((t) => {
-                            const next = t === 'photo' ? 'suit' : 'photo';
-                            if (next === 'suit' && touchupTool !== 'erase' && touchupTool !== 'restore') {
-                              setTouchupTool('erase');
-                              setBrushMode('erase');
-                            }
-                            return next;
-                          });
-                        }}
-                        className={`px-2 py-1.5 rounded-lg border text-[11px] font-semibold flex items-center gap-1 shrink-0 cursor-pointer ${
-                          touchupTarget === 'suit'
-                            ? 'bg-orange-50 border-[#F97316] text-[#EA580C]'
-                            : 'bg-slate-50 border-slate-200 text-slate-700'
-                        }`}
-                      >
-                        <Shirt className="w-3.5 h-3.5" />
-                        <span>{touchupTarget === 'suit' ? 'Suit' : 'Photo'}</span>
-                      </button>
-                    )}
-                    {(
-                      [
-                        { id: 'erase', label: 'Erase', icon: Eraser, suitSupported: true },
-                        { id: 'restore', label: 'Restore', icon: Paintbrush, suitSupported: true },
-                        { id: 'magic-erase', label: 'Magic', icon: Wand2, suitSupported: false },
-                        { id: 'smooth', label: 'Smooth', icon: Droplets, suitSupported: false },
-                        { id: 'dehalo', label: 'Clean', icon: Sparkles, suitSupported: false },
-                        { id: 'acne-remove', label: 'Acne', icon: CircleDot, suitSupported: false },
-                        { id: 'retouch', label: 'Skin', icon: Sun, suitSupported: false },
-                        { id: 'skin-glow', label: 'Glow', icon: Smile, suitSupported: false },
-                      ] as const
-                    ).map((tool) => {
-                      const Icon = tool.icon;
-                      const active = touchupTool === tool.id;
-                      return (
-                        <button
-                          key={tool.id}
-                          type="button"
-                          onClick={() => {
-                            setActiveEditTool('touchup');
-                            setIsManualMode(true);
-                            setTouchupTool(tool.id);
-                            if (tool.id === 'restore') setBrushMode('restore');
-                            else if (tool.id === 'erase') setBrushMode('erase');
-                            if (!tool.suitSupported && touchupTarget === 'suit') {
-                              setTouchupTarget('photo');
-                            }
-                          }}
-                          className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold flex items-center gap-1 shrink-0 transition-colors cursor-pointer ${
-                            active
-                              ? 'bg-[#F97316] border-[#F97316] text-white shadow-xs'
-                              : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                          }`}
-                        >
-                          <Icon className="w-3.5 h-3.5 shrink-0" />
-                          <span>{tool.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Row 2: Contextual Live Sliders + Hold-to-Compare + Checker */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70">
-                    {touchupTool === 'magic-erase' ? (
-                      <div className="flex flex-1 flex-wrap items-center gap-2 min-w-0">
-                        <span className="text-[11px] font-semibold text-slate-700 whitespace-nowrap">
-                          Tolerance <strong className="text-[#EA580C] tabular-nums">{magicTolerance}</strong>
-                        </span>
-                        <input
-                          type="range"
-                          min="5"
-                          max="75"
-                          value={magicTolerance}
-                          onChange={(e) => setMagicTolerance(Number(e.target.value))}
-                          className="w-24 sm:w-36 accent-[#F97316] cursor-pointer"
-                          aria-label="Magic erase tolerance"
-                        />
-                        <div className="flex items-center gap-1">
-                          {[15, 28, 48].map((val) => (
-                            <button
-                              key={val}
-                              type="button"
-                              onClick={() => setMagicTolerance(val)}
-                              className={`px-2 py-0.5 rounded-md border text-[10px] font-bold cursor-pointer ${
-                                magicTolerance === val
-                                  ? 'bg-[#F97316] text-white border-[#F97316]'
-                                  : 'bg-slate-50 text-slate-700 border-slate-200'
-                              }`}
-                            >
-                              {val}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="flex flex-1 flex-wrap items-center gap-x-3 gap-y-1.5 min-w-0">
-                        <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 whitespace-nowrap">
-                          <span>Size <strong className="text-[#EA580C] tabular-nums">{brushSize}px</strong></span>
-                          <input
-                            type="range"
-                            min="5"
-                            max={Math.max(120, Math.round((canvasDims?.width || 800) * 0.25))}
-                            value={brushSize}
-                            onChange={(e) => setBrushSize(Number(e.target.value))}
-                            className="w-20 sm:w-28 accent-[#F97316] cursor-pointer"
-                            aria-label="Full view brush size"
-                          />
-                        </label>
-                        {(touchupTool === 'erase' || touchupTool === 'restore') && (
-                          <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 whitespace-nowrap">
-                            <span>Soft <strong className="text-[#EA580C] tabular-nums">{brushSoftness}%</strong></span>
-                            <input
-                              type="range"
-                              min="0"
-                              max="100"
-                              value={brushSoftness}
-                              onChange={(e) => setBrushSoftness(Number(e.target.value))}
-                              className="w-16 sm:w-24 accent-[#F97316] cursor-pointer"
-                              aria-label="Brush softness"
-                            />
-                          </label>
-                        )}
-                        <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 whitespace-nowrap">
-                          <span>
-                            {touchupTool === 'erase' || touchupTool === 'restore' ? 'Opacity' : 'Strength'}{' '}
-                            <strong className="text-[#EA580C] tabular-nums">{brushOpacity}%</strong>
-                          </span>
-                          <input
-                            type="range"
-                            min="20"
-                            max="100"
-                            value={brushOpacity}
-                            onChange={(e) => setBrushOpacity(Number(e.target.value))}
-                            className="w-16 sm:w-24 accent-[#F97316] cursor-pointer"
-                            aria-label="Brush strength or opacity"
-                          />
-                        </label>
-                      </div>
-                    )}
-
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        onPointerDown={() => {
-                          setIsComparingOriginal(true);
-                          const display = touchupCanvasRef.current;
-                          const orig = origDisplayCanvasRef.current;
-                          if (display && orig && orig.width > 0) {
-                            syncFastWorkToDisplay(orig, display);
-                          }
-                        }}
-                        onPointerUp={() => {
-                          setIsComparingOriginal(false);
-                          const display = touchupCanvasRef.current;
-                          const work = workCanvasRef.current;
-                          if (display && work && work.width > 0) {
-                            syncFastWorkToDisplay(work, display);
-                          }
-                        }}
-                        onPointerLeave={() => {
-                          if (!isComparingOriginal) return;
-                          setIsComparingOriginal(false);
-                          const display = touchupCanvasRef.current;
-                          const work = workCanvasRef.current;
-                          if (display && work && work.width > 0) {
-                            syncFastWorkToDisplay(work, display);
-                          }
-                        }}
-                        onPointerCancel={() => {
-                          setIsComparingOriginal(false);
-                          const display = touchupCanvasRef.current;
-                          const work = workCanvasRef.current;
-                          if (display && work && work.width > 0) {
-                            syncFastWorkToDisplay(work, display);
-                          }
-                        }}
-                        className={`h-7 px-2 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer select-none ${
-                          isComparingOriginal
-                            ? 'bg-[#0F172A] text-white border-[#0F172A]'
-                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                        }`}
-                        title="Hold to compare original photo"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        <span>{isComparingOriginal ? 'Original' : 'Compare'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setShowTouchupChecker((v) => !v)}
-                        className={`h-7 px-2 rounded-lg border text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer ${
-                          showTouchupChecker
-                            ? 'bg-slate-800 text-white border-slate-800'
-                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                        }`}
-                        title="Toggle transparent checker background"
-                        aria-label="Toggle transparent grid"
-                      >
-                        <Grid className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              )}
 
               {/* Round Shape Brush / Magic Target Cursor Overlay for Desktop & Mobile Touch (fixed viewport, unaffected by zoom/scroll) */}
               {step === 'edit' && isManualMode && touchupCursor && (
                 touchupTool === 'magic-erase' && touchupTarget === 'photo' ? (
                   <div
-                    className="pointer-events-none fixed z-[130] w-6 h-6 -translate-x-1/2 -translate-y-1/2 select-none"
+                    className="pointer-events-none fixed z-50 w-6 h-6 -translate-x-1/2 -translate-y-1/2 select-none"
                     style={{
                       left: `${touchupCursor.x}px`,
                       top: `${touchupCursor.y}px`,
@@ -6756,7 +6845,7 @@ export default function PassportPhotoMaker() {
                   </div>
                 ) : (
                   <div
-                    className="pointer-events-none fixed z-[130] rounded-full -translate-x-1/2 -translate-y-1/2 select-none transition-transform duration-75"
+                    className="pointer-events-none fixed z-50 rounded-full -translate-x-1/2 -translate-y-1/2 select-none transition-transform duration-75"
                     style={{
                       left: `${touchupCursor.x}px`,
                       top: `${touchupCursor.y}px`,
@@ -6779,9 +6868,11 @@ export default function PassportPhotoMaker() {
                                   ? 'rgba(245, 158, 11, 0.35)'
                                   : touchupTool === 'acne-remove'
                                     ? 'rgba(244, 63, 94, 0.35)'
-                                    : touchupTool === 'skin-glow'
-                                      ? 'rgba(234, 179, 8, 0.35)'
-                                      : 'rgba(239, 68, 68, 0.35)',
+                                    : touchupTool === 'face-clean'
+                                      ? 'rgba(14, 165, 233, 0.35)'
+                                      : touchupTool === 'skin-glow'
+                                        ? 'rgba(234, 179, 8, 0.35)'
+                                        : 'rgba(239, 68, 68, 0.35)',
                     }}
                   >
                     <div className="absolute inset-0 m-auto w-1.5 h-1.5 rounded-full bg-white shadow-xs ring-1 ring-black/70" />
@@ -6825,6 +6916,176 @@ export default function PassportPhotoMaker() {
             <PassportSocialShareIcons />
           </div>
       </div>
+
+      {isFullTouchupOpen && (bgRemovedImageSrc || croppedImageSrc) && (
+        <TouchupStudioModal
+          mode="passport"
+          isOpen={isFullTouchupOpen}
+          currentSrc={bgRemovedImageSrc || croppedImageSrc || ''}
+          originalSrc={croppedImageSrc || bgRemovedImageSrc || ''}
+          initialBgColor={bgColor === 'custom' ? customColor : bgColor}
+          initialTool={touchupTool}
+          initialStep={fullTouchupInitialStep}
+          hasCutoutSubject={Boolean(bgRemovedImageSrc)}
+          onClose={() => setIsFullTouchupOpen(false)}
+          onCommitTouchup={(dataUrl) => {
+            isDrawingUpdateRef.current = false;
+            setBgRemovedImageSrc(dataUrl);
+            addToHistory(dataUrl);
+            updateCanvasFromSrc(dataUrl);
+          }}
+          onApply={(dataUrl) => {
+            isDrawingUpdateRef.current = false;
+            setBgRemovedImageSrc(dataUrl);
+            addToHistory(dataUrl);
+            updateCanvasFromSrc(dataUrl);
+            setIsFullTouchupOpen(false);
+          }}
+          presets={PRESETS.filter((p) => p.id !== 'free')}
+          selectedPreset={selectedPreset.id === 'free' ? PRESETS[1] : selectedPreset}
+          onSelectPreset={(preset) => {
+            const matched = PRESETS.find((p) => p.id === preset.id);
+            if (matched) setSelectedPreset(matched);
+          }}
+          colors={COLORS}
+          bgColor={bgColor}
+          customColor={customColor}
+          customBgImage={customBgImage}
+          onSelectBgColor={(val) => setBgColor(val)}
+          onChangeCustomColor={(val) => {
+            setCustomColor(val);
+            setBgColor('custom');
+          }}
+          onUploadCustomBg={(dataUrl, img) => {
+            customBgImgRef.current = img;
+            setCustomBgImage(dataUrl);
+            setBgColor('custom-image');
+          }}
+          onClearCustomBg={() => {
+            customBgImgRef.current = null;
+            setCustomBgImage(null);
+            if (bgColor === 'custom-image') setBgColor('#ffffff');
+          }}
+          onRerunBgRemoval={() => {
+            if (croppedImageSrc) {
+              removeBackgroundFromSrc(croppedImageSrc);
+            }
+          }}
+          isRemovingBg={isProcessing}
+          brightness={brightness}
+          contrast={contrast}
+          saturation={saturation}
+          onChangeBrightness={(v) => setBrightness(v)}
+          onChangeContrast={(v) => setContrast(v)}
+          onChangeSaturation={(v) => setSaturation(v)}
+          onResetAdjustments={() => {
+            setBrightness(100);
+            setContrast(100);
+            setSaturation(100);
+            setAppliedAdjustments((prev) => ({
+              ...prev,
+              brightness: 100,
+              contrast: 100,
+              saturation: 100,
+            }));
+          }}
+          hasBorder={hasBorder}
+          borderThickness={borderThickness}
+          onToggleBorder={(v) => setHasBorder(v)}
+          onChangeBorderThickness={(v) => setBorderThickness(v)}
+          dpi={dpi}
+          onChangeDpi={(v) => setDpi(v)}
+          suitCategory={suitCategory}
+          onChangeSuitCategory={(c) => setSuitCategory(c)}
+          selectedSuitId={selectedSuitId}
+          onSelectSuit={(id) => {
+            if (id === selectedSuitId) {
+              if (id) setShowSuitHandles(true);
+              return;
+            }
+            setSelectedSuitId(id);
+            hasAutoFittedSuitRef.current = false;
+            clearSuitEraseMask();
+            if (id) {
+              setShowSuitHandles(true);
+            } else {
+              setProcessedSuit(null);
+            }
+          }}
+          customSuitSrc={customSuitSrc}
+          onUploadCustomSuit={(dataUrl) => {
+            setCustomSuitSrc(dataUrl);
+            setSelectedSuitId('custom');
+            hasAutoFittedSuitRef.current = false;
+            clearSuitEraseMask();
+            setShowSuitHandles(true);
+          }}
+          processedSuit={processedSuit}
+          isLoadingSuit={isLoadingSuit}
+          suitThumbs={suitThumbs}
+          suitTransform={suitTransform}
+          onUpdateSuitTransform={(updater) => setSuitTransform(updater)}
+          onAutoFitSuit={() => {
+            handleAutoFitSuit();
+          }}
+          onResetSuit={() => {
+            handleResetSuitAdjustments();
+          }}
+          onNudgeSuit={(dx, dy) => {
+            nudgeSuit(dx, dy);
+          }}
+          suitEraseMaskRef={suitEraseMaskRef}
+          suitMaskVersion={suitMaskVersion}
+          canUndoSuitMask={suitMaskHistoryIndex > 0}
+          canRedoSuitMask={suitMaskHistoryIndex < suitMaskHistory.length - 1}
+          onCommitSuitMask={(maskUrl) => {
+            addToSuitMaskHistory(maskUrl);
+            setSuitMaskVersion((v) => v + 1);
+            syncTouchupSuitOverlays();
+          }}
+          onUndoSuitMask={() => {
+            if (suitMaskHistoryIndex > 0) {
+              const prevIndex = suitMaskHistoryIndex - 1;
+              setSuitMaskHistoryIndex(prevIndex);
+              restoreSuitMaskFromDataUrl(suitMaskHistory[prevIndex] || '');
+            }
+          }}
+          onRedoSuitMask={() => {
+            if (suitMaskHistoryIndex < suitMaskHistory.length - 1) {
+              const nextIndex = suitMaskHistoryIndex + 1;
+              setSuitMaskHistoryIndex(nextIndex);
+              restoreSuitMaskFromDataUrl(suitMaskHistory[nextIndex] || '');
+            }
+          }}
+          onResetSuitMask={() => {
+            clearSuitEraseMask();
+            syncTouchupSuitOverlays();
+          }}
+          paperSizes={PAPER_SIZES}
+          paperSize={paperSize}
+          onSelectPaperSize={(p) => {
+            const matched = PAPER_SIZES.find((item) => item.id === p.id);
+            if (matched) setPaperSize(matched);
+          }}
+          customPaper={customPaper}
+          onChangeCustomPaper={(p) => setCustomPaper(p)}
+          customGrid={customGrid}
+          onChangeCustomGrid={(g) => setCustomGrid(g)}
+          computePrintLayout={(activePaper) => {
+            const target = activePaper
+              ? PAPER_SIZES.find((item) => item.id === activePaper.id) || paperSize
+              : paperSize;
+            return computePrintLayout(target);
+          }}
+          onDownloadSingle={handleDownloadSinglePhoto}
+          onDownloadSheet={handleDownloadSheet}
+          onDownloadPdf={handleDownloadPdf}
+          onPrintSheet={handlePrintSheet}
+          printError={printError}
+          printNotice={printNotice}
+          isProcessingExport={isProcessingFilters}
+        />
+      )}
     </div>
   );
 }

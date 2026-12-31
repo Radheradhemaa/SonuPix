@@ -983,7 +983,7 @@ export default function PdfSignatureStudio() {
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
-                    onClick={() => setZoom((z) => clamp(Number((z - (z <= 0.5 ? 0.1 : 0.25)).toFixed(2)), 0.1, 5))}
+                    onClick={() => setZoom((z) => clamp(Number((z - 0.25).toFixed(2)), 0.5, 2.5))}
                     className="p-1 rounded-md border border-border bg-bg-secondary cursor-pointer"
                     aria-label="Zoom out"
                   >
@@ -999,7 +999,7 @@ export default function PdfSignatureStudio() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setZoom((z) => clamp(Number((z + (z < 0.5 ? 0.1 : 0.25)).toFixed(2)), 0.1, 5))}
+                    onClick={() => setZoom((z) => clamp(Number((z + 0.25).toFixed(2)), 0.5, 2.5))}
                     className="p-1 rounded-md border border-border bg-bg-secondary cursor-pointer"
                     aria-label="Zoom in"
                   >
@@ -1290,7 +1290,7 @@ export default function PdfSignatureStudio() {
             </div>
 
             {/* RIGHT: Compact Library / Inspector / Export Panel */}
-            <aside className="w-full lg:w-[295px] xl:w-[315px] shrink-0 bg-surface border border-border rounded-xl flex flex-col lg:min-h-0 overflow-hidden">
+            <aside className="w-full lg:w-[295px] xl:w-[315px] shrink-0 bg-surface border border-border rounded-xl flex flex-col lg:sticky lg:top-[4.75rem] lg:max-h-[calc(100dvh-5.5rem)] lg:min-h-0 overflow-hidden">
               {/* Tabs */}
               <div className="grid grid-cols-3 border-b border-border bg-bg-secondary/35 shrink-0">
                 {(
@@ -1315,7 +1315,7 @@ export default function PdfSignatureStudio() {
                 ))}
               </div>
 
-              <div className="flex-1 overflow-y-auto p-3 space-y-3 settings-scroll-pane">
+              <div className="flex-1 min-h-0 overflow-y-auto p-3 pb-8 space-y-3 custom-scrollbar">
                 {/* LIBRARY TAB */}
                 {sideTab === 'library' && (
                   <>

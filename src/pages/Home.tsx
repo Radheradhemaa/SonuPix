@@ -9,15 +9,15 @@ export default function Home() {
 
   const imageCount = tools.filter((t) => t.c === 'image').length;
   const pdfCount = tools.filter((t) => t.c === 'pdf').length;
-  const pageTitle = 'SonuPix – Image, PDF & QR Studio App';
-  const pageDescription = `Fast, private browser-based studio with ${imageCount} Image tools (including QR Code Generator) and ${pdfCount} PDF tools. Select a tool from the menu to get started.`;
+  const pageTitle = 'SonuPix – Image & PDF Tools Studio';
+  const pageDescription = `Fast, private browser-based studio with ${imageCount} Image tools and ${pdfCount} PDF tools. Select a tool from the menu to get started.`;
 
   return (
     <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center px-4 sm:px-6 py-10 sm:py-16">
       <SEO
         title={pageTitle}
         description={pageDescription}
-        keywords="SonuPix, image tools studio, pdf tools, ai photo enhancer, qr code generator, passport photo maker, merge pdf, edit pdf"
+        keywords="SonuPix, image tools studio, pdf tools, ai photo enhancer, passport photo maker, background remover, merge pdf, edit pdf"
         url="https://www.sonupix.com/"
       />
 
@@ -37,7 +37,7 @@ export default function Home() {
             SonuPix Tools Studio
           </h1>
           <p className="text-sm sm:text-base text-text-secondary leading-relaxed">
-            Pick any tool from <strong className="text-text-primary font-semibold">Image Tools</strong> (including QR Code Generator) or <strong className="text-text-primary font-semibold">PDF Tools</strong> on the left to get started.
+            Pick any tool from <strong className="text-text-primary font-semibold">Image Tools</strong> or <strong className="text-text-primary font-semibold">PDF Tools</strong> on the left to get started.
           </p>
         </div>
 

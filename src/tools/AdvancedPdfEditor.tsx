@@ -1191,6 +1191,7 @@ const PdfEditorWorkspace = React.forwardRef(
           // We will render HTML text on top with transparent color.
 
           const renderContext = {
+            canvas: tempCanvas,
             canvasContext: context,
             viewport: renderViewport,
             annotationMode: 0, // Disable duplicate annotation overlays
@@ -2008,7 +2009,7 @@ const PdfEditorWorkspace = React.forwardRef(
             c1.height = vp1.height;
             const ctx1 = c1.getContext("2d");
             if (ctx1) {
-              await (page1 as any).render({ canvasContext: ctx1, viewport: vp1 }).promise;
+              await (page1 as any).render({ canvas: c1, canvasContext: ctx1, viewport: vp1 }).promise;
               newThumbnails.push(c1.toDataURL("image/jpeg", 0.8));
               c1.width = 0;
               c1.height = 0;
@@ -2029,7 +2030,7 @@ const PdfEditorWorkspace = React.forwardRef(
                   tc.height = vp.height;
                   const tCtx = tc.getContext("2d");
                   if (tCtx) {
-                    await (p as any).render({ canvasContext: tCtx, viewport: vp }).promise;
+                    await (p as any).render({ canvas: tc, canvasContext: tCtx, viewport: vp }).promise;
                     const thumbUrl = tc.toDataURL("image/jpeg", 0.75);
                     setState((prev) => {
                       const updated = [...prev.thumbnails];
@@ -2038,10 +2039,12 @@ const PdfEditorWorkspace = React.forwardRef(
                     });
                     tc.width = 0;
                     tc.height = 0;
+                    p.cleanup();
                   }
                 } catch (e) {
                   // Non-fatal thumbnail error
                 }
+                await new Promise((r) => setTimeout(r, 0));
               }
             }, 80);
           }
@@ -2206,7 +2209,7 @@ const PdfEditorWorkspace = React.forwardRef(
 
           if (distance > 5) {
             const factor = distance / initialDistance;
-            const newZoom = Math.min(5.0, Math.max(0.1, initialZoom * factor));
+            const newZoom = Math.min(3.0, Math.max(0.3, initialZoom * factor));
 
             setState((prev) => {
               if (Math.abs(prev.zoom - newZoom) > 0.01) {
@@ -2872,7 +2875,7 @@ const PdfEditorWorkspace = React.forwardRef(
             tempCtx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
 
             // CRITICAL: Render PDF.js page with ALL text and graphics enabled (never mute fillText/strokeText!)
-            await pdfjsPage.render({ canvasContext: tempCtx, viewport: renderViewport }).promise;
+            await pdfjsPage.render({ canvas: tempCanvas, canvasContext: tempCtx, viewport: renderViewport }).promise;
 
             // Whiteout rectangles for modified or deleted text directly on the high-res canvas
             const pageTexts = state.textData[pageNum] || [];
@@ -3419,7 +3422,7 @@ const PdfEditorWorkspace = React.forwardRef(
                   userAdjustedZoomRef.current = true;
                   setState((prev) => ({
                     ...prev,
-                    zoom: Math.max(0.1, Math.round((prev.zoom - 0.1) * 100) / 100),
+                    zoom: Math.max(0.3, Math.round((prev.zoom - 0.1) * 100) / 100),
                   }));
                 }}
                 className="p-1.5 hover:bg-white rounded-lg shadow-none hover:shadow-sm text-gray-600 transition-all cursor-pointer"
@@ -3433,7 +3436,7 @@ const PdfEditorWorkspace = React.forwardRef(
                   userAdjustedZoomRef.current = true;
                   if (wrapperRef.current && originalDimensions.current.width > 0) {
                     const widthScale = (wrapperRef.current.clientWidth - 64) / originalDimensions.current.width;
-                    setState(prev => ({ ...prev, zoom: Math.max(0.1, Math.min(5.0, Math.round(widthScale * 100) / 100)) }));
+                    setState(prev => ({ ...prev, zoom: Math.max(0.3, Math.min(3.0, Math.round(widthScale * 100) / 100)) }));
                   }
                 }}
                 className="p-1.5 hover:bg-white rounded-lg shadow-none hover:shadow-sm text-gray-600 transition-all cursor-pointer"
@@ -3449,7 +3452,7 @@ const PdfEditorWorkspace = React.forwardRef(
                     const widthScale = (wrapperRef.current.clientWidth - 64) / originalDimensions.current.width;
                     const heightScale = (wrapperRef.current.clientHeight - 64) / originalDimensions.current.height;
                     const scale = Math.min(widthScale, heightScale);
-                    setState(prev => ({ ...prev, zoom: Math.max(0.1, Math.min(5.0, Math.round(scale * 100) / 100)) }));
+                    setState(prev => ({ ...prev, zoom: Math.max(0.3, Math.min(3.0, Math.round(scale * 100) / 100)) }));
                   }
                 }}
                 className="p-1.5 hover:bg-white rounded-lg shadow-none hover:shadow-sm text-gray-600 transition-all cursor-pointer"
@@ -3474,7 +3477,7 @@ const PdfEditorWorkspace = React.forwardRef(
                   userAdjustedZoomRef.current = true;
                   setState((prev) => ({
                     ...prev,
-                    zoom: Math.min(5.0, Math.round((prev.zoom + 0.1) * 100) / 100),
+                    zoom: Math.min(3.0, Math.round((prev.zoom + 0.1) * 100) / 100),
                   }));
                 }}
                 className="p-1.5 hover:bg-white rounded-lg shadow-none hover:shadow-sm text-gray-600 transition-all cursor-pointer"
@@ -4208,7 +4211,7 @@ const PdfEditorWorkspace = React.forwardRef(
           <button
             onClick={() => {
               userAdjustedZoomRef.current = true;
-              setState((prev) => ({ ...prev, zoom: Math.max(0.1, Math.round((prev.zoom - 0.1) * 100) / 100) }));
+              setState((prev) => ({ ...prev, zoom: Math.max(0.3, Math.round((prev.zoom - 0.1) * 100) / 100) }));
             }}
             className="p-1.5 sm:p-2 rounded-xl text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-all active:scale-95 cursor-pointer"
             title="Zoom Out"
@@ -4232,7 +4235,7 @@ const PdfEditorWorkspace = React.forwardRef(
           <button
             onClick={() => {
               userAdjustedZoomRef.current = true;
-              setState((prev) => ({ ...prev, zoom: Math.min(5.0, Math.round((prev.zoom + 0.1) * 100) / 100) }));
+              setState((prev) => ({ ...prev, zoom: Math.min(3.0, Math.round((prev.zoom + 0.1) * 100) / 100) }));
             }}
             className="p-1.5 sm:p-2 rounded-xl text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-all active:scale-95 cursor-pointer"
             title="Zoom In"
@@ -4248,7 +4251,7 @@ const PdfEditorWorkspace = React.forwardRef(
               userAdjustedZoomRef.current = true;
               if (wrapperRef.current && originalDimensions.current.width > 0) {
                 const widthScale = (wrapperRef.current.clientWidth - 64) / originalDimensions.current.width;
-                setState((prev) => ({ ...prev, zoom: Math.max(0.1, Math.min(5.0, Math.round(widthScale * 100) / 100)) }));
+                setState((prev) => ({ ...prev, zoom: Math.max(0.3, Math.min(3.0, Math.round(widthScale * 100) / 100)) }));
               }
             }}
             className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-300 text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer"
@@ -4266,7 +4269,7 @@ const PdfEditorWorkspace = React.forwardRef(
                 const widthScale = (wrapperRef.current.clientWidth - 64) / originalDimensions.current.width;
                 const heightScale = (wrapperRef.current.clientHeight - 64) / originalDimensions.current.height;
                 const scale = Math.min(widthScale, heightScale);
-                setState((prev) => ({ ...prev, zoom: Math.max(0.1, Math.min(5.0, Math.round(scale * 100) / 100)) }));
+                setState((prev) => ({ ...prev, zoom: Math.max(0.3, Math.min(3.0, Math.round(scale * 100) / 100)) }));
               }
             }}
             className="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-600 dark:text-gray-300 text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer"

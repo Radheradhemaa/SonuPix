@@ -55,4 +55,4 @@ const sitemap =
   '\n</urlset>\n';
 
 fs.writeFileSync('public/sitemap.xml', sitemap, 'utf8');
-console.log(`Sitemap generated with ${urls.length} unique URLs. Image Tools: ${tools.length}`);
+console.log(`Sitemap generated with ${urls.length} unique URLs. Image & PDF Tools: ${tools.length}`);
