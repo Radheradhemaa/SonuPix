@@ -12,6 +12,7 @@ import {
   SonuPixSidebar,
   SonuPixFooter,
   SonuPixLoading,
+  SonuPixLogo,
 } from './sonupix';
 import OfflineIndicator from './OfflineIndicator';
 import { useFocusMode } from '../contexts/FocusModeContext';
@@ -146,16 +147,10 @@ export default function Layout() {
               <Link
                 to="/"
                 onClick={() => setIsNavOpen(false)}
-                className="flex items-center gap-2"
+                aria-label="SonuPix Home"
+                className="flex items-center"
               >
-                <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-accent to-accent-cyan flex items-center justify-center shrink-0">
-                  <svg viewBox="0 0 24 24" className="w-4 h-4 text-white" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M12 3l2.6 5.4L20 11l-5.4 2.6L12 19l-2.6-5.4L4 11l5.4-2.6L12 3z" />
-                  </svg>
-                </span>
-                <span className="text-base font-extrabold tracking-tight text-text-primary font-heading">
-                  Sonu<span className="text-accent-cyan">Pix</span>
-                </span>
+                <SonuPixLogo size="sm" />
               </Link>
               <button
                 type="button"

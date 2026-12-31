@@ -4,6 +4,7 @@ import { Menu, X, Search, Sun, Moon } from 'lucide-react';
 import LanguageSelector from '../LanguageSelector';
 import SonuPixModal from './SonuPixModal';
 import SonuPixSearch from './SonuPixSearch';
+import SonuPixLogo from './SonuPixLogo';
 
 export interface SonuPixHeaderProps {
   isDark: boolean;
@@ -74,16 +75,9 @@ export default function SonuPixHeader({
             <Link
               to="/"
               aria-label="SonuPix Home"
-              className="flex items-center gap-2.5 shrink-0 whitespace-nowrap group"
+              className="flex items-center shrink-0"
             >
-              <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-accent to-accent-cyan flex items-center justify-center shadow-sm shadow-accent/30 shrink-0">
-                <svg viewBox="0 0 24 24" className="w-4.5 h-4.5 text-white" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M12 3l2.6 5.4L20 11l-5.4 2.6L12 19l-2.6-5.4L4 11l5.4-2.6L12 3z" />
-                </svg>
-              </span>
-              <span className="text-[17px] font-extrabold tracking-tight text-text-primary leading-none font-heading">
-                Sonu<span className="text-accent-cyan">Pix</span>
-              </span>
+              <SonuPixLogo size="md" />
             </Link>
           </div>
 

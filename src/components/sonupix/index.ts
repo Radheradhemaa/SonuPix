@@ -1,3 +1,6 @@
+export { default as SonuPixLogo } from './SonuPixLogo';
+export type { SonuPixLogoProps } from './SonuPixLogo';
+
 export { default as SonuPixButton } from './SonuPixButton';
 export type { SonuPixButtonProps, SonuPixButtonSize, SonuPixButtonVariant } from './SonuPixButton';
 
