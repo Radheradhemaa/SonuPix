@@ -130,7 +130,7 @@ const COLOR_PRESETS: ColorPreset[] = [
   { id: 'emerald', name: 'Emerald Forest', fg: '#047857', bg: '#ffffff' },
   { id: 'crimson', name: 'Crimson Red', fg: '#b91c1c', bg: '#ffffff' },
   { id: 'violet', name: 'Royal Violet', fg: '#7e22ce', bg: '#ffffff' },
-  { id: 'sunset', name: 'Sunset Bronze', fg: '#c2410c', bg: '#fff7ed' },
+  { id: 'sunset', name: 'Sunset Bronze', fg: '#5B21B6', bg: '#F5F3FF' },
   { id: 'cyber', name: 'Cyber Neon', fg: '#22c55e', bg: '#09090b' },
   { id: 'navy-ice', name: 'Navy & Ice', fg: '#1e3a8a', bg: '#eff6ff' },
   { id: 'mint', name: 'Mint Leaf', fg: '#065f46', bg: '#f0fdf4' },
@@ -140,13 +140,13 @@ const COLOR_PRESETS: ColorPreset[] = [
 
 const FG_SWATCHES = [
   '#000000', '#1e293b', '#1d4ed8', '#047857', '#b91c1c',
-  '#7e22ce', '#c2410c', '#0f766e', '#be185d', '#854d0e',
+  '#7e22ce', '#5B21B6', '#0f766e', '#be185d', '#854d0e',
   '#2563eb', '#16a34a', '#dc2626', '#9333ea', '#ffffff'
 ];
 
 const BG_SWATCHES = [
   '#ffffff', '#f8fafc', '#f1f5f9', '#eff6ff', '#f0fdf4',
-  '#fef2f2', '#faf5ff', '#fff7ed', '#fefce8', '#0f172a'
+  '#fef2f2', '#faf5ff', '#F5F3FF', '#fefce8', '#0f172a'
 ];
 
 // --- Preset Brand / Utility Logos (Clean Vector SVG Data URIs) ---
@@ -268,7 +268,7 @@ const PRESET_LOGOS: PresetLogo[] = [
     name: 'Shopping Cart',
     dataUrl: `data:image/svg+xml;utf8,${encodeURIComponent(
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
-        <circle cx="50" cy="50" r="48" fill="#ea580c"/>
+        <circle cx="50" cy="50" r="48" fill="#6D28D9"/>
         <path d="M26 30 h10 l8 25 h26 l7-20 h-45" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
         <circle cx="45" cy="65" r="4.5" fill="#ffffff"/>
         <circle cx="67" cy="65" r="4.5" fill="#ffffff"/>
@@ -1354,7 +1354,7 @@ export default function QrGenerator() {
               <tab.icon className="w-3.5 h-3.5 shrink-0" />
               <span className="truncate">{tab.label}</span>
               {tab.id === 'security' && isEncrypted && (
-                <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0" />
+                <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse shrink-0" />
               )}
             </button>
           ))}
@@ -1433,7 +1433,7 @@ export default function QrGenerator() {
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2.5">
                     <div className={`w-8 h-8 rounded-xl flex items-center justify-center transition-colors ${
-                      isEncrypted ? 'bg-amber-500 text-white shadow-xs' : 'bg-surface text-text-muted border border-border'
+                      isEncrypted ? 'bg-cyan-500 text-white shadow-xs' : 'bg-surface text-text-muted border border-border'
                     }`}>
                       <Lock className="w-4 h-4" />
                     </div>
@@ -1441,7 +1441,7 @@ export default function QrGenerator() {
                       <div className="text-xs font-black text-text-primary flex items-center gap-1.5">
                         Password Encrypted QR
                         {isEncrypted && (
-                          <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                          <span className="px-1.5 py-0.5 rounded text-[9px] font-black uppercase bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/20">
                             AES-256
                           </span>
                         )}
@@ -1458,7 +1458,7 @@ export default function QrGenerator() {
                         setActiveSidebarTab('security');
                       }
                     }}
-                    className={`relative w-11 h-6 rounded-full transition-colors cursor-pointer shrink-0 ${isEncrypted ? 'bg-amber-500' : 'bg-border'}`}
+                    className={`relative w-11 h-6 rounded-full transition-colors cursor-pointer shrink-0 ${isEncrypted ? 'bg-cyan-500' : 'bg-border'}`}
                   >
                     <div className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow-xs transition-transform ${isEncrypted ? 'translate-x-5' : ''}`} />
                   </button>
@@ -1472,7 +1472,7 @@ export default function QrGenerator() {
                           <Check className="w-3 h-3" /> Active & Protected
                         </span>
                       ) : (
-                        <span className="text-amber-600 dark:text-amber-400 font-bold flex items-center gap-1">
+                        <span className="text-cyan-600 dark:text-cyan-400 font-bold flex items-center gap-1">
                           <AlertCircle className="w-3 h-3" /> Set password in Security
                         </span>
                       )}
@@ -1495,9 +1495,9 @@ export default function QrGenerator() {
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="font-black text-[10px] uppercase tracking-widest flex items-center gap-2 text-text-muted">
-                  <Lock className="w-4 h-4 text-amber-500" /> Password Protection (AES-256)
+                  <Lock className="w-4 h-4 text-cyan-500" /> Password Protection (AES-256)
                 </h3>
-                <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/20">
                   Client-Side Military Grade
                 </span>
               </div>
@@ -1516,7 +1516,7 @@ export default function QrGenerator() {
                   <button
                     type="button"
                     onClick={() => setIsEncrypted(!isEncrypted)}
-                    className={`relative w-11 h-6 rounded-full transition-colors cursor-pointer shrink-0 ${isEncrypted ? 'bg-amber-500' : 'bg-border'}`}
+                    className={`relative w-11 h-6 rounded-full transition-colors cursor-pointer shrink-0 ${isEncrypted ? 'bg-cyan-500' : 'bg-border'}`}
                   >
                     <div className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow-xs transition-transform ${isEncrypted ? 'translate-x-5' : ''}`} />
                   </button>
@@ -1528,7 +1528,7 @@ export default function QrGenerator() {
                     <div className="fg">
                       <div className="flex items-center justify-between mb-1">
                         <label className="fl flex items-center gap-1.5">
-                          <Key className="w-3.5 h-3.5 text-amber-500" /> Secret Encryption Password *
+                          <Key className="w-3.5 h-3.5 text-cyan-500" /> Secret Encryption Password *
                         </label>
                         {qrPassword.trim() && (
                           <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-0.5">
@@ -1639,7 +1639,7 @@ export default function QrGenerator() {
                         type="button"
                         onClick={handleOpenTestUnlock}
                         disabled={!qrPassword.trim() || !value.trim() || isEncrypting}
-                        className="btn bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 gap-1.5 text-xs font-bold py-2 px-3 rounded-xl transition-all cursor-pointer disabled:opacity-50"
+                        className="btn bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-600 dark:text-cyan-400 border border-cyan-500/30 gap-1.5 text-xs font-bold py-2 px-3 rounded-xl transition-all cursor-pointer disabled:opacity-50"
                       >
                         <Unlock className="w-3.5 h-3.5" /> Test Recipient Unlock
                       </button>
@@ -2376,7 +2376,7 @@ export default function QrGenerator() {
                 <span>QR Code Preview</span>
               </span>
               {isEncrypted && (
-                <span className="px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 font-bold text-[10px] border border-amber-500/20 flex items-center gap-1">
+                <span className="px-2.5 py-1 rounded-full bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 font-bold text-[10px] border border-cyan-500/20 flex items-center gap-1">
                   <Lock className="w-3 h-3" /> Password Protected (AES-256)
                 </span>
               )}
@@ -2620,7 +2620,7 @@ export default function QrGenerator() {
                     {isEncrypted ? "Encrypted Payload (AES-256)" : "Live Encoded Payload"}
                   </span>
                   {isEncrypted && (
-                    <span className="px-1.5 py-0.2 rounded text-[9px] font-black uppercase bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                    <span className="px-1.5 py-0.2 rounded text-[9px] font-black uppercase bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/20">
                       Locked
                     </span>
                   )}
@@ -2630,7 +2630,7 @@ export default function QrGenerator() {
                     <button
                       type="button"
                       onClick={handleOpenTestUnlock}
-                      className="text-[10px] font-bold text-amber-600 dark:text-amber-400 hover:underline flex items-center gap-1 cursor-pointer"
+                      className="text-[10px] font-bold text-cyan-600 dark:text-cyan-400 hover:underline flex items-center gap-1 cursor-pointer"
                     >
                       <Unlock className="w-3 h-3" /> Test Unlock
                     </button>
@@ -2672,7 +2672,7 @@ export default function QrGenerator() {
             {/* Modal Header */}
             <div className="p-4 sm:p-5 border-b border-border bg-bg-secondary/40 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-500 border border-amber-500/20 flex items-center justify-center">
+                <div className="w-9 h-9 rounded-xl bg-cyan-500/10 text-cyan-500 border border-cyan-500/20 flex items-center justify-center">
                   <Lock className="w-5 h-5" />
                 </div>
                 <div>
@@ -2697,10 +2697,10 @@ export default function QrGenerator() {
             <div className="p-5 space-y-4 overflow-y-auto custom-scrollbar">
               {/* Optional Password Hint */}
               {unlockHintText && (
-                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-start gap-2.5">
+                <div className="p-3 rounded-xl bg-cyan-500/10 border border-cyan-500/25 flex items-start gap-2.5">
                   <span className="text-base">💡</span>
                   <div>
-                    <div className="text-[11px] font-bold text-amber-600 dark:text-amber-400">Password Hint:</div>
+                    <div className="text-[11px] font-bold text-cyan-600 dark:text-cyan-400">Password Hint:</div>
                     <div className="text-xs text-text-primary font-medium mt-0.5">{unlockHintText}</div>
                   </div>
                 </div>

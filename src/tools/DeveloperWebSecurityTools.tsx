@@ -428,7 +428,7 @@ function JwtDecoderTool() {
               </div>
             )}
             {sigValid === 'unsupported' && (
-              <div className="text-xs text-amber-600">
+              <div className="text-xs text-cyan-600">
                 Verification supports HMAC (HS256/HS384/HS512). Asymmetric RSA/ECDSA tokens are decoded safely without private key check.
               </div>
             )}
@@ -938,7 +938,7 @@ function UpgradedRegexTester() {
                     part.matched ? (
                       <mark
                         key={idx}
-                        className="bg-amber-300/60 dark:bg-amber-500/40 text-text-primary rounded px-0.5 border-b-2 border-accent"
+                        className="bg-cyan-300/60 dark:bg-cyan-500/40 text-text-primary rounded px-0.5 border-b-2 border-accent"
                       >
                         {part.text}
                       </mark>

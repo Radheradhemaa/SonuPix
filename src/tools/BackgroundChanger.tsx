@@ -1532,8 +1532,8 @@ export default function BackgroundChanger() {
               )}
 
               {aiPhotoError && (
-                <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 space-y-2">
-                  <div className="flex items-start gap-2 text-[11px] text-amber-800 dark:text-amber-300">
+                <div className="p-2.5 rounded-lg bg-cyan-50 dark:bg-cyan-950/40 border border-cyan-200 dark:border-cyan-900 space-y-2">
+                  <div className="flex items-start gap-2 text-[11px] text-cyan-800 dark:text-cyan-300">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                     <span>{aiPhotoError}</span>
                   </div>

@@ -227,7 +227,7 @@ export const SHAPE_OPTIONS: { id: StickerShape; label: string }[] = [
 
 export const BORDER_COLOR_SWATCHES = [
   { hex: '#FFFFFF', label: 'White' },
-  { hex: '#FFF7ED', label: 'Cream' },
+  { hex: '#F5F3FF', label: 'Cream' },
   { hex: '#0F172A', label: 'Black' },
   { hex: '#FCE7F3', label: 'Blush' },
   { hex: '#DCFCE7', label: 'Mint' },

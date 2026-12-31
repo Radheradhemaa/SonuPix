@@ -2297,7 +2297,7 @@ export default function ImageToText() {
                         activeItem.confidence >= 80
                           ? 'text-emerald-600'
                           : activeItem.confidence >= 55
-                            ? 'text-amber-600'
+                            ? 'text-cyan-600'
                             : 'text-red-600'
                       }`}
                     >

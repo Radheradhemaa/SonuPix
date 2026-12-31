@@ -89,7 +89,7 @@ export default function PdfEditorSeo({ tool, categoryName, relatedTools }: ToolS
           </div>
 
           <div className="flex gap-4 p-6 bg-bg-secondary rounded-[16px] border border-border">
-            <div className="shrink-0 text-amber-500"><Settings className="w-8 h-8" /></div>
+            <div className="shrink-0 text-cyan-500"><Settings className="w-8 h-8" /></div>
             <div>
               <h3 className="font-bold text-lg text-text-primary mb-2">Match Existing Fonts</h3>
               <p className="text-sm text-text-secondary">Our advanced engine automatically tries to detect whether the original text is bold, italic, serif, or sans-serif, and applies appropriate styles to your modified text.</p>

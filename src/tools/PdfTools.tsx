@@ -954,9 +954,9 @@ export default function PdfTools({ toolId }: { toolId: string }) {
             </h3>
 
             {isEncrypted && !isPasswordVerified && (
-              <div className="fg mb-1 p-3.5 rounded-xl border bg-amber-500/10 border-amber-500/25">
+              <div className="fg mb-1 p-3.5 rounded-xl border bg-cyan-500/10 border-cyan-500/25">
                 <div className="flex items-center justify-between gap-2 mb-1.5">
-                  <label className="fl flex items-center gap-2 text-amber-600">
+                  <label className="fl flex items-center gap-2 text-cyan-600">
                     <Lock className="w-4 h-4" />
                     Document Password
                   </label>
@@ -983,7 +983,7 @@ export default function PdfTools({ toolId }: { toolId: string }) {
                 </div>
                 <input 
                   type="password" 
-                  className="fi border-amber-500/50 focus:border-amber-500 focus:ring-amber-500/20" 
+                  className="fi border-cyan-500/50 focus:border-cyan-500 focus:ring-cyan-500/20" 
                   value={documentPassword || ''} 
                   onChange={e => {
                     setDocumentPassword(e.target.value);
@@ -991,7 +991,7 @@ export default function PdfTools({ toolId }: { toolId: string }) {
                   }} 
                   placeholder="Enter PDF password to unlock" 
                 />
-                <p className="text-xs mt-1.5 text-amber-600">
+                <p className="text-xs mt-1.5 text-cyan-600">
                   This PDF is encrypted. You must provide the password to process it.
                 </p>
               </div>
@@ -1337,7 +1337,7 @@ export default function PdfTools({ toolId }: { toolId: string }) {
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-600 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-cyan-500/15 text-cyan-600 flex items-center justify-center shrink-0">
                   <Lock className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">

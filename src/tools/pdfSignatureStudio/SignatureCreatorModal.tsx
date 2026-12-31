@@ -873,7 +873,7 @@ export default function SignatureCreatorModal({
 
                 <div className="flex items-center gap-1.5">
                   <span className="font-semibold">Color:</span>
-                  {['#047857', '#1e3a8a', '#b91c1c', '#b45309', '#4338ca'].map((c) => (
+                  {['#047857', '#1e3a8a', '#b91c1c', '#0E7490', '#4338ca'].map((c) => (
                     <button
                       key={c}
                       type="button"

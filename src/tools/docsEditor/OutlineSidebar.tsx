@@ -56,7 +56,7 @@ export default function OutlineSidebar({
     {
       label: 'Warning Box',
       icon: Quote,
-      html: `<blockquote style="border-left:4px solid #d97706;background:#fffbeb;padding:10px 14px;border-radius:0 6px 6px 0;color:#92400e;margin:10px 0;"><strong>Important:</strong> Double-check deadlines and requirements before submission.</blockquote><p><br></p>`,
+      html: `<blockquote style="border-left:4px solid #0891B2;background:#ECFEFF;padding:10px 14px;border-radius:0 6px 6px 0;color:#155E75;margin:10px 0;"><strong>Important:</strong> Double-check deadlines and requirements before submission.</blockquote><p><br></p>`,
     },
     {
       label: '2-Column Box',

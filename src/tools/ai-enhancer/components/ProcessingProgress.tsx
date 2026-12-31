@@ -81,7 +81,7 @@ export default function ProcessingProgress({
             <span className="flex items-center gap-1.5 min-w-0 truncate">
               {st.status === 'done' && <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />}
               {st.status === 'active' && <Loader2 className="w-3 h-3 animate-spin text-accent shrink-0" />}
-              {st.status === 'warning' && <AlertTriangle className="w-3 h-3 text-amber-500 shrink-0" />}
+              {st.status === 'warning' && <AlertTriangle className="w-3 h-3 text-cyan-500 shrink-0" />}
               {st.status === 'skipped' && <MinusCircle className="w-3 h-3 text-text-muted/60 shrink-0" />}
               {st.status === 'pending' && <Circle className="w-3 h-3 text-text-muted/40 shrink-0" />}
               <span
@@ -119,7 +119,7 @@ export default function ProcessingProgress({
 
       {/* Warnings */}
       {state.warnings.length > 0 && !state.error && (
-        <div className="rounded-lg border border-amber-300/70 bg-amber-50 dark:bg-amber-950/25 p-2 space-y-1 text-[10px] text-amber-800 dark:text-amber-200">
+        <div className="rounded-lg border border-cyan-300/70 bg-cyan-50 dark:bg-cyan-950/25 p-2 space-y-1 text-[10px] text-cyan-800 dark:text-cyan-200">
           {state.warnings.map((w, i) => (
             <p key={i} className="flex items-start gap-1.5">
               <AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />

@@ -68,7 +68,7 @@ const CURRENCY_META: Record<CurrencyCode, { symbol: string; pdfPrefix: string; l
   AED: { symbol: 'AED ', pdfPrefix: 'AED ', locale: 'en-AE' },
 };
 
-const ACCENT_PRESETS = ['#2563eb', '#0f766e', '#7c3aed', '#dc2626', '#d97706', '#0f172a'];
+const ACCENT_PRESETS = ['#2563eb', '#0f766e', '#7c3aed', '#dc2626', '#0891B2', '#0f172a'];
 
 function todayIso(offsetDays = 0): string {
   const d = new Date();

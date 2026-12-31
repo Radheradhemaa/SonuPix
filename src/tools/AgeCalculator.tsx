@@ -596,7 +596,7 @@ export default function AgeCalculator() {
                   className={`rounded-2xl border p-4 sm:p-5 shadow-sm text-left ${
                     details.turn18Completed
                       ? 'bg-emerald-500/8 border-emerald-500/30'
-                      : 'bg-amber-500/8 border-amber-500/35'
+                      : 'bg-cyan-500/8 border-cyan-500/35'
                   }`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -605,7 +605,7 @@ export default function AgeCalculator() {
                         className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                           details.turn18Completed
                             ? 'bg-emerald-500/15 text-emerald-600'
-                            : 'bg-amber-500/15 text-amber-600'
+                            : 'bg-cyan-500/15 text-cyan-600'
                         }`}
                       >
                         {details.turn18Completed ? (
@@ -623,7 +623,7 @@ export default function AgeCalculator() {
                             className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
                               details.turn18Completed
                                 ? 'bg-emerald-600 text-white'
-                                : 'bg-amber-500 text-white'
+                                : 'bg-cyan-500 text-white'
                             }`}
                           >
                             {details.turn18IsToday
@@ -639,7 +639,7 @@ export default function AgeCalculator() {
                         <div className="text-xs font-semibold text-text-secondary mt-0.5">
                           <span className="font-mono">{formatDMY(details.turn18Date)}</span> &bull; {formatWeekday(details.turn18Date)}
                           {details.turn18LeapAdjusted && (
-                            <span className="ml-1.5 text-[11px] text-amber-700 font-medium">
+                            <span className="ml-1.5 text-[11px] text-cyan-700 font-medium">
                               (adjusted from 29 Feb for non-leap year)
                             </span>
                           )}
@@ -827,7 +827,7 @@ export default function AgeCalculator() {
                           </div>
                           <span
                             className={`text-[11px] font-bold shrink-0 ${
-                              ms.completed ? 'text-emerald-600' : 'text-amber-600'
+                              ms.completed ? 'text-emerald-600' : 'text-cyan-600'
                             }`}
                           >
                             {ms.completed

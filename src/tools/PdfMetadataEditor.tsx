@@ -372,7 +372,7 @@ export default function PdfMetadataEditor() {
               <button
                 type="button"
                 onClick={stripAllMetadata}
-                className="btn bs px-3 py-1.5 text-xs gap-1.5 text-amber-600"
+                className="btn bs px-3 py-1.5 text-xs gap-1.5 text-cyan-600"
               >
                 <Eraser className="w-3.5 h-3.5" /> Strip All Fields
               </button>
@@ -622,7 +622,7 @@ export default function PdfMetadataEditor() {
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <Lock className="w-5 h-5 text-amber-600" />
+                <Lock className="w-5 h-5 text-cyan-600" />
                 <h3 className="font-bold text-base">Encrypted PDF Password</h3>
               </div>
               <button

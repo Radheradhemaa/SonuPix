@@ -137,7 +137,7 @@ export default function CameraCaptureModal({
         <div className="relative bg-stone-950 aspect-[4/3] w-full flex items-center justify-center overflow-hidden">
           {error ? (
             <div className="max-w-sm text-center px-6 py-4 space-y-2">
-              <AlertCircle className="w-8 h-8 text-amber-400 mx-auto" />
+              <AlertCircle className="w-8 h-8 text-cyan-400 mx-auto" />
               <p className="text-sm font-medium text-white">{error}</p>
               <p className="text-xs text-stone-400">
                 Allow camera access in your browser settings, or upload a photo file directly.

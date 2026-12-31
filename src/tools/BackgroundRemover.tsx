@@ -1954,7 +1954,7 @@ export default function BackgroundRemover() {
 
                                   {BACKGROUND_COLOR_PRESETS.map((item) => {
                                     const active = bgColor === item.color;
-                                    const isLight = ['#ffffff', '#f8fafc', '#f5f0e6', '#e5e7eb', '#dbeafe', '#fce7f3', '#ffedd5', '#fef9c3', '#ecfccb', '#d1fae5', '#e0f2fe', '#ede9fe'].includes(item.color);
+                                    const isLight = ['#ffffff', '#f8fafc', '#f5f0e6', '#e5e7eb', '#dbeafe', '#fce7f3', '#EDE9FE', '#EDE9FE', '#ecfccb', '#d1fae5', '#e0f2fe', '#ede9fe'].includes(item.color);
                                     return (
                                       <button
                                         key={item.color}
@@ -1991,7 +1991,7 @@ export default function BackgroundRemover() {
                                       setBgColor('custom');
                                     }}
                                     title="Pick any custom color"
-                                    className={`w-full aspect-square rounded-lg border-2 flex items-center justify-center bg-gradient-to-br from-rose-500 via-amber-400 via-emerald-400 to-indigo-500 transition-all cursor-pointer ${
+                                    className={`w-full aspect-square rounded-lg border-2 flex items-center justify-center bg-gradient-to-br from-rose-500 via-cyan-400 via-emerald-400 to-indigo-500 transition-all cursor-pointer ${
                                       bgColor === 'custom'
                                         ? 'border-accent ring-2 ring-accent/25 scale-105 shadow-sm'
                                         : 'border-transparent hover:border-border hover:scale-105'

@@ -1725,7 +1725,7 @@ export default function ResumeMaker() {
                     {item.passed ? (
                       <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
                     ) : (
-                      <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
+                      <AlertTriangle className="w-4 h-4 text-cyan-500 shrink-0" />
                     )}
                     <span className="font-bold text-text-primary">{item.label}</span>
                   </div>

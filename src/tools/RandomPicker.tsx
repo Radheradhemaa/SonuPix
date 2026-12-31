@@ -412,9 +412,9 @@ export default function RandomPicker() {
                 )}
               </div>
               {excludedSet.length > 0 && (
-                <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px]">
+                <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-cyan-500/10 border border-cyan-500/30 text-[11px]">
                   <span>{excludedSet.length} excluded</span>
-                  <button type="button" onClick={() => setExcludedSet([])} className="font-bold text-amber-700 hover:underline cursor-pointer">
+                  <button type="button" onClick={() => setExcludedSet([])} className="font-bold text-cyan-700 hover:underline cursor-pointer">
                     Restore All
                   </button>
                 </div>

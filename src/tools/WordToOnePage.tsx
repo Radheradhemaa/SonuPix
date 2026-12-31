@@ -1007,7 +1007,7 @@ Department leads should submit final sign-off notes by Friday afternoon so leade
                           className={
                             fitsOnePage
                               ? 'text-emerald-700 dark:text-emerald-400'
-                              : 'text-amber-700 dark:text-amber-400'
+                              : 'text-cyan-700 dark:text-cyan-400'
                           }
                         >
                           {optPages} {optPages === 1 ? 'page' : 'pages'}
@@ -1054,7 +1054,7 @@ Department leads should submit final sign-off notes by Friday afternoon so leade
               className={`rounded-xl border px-3.5 py-2.5 text-xs sm:text-sm ${
                 fitsOnePage && !activeWarning
                   ? 'border-emerald-300 dark:border-emerald-800/70 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-200'
-                  : 'border-amber-300 dark:border-amber-800/70 bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-amber-100'
+                  : 'border-cyan-300 dark:border-cyan-800/70 bg-cyan-50 dark:bg-cyan-950/30 text-cyan-900 dark:text-cyan-100'
               }`}
             >
               <div className="flex flex-wrap items-start justify-between gap-2.5">
@@ -1062,7 +1062,7 @@ Department leads should submit final sign-off notes by Friday afternoon so leade
                   {fitsOnePage && !activeWarning ? (
                     <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
                   ) : (
-                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-cyan-600 dark:text-cyan-400" />
                   )}
                   <div className="space-y-0.5">
                     <p className="font-semibold">
@@ -1086,7 +1086,7 @@ Department leads should submit final sign-off notes by Friday afternoon so leade
                       <button
                         type="button"
                         onClick={() => updateSettings({ mode: 'maximum' })}
-                        className="px-2.5 py-1 rounded-md bg-amber-700 text-white text-xs font-medium hover:bg-amber-800 transition-colors whitespace-nowrap"
+                        className="px-2.5 py-1 rounded-md bg-cyan-700 text-white text-xs font-medium hover:bg-cyan-800 transition-colors whitespace-nowrap"
                       >
                         Try Maximum Fit
                       </button>
@@ -1095,7 +1095,7 @@ Department leads should submit final sign-off notes by Friday afternoon so leade
                       <button
                         type="button"
                         onClick={() => updateSettings({ orientation: 'landscape' })}
-                        className="px-2.5 py-1 rounded-md border border-amber-400 dark:border-amber-700 bg-surface text-text-primary text-xs font-medium hover:bg-bg-secondary transition-colors whitespace-nowrap"
+                        className="px-2.5 py-1 rounded-md border border-cyan-400 dark:border-cyan-700 bg-surface text-text-primary text-xs font-medium hover:bg-bg-secondary transition-colors whitespace-nowrap"
                       >
                         Try Landscape
                       </button>
@@ -1104,7 +1104,7 @@ Department leads should submit final sign-off notes by Friday afternoon so leade
                       <button
                         type="button"
                         onClick={() => updateSettings({ minFontPt: 7, mode: 'maximum' })}
-                        className="px-2.5 py-1 rounded-md border border-amber-400 dark:border-amber-700 bg-surface text-text-primary text-xs font-medium hover:bg-bg-secondary transition-colors whitespace-nowrap"
+                        className="px-2.5 py-1 rounded-md border border-cyan-400 dark:border-cyan-700 bg-surface text-text-primary text-xs font-medium hover:bg-bg-secondary transition-colors whitespace-nowrap"
                       >
                         Allow 7 pt Font
                       </button>
@@ -1113,7 +1113,7 @@ Department leads should submit final sign-off notes by Friday afternoon so leade
                       <button
                         type="button"
                         onClick={() => handlePdfModeSwitch('reflow')}
-                        className="px-2.5 py-1 rounded-md border border-amber-400 dark:border-amber-700 bg-surface text-text-primary text-xs font-medium hover:bg-bg-secondary transition-colors whitespace-nowrap"
+                        className="px-2.5 py-1 rounded-md border border-cyan-400 dark:border-cyan-700 bg-surface text-text-primary text-xs font-medium hover:bg-bg-secondary transition-colors whitespace-nowrap"
                       >
                         Try Reflow to Word
                       </button>
@@ -1122,7 +1122,7 @@ Department leads should submit final sign-off notes by Friday afternoon so leade
                       <button
                         type="button"
                         onClick={() => setWarningAcknowledged(true)}
-                        className="px-2.5 py-1 rounded-md border border-amber-400 dark:border-amber-700 bg-surface text-text-primary text-xs font-medium hover:bg-bg-secondary transition-colors whitespace-nowrap"
+                        className="px-2.5 py-1 rounded-md border border-cyan-400 dark:border-cyan-700 bg-surface text-text-primary text-xs font-medium hover:bg-bg-secondary transition-colors whitespace-nowrap"
                       >
                         Continue Anyway
                       </button>

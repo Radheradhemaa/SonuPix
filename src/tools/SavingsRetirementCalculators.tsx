@@ -708,7 +708,7 @@ function PpfCalculator() {
         />
 
         {exceedsCap && (
-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-700 dark:text-amber-300 flex items-center gap-2">
+          <div className="rounded-xl border border-cyan-500/30 bg-cyan-500/10 p-2.5 text-xs text-cyan-700 dark:text-cyan-300 flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>PPF deposits are capped at ₹1,50,000 per FY. Calculation uses the eligible ₹1.5L cap.</span>
           </div>
@@ -1259,7 +1259,7 @@ function GratuityCalculator() {
 
       <div className="lg:col-span-7 space-y-4">
         {!calc.eligible && (
-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300 flex items-center gap-2">
+          <div className="rounded-xl border border-cyan-500/30 bg-cyan-500/10 p-3 text-xs text-cyan-800 dark:text-cyan-300 flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>
               Standard gratuity requires at least 5 years of continuous service (4 years 240 days in some rulings), except in cases of death or disability.
@@ -1310,7 +1310,7 @@ function GratuityCalculator() {
             </div>
             <div className="flex justify-between border-t border-border pt-2">
               <span className="font-bold text-text-primary">Eligibility Status:</span>
-              <span className={`font-bold flex items-center gap-1 ${calc.eligible ? 'text-emerald-600' : 'text-amber-600'}`}>
+              <span className={`font-bold flex items-center gap-1 ${calc.eligible ? 'text-emerald-600' : 'text-cyan-600'}`}>
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 {calc.eligible ? 'Eligible (5+ Year Criterion Met)' : 'Below 5-Year Minimum'}
               </span>

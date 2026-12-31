@@ -67,10 +67,10 @@ interface IdProject {
 const TEMPLATES: { id: IdTemplateId; name: string; primary: string; accent: string; orientation: 'portrait' | 'landscape'; badge: string }[] = [
   { id: 'employee', name: 'Employee ID', primary: '#0f172a', accent: '#2563eb', orientation: 'portrait', badge: 'EMPLOYEE' },
   { id: 'student', name: 'Student ID', primary: '#1e3a8a', accent: '#0ea5e9', orientation: 'portrait', badge: 'STUDENT' },
-  { id: 'school', name: 'School ID', primary: '#047857', accent: '#f59e0b', orientation: 'portrait', badge: 'SCHOOL ID' },
+  { id: 'school', name: 'School ID', primary: '#047857', accent: '#06B6D4', orientation: 'portrait', badge: 'SCHOOL ID' },
   { id: 'college', name: 'College ID', primary: '#4c1d95', accent: '#a855f7', orientation: 'landscape', badge: 'COLLEGE' },
   { id: 'office', name: 'Corporate Office', primary: '#1e293b', accent: '#0d9488', orientation: 'landscape', badge: 'STAFF PASS' },
-  { id: 'visitor', name: 'Visitor Pass', primary: '#b45309', accent: '#f59e0b', orientation: 'portrait', badge: 'VISITOR' },
+  { id: 'visitor', name: 'Visitor Pass', primary: '#0E7490', accent: '#06B6D4', orientation: 'portrait', badge: 'VISITOR' },
   { id: 'membership', name: 'Membership Card', primary: '#881337', accent: '#f43f5e', orientation: 'landscape', badge: 'MEMBER' },
   { id: 'event', name: 'Event Pass', primary: '#312e81', accent: '#22d3ee', orientation: 'portrait', badge: 'EVENT PASS' },
 ];

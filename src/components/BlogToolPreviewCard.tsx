@@ -38,7 +38,7 @@ export default function BlogToolPreviewCard({ tool, title }: BlogToolPreviewCard
         <div className="h-10 sm:h-12 bg-gray-50 dark:bg-bg-secondary border-b border-gray-200 dark:border-border px-3 sm:px-4 flex items-center gap-3 shrink-0">
           <div className="flex items-center gap-1.5 shrink-0" aria-hidden="true">
             <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-red-500" />
-            <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-amber-400" />
+            <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-cyan-400" />
             <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-emerald-500" />
           </div>
           <Link

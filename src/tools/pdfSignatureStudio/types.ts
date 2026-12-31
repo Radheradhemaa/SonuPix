@@ -140,7 +140,7 @@ export const STAMP_PRESETS = [
   { title: 'VERIFIED', color: '#0369a1' },
   { title: 'PAID', color: '#059669' },
   { title: 'CONFIDENTIAL', color: '#b91c1c' },
-  { title: 'DRAFT', color: '#b45309' },
+  { title: 'DRAFT', color: '#0E7490' },
   { title: 'RECEIVED', color: '#4338ca' },
   { title: 'REJECTED', color: '#dc2626' },
 ];

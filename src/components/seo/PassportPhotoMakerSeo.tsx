@@ -88,7 +88,7 @@ export default function PassportPhotoMakerSeo({ tool, categoryName, relatedTools
           </div>
 
           <div className="flex gap-4 p-6 bg-bg-secondary rounded-[16px] border border-border">
-            <div className="shrink-0 text-amber-500"><Shield className="w-8 h-8" /></div>
+            <div className="shrink-0 text-cyan-500"><Shield className="w-8 h-8" /></div>
             <div>
               <h3 className="font-bold text-lg text-text-primary mb-2">100% Privacy & Security</h3>
               <p className="text-sm text-text-secondary">Your selfies are yours. Photos are processed purely on the client-side within your browser. We never upload your facial data to external servers, protecting your identity completely.</p>

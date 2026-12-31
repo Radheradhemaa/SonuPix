@@ -59,12 +59,12 @@ const TEMPLATES: {
   lang: LangPreset;
   invocation: string;
 }[] = [
-  { id: 'traditional', name: 'Traditional Indian', primary: '#7c2d12', accent: '#b45309', bg: '#fffbeb', font: 'Georgia, serif', lang: 'en', invocation: '|| Shree Ganeshay Namah ||' },
+  { id: 'traditional', name: 'Traditional Indian', primary: '#2E1065', accent: '#0E7490', bg: '#ECFEFF', font: 'Georgia, serif', lang: 'en', invocation: '|| Shree Ganeshay Namah ||' },
   { id: 'minimal', name: 'Modern Minimal', primary: '#0f172a', accent: '#2563eb', bg: '#ffffff', font: '"Inter", system-ui, sans-serif', lang: 'en', invocation: 'MARRIAGE BIODATA' },
   { id: 'floral', name: 'Elegant Floral', primary: '#881337', accent: '#be123c', bg: '#fff1f2', font: 'Georgia, serif', lang: 'en', invocation: 'Personal Matrimonial Profile' },
   { id: 'premium', name: 'Premium Matrimonial', primary: '#1e1b4b', accent: '#ca8a04', bg: '#fafaf9', font: 'Georgia, serif', lang: 'en', invocation: 'BIODATA' },
   { id: 'bw', name: 'Simple Black & White', primary: '#111827', accent: '#374151', bg: '#ffffff', font: 'Georgia, serif', lang: 'en', invocation: 'BIODATA' },
-  { id: 'marathi', name: 'Marathi Format', primary: '#9a3412', accent: '#c2410c', bg: '#fff7ed', font: '"Noto Sans Devanagari", system-ui, sans-serif', lang: 'mr', invocation: '|| श्री गणेशाय नमः ||' },
+  { id: 'marathi', name: 'Marathi Format', primary: '#4C1D95', accent: '#5B21B6', bg: '#F5F3FF', font: '"Noto Sans Devanagari", system-ui, sans-serif', lang: 'mr', invocation: '|| श्री गणेशाय नमः ||' },
   { id: 'hindi', name: 'Hindi Format', primary: '#7f1d1d', accent: '#b91c1c', bg: '#fef2f2', font: '"Noto Sans Devanagari", system-ui, sans-serif', lang: 'hi', invocation: '|| श्री गणेशाय नमः ||' },
   { id: 'english', name: 'Classic English', primary: '#1e3a8a', accent: '#0284c7', bg: '#ffffff', font: '"Inter", system-ui, sans-serif', lang: 'en', invocation: 'MARRIAGE BIODATA' },
 ];
@@ -200,9 +200,9 @@ const INITIAL_PROJECT: BiodataProject = {
   lang: 'en',
   heading: 'MARRIAGE BIODATA',
   invocation: '|| Shree Ganeshay Namah ||',
-  primaryColor: '#7c2d12',
-  accentColor: '#b45309',
-  bgColor: '#fffbeb',
+  primaryColor: '#2E1065',
+  accentColor: '#0E7490',
+  bgColor: '#ECFEFF',
   fontFamily: 'Georgia, serif',
   photoUrl: '',
   photoZoom: 1,

@@ -147,7 +147,7 @@ export const VARIANT_META: Record<IdCardVariant, VariantMeta> = {
     shortName: 'Aadhaar',
     frontLabel: 'Aadhaar Front',
     backLabel: 'Aadhaar Back',
-    accentBg: '#fff0eb',
+    accentBg: '#EDE9FE',
     defaultArrangement: 'side-by-side',
     filenamePrefix: 'aadhaar-card-print',
     tip: 'Exact CR80 size (85.6 × 54 mm) fits standard PVC cards and wallets. Drag cards on the sheet to fine-tune positions before printing.',

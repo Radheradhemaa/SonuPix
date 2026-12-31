@@ -1268,7 +1268,7 @@ export default function StampDesigner() {
             </div>
             {renderSlider('Opacity', Math.round(cfg.inkOpacity * 100), 20, 100, 1, '%', (v) => update('inkOpacity', v / 100))}
             {lowContrast && (
-              <p className="text-[10px] text-amber-600 dark:text-amber-400 leading-snug">
+              <p className="text-[10px] text-cyan-600 dark:text-cyan-400 leading-snug">
                 Selected ink color is very light and may be hard to see on white paper.
               </p>
             )}

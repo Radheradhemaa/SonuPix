@@ -575,7 +575,7 @@ export default function ComparisonSlider({
 
       {enhancedLoadError && (
         <div
-          className="shrink-0 rounded-lg border border-amber-300/70 bg-amber-50 dark:bg-amber-950/30 px-2.5 py-1.5 text-[11px] text-amber-800 dark:text-amber-200"
+          className="shrink-0 rounded-lg border border-cyan-300/70 bg-cyan-50 dark:bg-cyan-950/30 px-2.5 py-1.5 text-[11px] text-cyan-800 dark:text-cyan-200"
           role="alert"
         >
           Enhanced preview could not be decoded on this device. Showing your original photo — you can still use Download below.

@@ -129,7 +129,7 @@ export default function ImageBorderFrameMaker() {
       setBorderSize(64);
       setMatPadding(14);
       setInnerCornerRadius(4);
-      setCaptionColor('#f59e0b');
+      setCaptionColor('#06B6D4');
     } else if (style === 'double-certificate') {
       setFrameColor('#fdfcf7');
       setAccentColor('#1e3a8a');

@@ -2500,7 +2500,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
               onClick={() => setShowCompare((v) => !v)}
               className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer ${
                 showCompare
-                  ? 'bg-amber-500 text-slate-950 border-amber-400'
+                  ? 'bg-cyan-500 text-slate-950 border-cyan-400'
                   : 'bg-slate-800/80 text-slate-200 border-slate-700 hover:bg-slate-700'
               }`}
               title="Compare before vs after"
@@ -2564,7 +2564,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                     onClick={() => setShowCompare((v) => !v)}
                     className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer ${
                       showCompare
-                        ? 'bg-amber-500 text-slate-950 border-amber-400'
+                        ? 'bg-cyan-500 text-slate-950 border-cyan-400'
                         : 'bg-slate-800/80 text-slate-200 border-slate-700 hover:bg-slate-700'
                     }`}
                   >
@@ -3843,7 +3843,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
 
           {/* Touchup overlays */}
           {activeStep === 'touchup' && showCompare && (
-            <div className="pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 z-[10000] px-3 py-1 rounded-full bg-amber-500 text-slate-950 text-[11px] font-bold shadow-lg">
+            <div className="pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 z-[10000] px-3 py-1 rounded-full bg-cyan-500 text-slate-950 text-[11px] font-bold shadow-lg">
               Viewing Original (Before)
             </div>
           )}

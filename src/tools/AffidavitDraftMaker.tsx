@@ -360,8 +360,8 @@ export default function AffidavitDraftMaker() {
   return (
     <div className="space-y-3">
       {/* Mandatory Prominent Legal Disclaimer */}
-      <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/40 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2.5">
-        <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+      <div className="p-3 rounded-xl bg-cyan-500/10 border border-cyan-500/40 text-cyan-900 dark:text-cyan-200 text-xs flex items-start gap-2.5">
+        <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-cyan-600" />
         <div className="leading-relaxed">
           <strong>Legal Disclaimer — Sample Draft Only:</strong> This generator produces an editable sample draft for preparation and reference. It is <strong>not</strong> legal advice, notarization, or a certified affidavit. Applicable stamp paper value and attestation rules vary by Indian state — always review the final wording with a qualified advocate or notary public before execution.
         </div>
@@ -548,7 +548,7 @@ export default function AffidavitDraftMaker() {
             />
           </div>
           {form.lang === 'hi' && (
-            <p className="text-[11px] text-amber-700 dark:text-amber-300">
+            <p className="text-[11px] text-cyan-700 dark:text-cyan-300">
               Tip: For best Devanagari font rendering in Hindi, prefer <strong>DOCX</strong> or <strong>Print → Save as PDF</strong> in your browser.
             </p>
           )}

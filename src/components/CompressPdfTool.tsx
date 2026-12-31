@@ -723,7 +723,7 @@ export default function CompressPdfTool() {
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-600 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-cyan-500/15 text-cyan-600 flex items-center justify-center shrink-0">
               <Lock className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -913,7 +913,7 @@ export default function CompressPdfTool() {
                       : `High-fidelity render at ${result.appliedDpi} DPI • ${result.appliedQuality}% quality`}
                 </span>
                 {mode === 'target-kb' && (
-                  <span className={`font-bold ${isTargetMet ? 'text-emerald-600' : 'text-amber-600'}`}>
+                  <span className={`font-bold ${isTargetMet ? 'text-emerald-600' : 'text-cyan-600'}`}>
                     {isTargetMet ? `Under ${targetKb} KB ✓` : `Closest to ${targetKb} KB`}
                   </span>
                 )}

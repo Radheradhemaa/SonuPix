@@ -191,7 +191,7 @@ export default function PregnancyWeightGainCalculator() {
             <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="space-y-6">
               <div className={`p-8 rounded-3xl text-white shadow-lg relative overflow-hidden ${
                 results.status === 'normal' ? 'bg-gradient-to-br from-teal-500 to-emerald-600' :
-                results.status === 'high' ? 'bg-gradient-to-br from-orange-500 to-red-500' :
+                results.status === 'high' ? 'bg-gradient-to-br from-violet-500 to-red-500' :
                 'bg-gradient-to-br from-blue-400 to-blue-600'
               }`}>
                 <div className="relative z-10 flex flex-col sm:flex-row items-center gap-6">

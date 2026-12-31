@@ -641,7 +641,7 @@ export default function AiTextHumanizer() {
         {/* Quick Sample Text Loader */}
         <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border/60 text-xs">
           <span className="text-text-muted font-medium flex items-center gap-1">
-            <Lightbulb className="w-3.5 h-3.5 text-amber-500" /> Test with AI Samples:
+            <Lightbulb className="w-3.5 h-3.5 text-cyan-500" /> Test with AI Samples:
           </span>
           <button
             onClick={() => handleLoadSample('chatgpt_essay')}
@@ -714,7 +714,7 @@ export default function AiTextHumanizer() {
                     inputMetrics.aiScore > 65
                       ? 'text-rose-500'
                       : inputMetrics.aiScore > 35
-                      ? 'text-amber-500'
+                      ? 'text-cyan-500'
                       : 'text-emerald-500'
                   }`}
                 >
@@ -810,7 +810,7 @@ export default function AiTextHumanizer() {
                     outputMetrics.aiScore <= 15
                       ? 'text-emerald-500'
                       : outputMetrics.aiScore <= 40
-                      ? 'text-amber-500'
+                      ? 'text-cyan-500'
                       : 'text-rose-500'
                   }`}
                 >

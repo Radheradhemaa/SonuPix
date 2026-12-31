@@ -123,14 +123,14 @@ export const FONT_FAMILIES = [
 
 export const TEXT_COLORS = [
   '#111827', '#374151', '#6b7280', '#9ca3af',
-  '#dc2626', '#ea580c', '#d97706', '#ca8a04',
+  '#dc2626', '#6D28D9', '#0891B2', '#ca8a04',
   '#16a34a', '#0d9488', '#0284c7', '#2563eb',
   '#4f46e5', '#7c3aed', '#c026d3', '#db2777',
 ];
 
 export const HIGHLIGHT_COLORS = [
   '#fef08a', '#bbf7d0', '#bfdbfe', '#fecaca',
-  '#fed7aa', '#e9d5ff', '#a5f3fc', '#fbcfe8',
+  '#DDD6FE', '#e9d5ff', '#a5f3fc', '#fbcfe8',
   '#f3f4f6', '#ffffff',
 ];
 

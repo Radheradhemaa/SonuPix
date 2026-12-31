@@ -52,7 +52,7 @@ export const SONUPIX_CATEGORIES: SonuPixCategoryMeta[] = [
     name: 'PDF & Document Tools',
     shortName: 'PDF & Docs',
     description: 'Edit, merge, split, compress, sign, redact, convert, and build polished PDF & Word documents.',
-    accentHex: '#F59E0B',
+    accentHex: '#06B6D4',
     route: '/pdf-documents',
     legacyCategory: 'pdf',
   },

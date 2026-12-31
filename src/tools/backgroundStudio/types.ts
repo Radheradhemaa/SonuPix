@@ -311,11 +311,11 @@ export const SOLID_COLOR_SWATCHES: { color: string; label: string; group: string
   { color: '#dc2626', label: 'Red', group: 'Core' },
   { color: '#16a34a', label: 'Green', group: 'Core' },
   { color: '#eab308', label: 'Yellow', group: 'Core' },
-  { color: '#f97316', label: 'Orange', group: 'Core' },
+  { color: '#7C3AED', label: 'Orange', group: 'Core' },
   { color: '#0d9488', label: 'Teal', group: 'Core' },
   { color: '#4f46e5', label: 'Indigo', group: 'Core' },
   { color: '#be185d', label: 'Berry', group: 'Core' },
-  { color: '#fef3c7', label: 'Warm Cream', group: 'Pastel' },
+  { color: '#E0F2FE', label: 'Warm Cream', group: 'Pastel' },
   { color: '#fce7f3', label: 'Blush', group: 'Pastel' },
   { color: '#d1fae5', label: 'Mint', group: 'Pastel' },
   { color: '#ede9fe', label: 'Lavender', group: 'Pastel' },
@@ -335,7 +335,7 @@ export const GRADIENT_PRESETS: { id: string; label: string; gradient: GradientCo
   {
     id: 'sunset-amber',
     label: 'Sunset Amber',
-    gradient: { type: 'linear', angle: 120, color1: '#fb7185', color2: '#f97316', color3: '#fde047', useThirdStop: true },
+    gradient: { type: 'linear', angle: 120, color1: '#fb7185', color2: '#7C3AED', color3: '#fde047', useThirdStop: true },
   },
   {
     id: 'emerald-glow',
@@ -355,7 +355,7 @@ export const GRADIENT_PRESETS: { id: string; label: string; gradient: GradientCo
   {
     id: 'warm-sand',
     label: 'Warm Sand',
-    gradient: { type: 'linear', angle: 160, color1: '#fef3c7', color2: '#fdba74', color3: '#d6d3d1', useThirdStop: true },
+    gradient: { type: 'linear', angle: 160, color1: '#E0F2FE', color2: '#C4B5FD', color3: '#d6d3d1', useThirdStop: true },
   },
   {
     id: 'sky-horizon',

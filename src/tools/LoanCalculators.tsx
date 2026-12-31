@@ -351,7 +351,7 @@ export default function LoanCalculators({ toolId }: { toolId: string }) {
         )}
 
         {rateType === 'flat' && (
-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-700 dark:text-amber-300 flex items-center gap-2">
+          <div className="rounded-xl border border-cyan-500/30 bg-cyan-500/10 p-2.5 text-xs text-cyan-700 dark:text-cyan-300 flex items-center gap-2">
             <ShieldAlert className="w-4 h-4 shrink-0" />
             <span>
               A {rate}% flat rate equals roughly <strong>{calc.effectiveReducingApr.toFixed(2)}%</strong> effective reducing interest!
@@ -502,7 +502,7 @@ export default function LoanCalculators({ toolId }: { toolId: string }) {
                 <span>Total EMI-to-Income Ratio:</span>
                 <span
                   className={`font-bold ${
-                    calc.foirPct <= 45 ? 'text-emerald-600' : calc.foirPct <= 60 ? 'text-amber-600' : 'text-red-500'
+                    calc.foirPct <= 45 ? 'text-emerald-600' : calc.foirPct <= 60 ? 'text-cyan-600' : 'text-red-500'
                   }`}
                 >
                   {calc.foirPct.toFixed(1)}% ({calc.foirPct <= 45 ? 'Healthy Approval' : calc.foirPct <= 60 ? 'Moderate' : 'High Debt Load'})
@@ -627,7 +627,7 @@ export default function LoanCalculators({ toolId }: { toolId: string }) {
                     <tr key={row.year}>
                       <td className="p-2 font-bold">Year {row.year}</td>
                       <td className="p-2">{formatMoney(row.principal, currency)}</td>
-                      <td className="p-2 text-amber-600">{formatMoney(row.interest, currency)}</td>
+                      <td className="p-2 text-cyan-600">{formatMoney(row.interest, currency)}</td>
                       {calc.interestSaved > 0 && <td className="p-2 text-emerald-600">{formatMoney(row.prepayment, currency)}</td>}
                       <td className="p-2 font-bold">{formatMoney(row.endingBalance, currency)}</td>
                     </tr>
@@ -651,7 +651,7 @@ export default function LoanCalculators({ toolId }: { toolId: string }) {
                       <td className="p-2 font-bold">M{row.month}</td>
                       <td className="p-2">{formatMoney(row.emiPaid + row.prepayment, currency)}</td>
                       <td className="p-2">{formatMoney(row.principal + row.prepayment, currency)}</td>
-                      <td className="p-2 text-amber-600">{formatMoney(row.interest, currency)}</td>
+                      <td className="p-2 text-cyan-600">{formatMoney(row.interest, currency)}</td>
                       <td className="p-2 font-bold">{formatMoney(row.closing, currency)}</td>
                     </tr>
                   ))}

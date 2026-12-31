@@ -1396,7 +1396,7 @@ export function getQualityRating(metrics: SpeedMetrics): {
     return { label: 'Very Good', color: 'text-blue-600 dark:text-blue-400', bg: 'bg-blue-500/10', summary: 'Great for HD/4K streaming, video calls, and multi-device use.' };
   }
   if (download >= 15 && ping <= 110) {
-    return { label: 'Good', color: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-500/10', summary: 'Smooth for browsing, Full HD streaming, and standard meetings.' };
+    return { label: 'Good', color: 'text-cyan-600 dark:text-cyan-400', bg: 'bg-cyan-500/10', summary: 'Smooth for browsing, Full HD streaming, and standard meetings.' };
   }
   return { label: 'Fair', color: 'text-red-600 dark:text-red-400', bg: 'bg-red-500/10', summary: 'Basic browsing works; HD video or large uploads may feel slow.' };
 }

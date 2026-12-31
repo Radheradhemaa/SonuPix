@@ -708,7 +708,7 @@ export default function PdfImageExtractor() {
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <Lock className="w-5 h-5 text-amber-600" />
+                <Lock className="w-5 h-5 text-cyan-600" />
                 <h3 className="font-bold text-base">Encrypted PDF Password</h3>
               </div>
               <button

@@ -1443,7 +1443,7 @@ export default function PdfRedactionStudio() {
                             <button
                               type="button"
                               onClick={() => commitBoxes((prev) => prev.filter((b) => b.pageNum !== currentPage))}
-                              className="text-amber-600 hover:underline cursor-pointer"
+                              className="text-cyan-600 hover:underline cursor-pointer"
                             >
                               Clear Page
                             </button>

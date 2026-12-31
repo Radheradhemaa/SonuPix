@@ -481,7 +481,7 @@ export default function WordToPdfTool() {
             )}
 
             {downloadError && (
-              <div className="flex items-start gap-2 bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 p-3 rounded-xl text-xs sm:text-sm">
+              <div className="flex items-start gap-2 bg-cyan-500/10 border border-cyan-500/30 text-cyan-700 dark:text-cyan-300 p-3 rounded-xl text-xs sm:text-sm">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>{downloadError}</span>
               </div>
@@ -688,7 +688,7 @@ export default function WordToPdfTool() {
             </div>
 
             {downloadError && (
-              <div className="px-3 sm:px-5 py-2 bg-amber-500/10 border-b border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs flex items-center gap-2 shrink-0">
+              <div className="px-3 sm:px-5 py-2 bg-cyan-500/10 border-b border-cyan-500/30 text-cyan-700 dark:text-cyan-300 text-xs flex items-center gap-2 shrink-0">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{downloadError}</span>
               </div>

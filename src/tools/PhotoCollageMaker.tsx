@@ -80,7 +80,7 @@ const BG_PRESETS = [
   { id: '#ffffff', label: 'Pure White', type: 'solid' as const, value: '#ffffff' },
   { id: '#111827', label: 'Midnight', type: 'solid' as const, value: '#111827' },
   { id: '#fdf2f8', label: 'Blush', type: 'solid' as const, value: '#fdf2f8' },
-  { id: '#fef3c7', label: 'Warm Cream', type: 'solid' as const, value: '#fef3c7' },
+  { id: '#E0F2FE', label: 'Warm Cream', type: 'solid' as const, value: '#E0F2FE' },
   { id: 'grad-sunset', label: 'Sunset', type: 'gradient' as const, from: '#ff7e5f', to: '#feb47b' },
   { id: 'grad-ocean', label: 'Ocean', type: 'gradient' as const, from: '#2b5876', to: '#4e4376' },
   { id: 'grad-mint', label: 'Mint', type: 'gradient' as const, from: '#a8ff78', to: '#78ffd6' },

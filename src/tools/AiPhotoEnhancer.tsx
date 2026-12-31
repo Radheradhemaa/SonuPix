@@ -310,7 +310,7 @@ export default function AiPhotoEnhancer() {
             className="order-1 lg:order-1 scroll-mt-11 preview-sticky-pane bg-surface border border-border rounded-xl p-2 flex flex-col gap-1.5 lg:min-h-0 lg:h-full lg:overflow-hidden shadow-xs"
           >
             {uploadWarning && (
-              <div className="rounded-lg border border-amber-300/70 bg-amber-50 dark:bg-amber-950/30 px-2.5 py-1.5 text-[11px] text-amber-800 dark:text-amber-200 shrink-0">
+              <div className="rounded-lg border border-cyan-300/70 bg-cyan-50 dark:bg-cyan-950/30 px-2.5 py-1.5 text-[11px] text-cyan-800 dark:text-cyan-200 shrink-0">
                 {uploadWarning}
               </div>
             )}

@@ -82,7 +82,7 @@ const STYLE_THEMES: {
   { id: 'light-paper', label: 'Crisp Paper', bg: '#ffffff', fg: '#111827', isColor: false },
   { id: 'matrix-green', label: 'Matrix Green', bg: '#050b06', fg: '#22c55e', isColor: false },
   { id: 'cyberpunk', label: 'Cyberpunk Neon', bg: '#0b0518', fg: '#38bdf8', isColor: false },
-  { id: 'retro-amber', label: 'Retro Amber', bg: '#120c04', fg: '#f59e0b', isColor: false },
+  { id: 'retro-amber', label: 'Retro Amber', bg: '#120c04', fg: '#06B6D4', isColor: false },
   { id: 'gameboy', label: 'GameBoy DMG', bg: '#0f380f', fg: '#9bbc0f', isColor: false },
   { id: 'blueprint', label: 'Blueprint Cyan', bg: '#082f49', fg: '#bae6fd', isColor: false },
   { id: 'custom', label: 'Custom Colors', bg: '#0f172a', fg: '#e2e8f0', isColor: false },
@@ -90,7 +90,7 @@ const STYLE_THEMES: {
 
 const ASCII_GRADIENTS: { id: AsciiGradientId; label: string; stops: [string, string] }[] = [
   { id: 'none', label: 'Off (Theme)', stops: ['#38bdf8', '#38bdf8'] },
-  { id: 'sunset', label: 'Sunset', stops: ['#f97316', '#ec4899'] },
+  { id: 'sunset', label: 'Sunset', stops: ['#7C3AED', '#ec4899'] },
   { id: 'cyber', label: 'Cyber', stops: ['#22d3ee', '#c026d3'] },
   { id: 'emerald', label: 'Emerald', stops: ['#4ade80', '#0ea5e9'] },
   { id: 'fire', label: 'Fire', stops: ['#facc15', '#ef4444'] },
@@ -904,7 +904,7 @@ export default function ImageToAsciiArt({ onDownloaded }: ImageToAsciiArtProps) 
       if (frameEffect === 'terminal') {
         ctx.fillStyle = isLightBackground ? 'rgba(15,23,42,0.08)' : 'rgba(255,255,255,0.07)';
         ctx.fillRect(0, 0, targetCanvas.width, terminalBarH);
-        const dotColors = ['#ef4444', '#f59e0b', '#22c55e'];
+        const dotColors = ['#ef4444', '#06B6D4', '#22c55e'];
         dotColors.forEach((dc, idx) => {
           ctx.fillStyle = dc;
           ctx.beginPath();

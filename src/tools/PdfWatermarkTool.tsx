@@ -37,7 +37,7 @@ type PageScope = 'all' | 'first' | 'odd' | 'even' | 'custom';
 type PdfFontChoice = 'helvetica' | 'times' | 'courier';
 
 const TEXT_PRESETS = ['CONFIDENTIAL', 'DRAFT', 'DO NOT COPY', 'APPROVED', 'SAMPLE', 'TOP SECRET'];
-const COLOR_SWATCHES = ['#dc2626', '#1e293b', '#2563eb', '#059669', '#d97706', '#7c3aed', '#ffffff'];
+const COLOR_SWATCHES = ['#dc2626', '#1e293b', '#2563eb', '#059669', '#0891B2', '#7c3aed', '#ffffff'];
 
 function hexToRgb(hex: string): { r: number; g: number; b: number } {
   const clean = hex.replace('#', '').padEnd(6, '0');
@@ -1210,7 +1210,7 @@ export default function PdfWatermarkTool() {
                   className={`ml-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
                     currentPageActive
                       ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                      : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                      : 'bg-cyan-500/15 text-cyan-600 dark:text-cyan-400'
                   }`}
                 >
                   {currentPageActive ? 'Watermark Active' : 'Skipped by Page Rule'}

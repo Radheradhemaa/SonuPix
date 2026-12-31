@@ -769,9 +769,9 @@ export default function PdfReaderStudio() {
             className="p-1.5 rounded-lg border border-border bg-bg-secondary cursor-pointer"
           >
             {theme === 'night' ? (
-              <Moon className="w-3.5 h-3.5 text-amber-400" />
+              <Moon className="w-3.5 h-3.5 text-cyan-400" />
             ) : theme === 'sepia' ? (
-              <Sun className="w-3.5 h-3.5 text-amber-700" />
+              <Sun className="w-3.5 h-3.5 text-cyan-700" />
             ) : (
               <Sun className="w-3.5 h-3.5" />
             )}
@@ -961,7 +961,7 @@ export default function PdfReaderStudio() {
                     {p}
                   </span>
                   {hasHit && (
-                    <span className="absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-amber-400 border border-white" />
+                    <span className="absolute top-1 right-1 w-2.5 h-2.5 rounded-full bg-cyan-400 border border-white" />
                   )}
                 </button>
               );

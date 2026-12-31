@@ -971,11 +971,11 @@ export default function SmartLetterheadStudio() {
         {interactive && settings.showSafeGuides && (
           <>
             <div
-              className="absolute inset-x-0 top-0 pointer-events-none bg-amber-500/10 border-b border-dashed border-amber-600/50"
+              className="absolute inset-x-0 top-0 pointer-events-none bg-cyan-500/10 border-b border-dashed border-cyan-600/50"
               style={{ height: `${mTopPct}%` }}
             />
             <div
-              className="absolute inset-x-0 bottom-0 pointer-events-none bg-amber-500/10 border-t border-dashed border-amber-600/50"
+              className="absolute inset-x-0 bottom-0 pointer-events-none bg-cyan-500/10 border-t border-dashed border-cyan-600/50"
               style={{ height: `${mBottomPct}%` }}
             />
             <div
@@ -1310,7 +1310,7 @@ export default function SmartLetterheadStudio() {
                             letterhead.detectionConfidence === 'high'
                               ? 'text-success'
                               : letterhead.detectionConfidence === 'medium'
-                                ? 'text-amber-600'
+                                ? 'text-cyan-600'
                                 : 'text-red-600'
                           }`}
                         >
@@ -2218,14 +2218,14 @@ export default function SmartLetterheadStudio() {
                             q.severity === 'error'
                               ? 'border-red-500/30 bg-red-500/5 text-red-700 dark:text-red-300'
                               : q.severity === 'warning'
-                                ? 'border-amber-500/30 bg-amber-500/5 text-amber-800 dark:text-amber-300'
+                                ? 'border-cyan-500/30 bg-cyan-500/5 text-cyan-800 dark:text-cyan-300'
                                 : 'border-success/25 bg-success/5 text-text-primary'
                           }`}
                         >
                           {q.severity === 'error' ? (
                             <XCircle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-red-600" />
                           ) : q.severity === 'warning' ? (
-                            <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-600" />
+                            <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5 text-cyan-600" />
                           ) : (
                             <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5 text-success" />
                           )}
@@ -2504,7 +2504,7 @@ export default function SmartLetterheadStudio() {
                       <button
                         type="button"
                         onClick={() => setActiveTab('export')}
-                        className="inline-flex items-center gap-1 font-semibold text-amber-700 hover:underline"
+                        className="inline-flex items-center gap-1 font-semibold text-cyan-700 hover:underline"
                       >
                         <AlertTriangle className="w-3.5 h-3.5" /> {warns} warning{warns > 1 ? 's' : ''} — Review
                       </button>

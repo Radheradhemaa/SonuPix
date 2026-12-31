@@ -724,7 +724,7 @@ export default function GovernmentFormPhotoChecker() {
     }
     if (status === 'warn') {
       return (
-        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 px-2.5 py-0.5 text-[11px] font-bold">
+        <span className="inline-flex items-center gap-1 rounded-full bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 px-2.5 py-0.5 text-[11px] font-bold">
           <AlertTriangle className="w-3.5 h-3.5" /> CHECK
         </span>
       );
@@ -740,7 +740,7 @@ export default function GovernmentFormPhotoChecker() {
     status === 'pass'
       ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-900 dark:text-emerald-200'
       : status === 'warn'
-        ? 'border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200'
+        ? 'border-cyan-500/30 bg-cyan-500/10 text-cyan-900 dark:text-cyan-200'
         : 'border-red-500/30 bg-red-500/10 text-red-900 dark:text-red-200';
 
   const extLabel = FORMAT_LABELS[outputFormat];
@@ -954,7 +954,7 @@ export default function GovernmentFormPhotoChecker() {
                 </label>
 
                 {formatWarning && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-cyan-700 dark:text-cyan-300">
                     <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> {formatWarning}
                   </span>
                 )}
@@ -1249,7 +1249,7 @@ export default function GovernmentFormPhotoChecker() {
                     className={`rounded-lg border px-2 py-1 text-[11px] font-semibold flex items-center gap-1.5 ${
                       alignMessage.tone === 'ok'
                         ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200'
-                        : 'border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-200'
+                        : 'border-cyan-500/30 bg-cyan-500/10 text-cyan-800 dark:text-cyan-200'
                     }`}
                   >
                     {alignMessage.tone === 'ok' ? (

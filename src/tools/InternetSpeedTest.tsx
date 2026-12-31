@@ -1163,7 +1163,7 @@ export default function InternetSpeedTest() {
           </div>
         )}
         {!error && notice && (
-          <div className="mt-5 p-4 bg-amber-500/10 border border-amber-500/20 rounded-xl flex items-center gap-3 text-amber-700 dark:text-amber-300 text-sm">
+          <div className="mt-5 p-4 bg-cyan-500/10 border border-cyan-500/20 rounded-xl flex items-center gap-3 text-cyan-700 dark:text-cyan-300 text-sm">
             <Info className="w-5 h-5 shrink-0" />
             <span>{notice}</span>
           </div>
@@ -1193,7 +1193,7 @@ export default function InternetSpeedTest() {
                   ? 'bg-bg-secondary text-text-muted'
                   : item.ok
                     ? 'bg-emerald-500/10 text-emerald-500'
-                    : 'bg-amber-500/10 text-amber-500'
+                    : 'bg-cyan-500/10 text-cyan-500'
               }`}
             >
               {item.icon}

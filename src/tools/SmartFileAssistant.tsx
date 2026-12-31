@@ -1003,7 +1003,7 @@ export default function SmartFileAssistant() {
             </div>
 
             {result.warnings.length > 0 && (
-              <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-[13px] text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
+              <div className="mt-4 rounded-xl border border-cyan-300 bg-cyan-50 p-3 text-[13px] text-cyan-900 dark:border-cyan-900/60 dark:bg-cyan-950/30 dark:text-cyan-200">
                 {result.warnings.map((w, i) => (
                   <p key={i}>{w}</p>
                 ))}
@@ -1338,7 +1338,7 @@ export default function SmartFileAssistant() {
                           {buildMetaLine(item)}
                         </p>
                         {item.extensionMismatch && item.mismatchNote && (
-                          <p className="mt-0.5 flex items-center gap-1 truncate text-[10.5px] text-amber-700 dark:text-amber-300" title={item.mismatchNote}>
+                          <p className="mt-0.5 flex items-center gap-1 truncate text-[10.5px] text-cyan-700 dark:text-cyan-300" title={item.mismatchNote}>
                             <ShieldAlert className="h-3 w-3 shrink-0" />
                             <span className="truncate">{item.mismatchNote}</span>
                           </p>
@@ -1349,7 +1349,7 @@ export default function SmartFileAssistant() {
                           </p>
                         )}
                         {item.warning && !item.error && (
-                          <p className="mt-0.5 truncate text-[10.5px] text-amber-700 dark:text-amber-300" title={item.warning}>
+                          <p className="mt-0.5 truncate text-[10.5px] text-cyan-700 dark:text-cyan-300" title={item.warning}>
                             {item.warning}
                           </p>
                         )}

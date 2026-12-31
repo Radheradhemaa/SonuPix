@@ -457,7 +457,7 @@ export default function PhotoMosaicMaker() {
                   </div>
                 </div>
                 {tileAssets.length === 0 ? (
-                  <p className="text-[11px] text-amber-600 dark:text-amber-400">
+                  <p className="text-[11px] text-cyan-600 dark:text-cyan-400">
                     Upload 10–300 photos for a true photo mosaic, or switch to <strong>Self-Slice</strong> to use your target photo automatically.
                   </p>
                 ) : (

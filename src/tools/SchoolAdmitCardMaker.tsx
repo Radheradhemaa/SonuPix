@@ -77,7 +77,7 @@ const TEMPLATES: { id: AdmitTemplateId; label: string; primary: string; accent: 
   { id: 'school', label: 'School Exam', primary: '#1e3a8a', accent: '#2563eb', title: 'MID-TERM EXAMINATION ADMIT CARD' },
   { id: 'college', label: 'College Exam', primary: '#312e81', accent: '#7c3aed', title: 'END-SEMESTER HALL TICKET' },
   { id: 'competitive', label: 'Competitive Mock', primary: '#0f172a', accent: '#0d9488', title: 'MOCK TEST ADMIT CARD' },
-  { id: 'coaching', label: 'Coaching Test', primary: '#9a3412', accent: '#ea580c', title: 'TEST SERIES ENTRY PASS' },
+  { id: 'coaching', label: 'Coaching Test', primary: '#4C1D95', accent: '#6D28D9', title: 'TEST SERIES ENTRY PASS' },
   { id: 'semester', label: 'Semester Exam', primary: '#14532d', accent: '#059669', title: 'SEMESTER EXAMINATION PASS' },
   { id: 'annual', label: 'Annual Exam', primary: '#831843', accent: '#db2777', title: 'ANNUAL EXAMINATION ADMIT CARD' },
 ];
@@ -689,7 +689,7 @@ export default function SchoolAdmitCardMaker() {
 
   return (
     <div className="space-y-3">
-      <div className="px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs flex items-start gap-2">
+      <div className="px-3 py-2 rounded-lg bg-cyan-500/10 border border-cyan-500/30 text-cyan-800 dark:text-cyan-300 text-xs flex items-start gap-2">
         <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
         <span>
           <strong>Sample Template Notice:</strong> This tool generates editable admit card templates for authorized schools, colleges, and coaching institutes. Output is not an official government or board credential.

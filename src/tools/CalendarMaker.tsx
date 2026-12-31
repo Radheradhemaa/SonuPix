@@ -60,7 +60,7 @@ const DEFAULT_MONTHS = [
 const THEMES: Record<ThemeId, { label: string; headerBg: string; accent: string; weekendBg: string; badge: string }> = {
   royal: { label: 'Royal Blue', headerBg: 'linear-gradient(135deg,#1e3a8a,#2563eb)', accent: '#1d4ed8', weekendBg: '#eff6ff', badge: '#dbeafe' },
   emerald: { label: 'Emerald', headerBg: 'linear-gradient(135deg,#065f46,#10b981)', accent: '#047857', weekendBg: '#ecfdf5', badge: '#d1fae5' },
-  saffron: { label: 'Saffron Gold', headerBg: 'linear-gradient(135deg,#c2410c,#f59e0b)', accent: '#c2410c', weekendBg: '#fff7ed', badge: '#ffedd5' },
+  saffron: { label: 'Saffron Gold', headerBg: 'linear-gradient(135deg,#5B21B6,#06B6D4)', accent: '#5B21B6', weekendBg: '#F5F3FF', badge: '#EDE9FE' },
   minimal: { label: 'Minimal Dark', headerBg: 'linear-gradient(135deg,#0f172a,#334155)', accent: '#0f172a', weekendBg: '#f1f5f9', badge: '#e2e8f0' },
   rose: { label: 'Rose Classic', headerBg: 'linear-gradient(135deg,#9f1239,#e11d48)', accent: '#be123c', weekendBg: '#fff1f2', badge: '#ffe4e6' },
   slate: { label: 'Teal Studio', headerBg: 'linear-gradient(135deg,#134e4a,#0d9488)', accent: '#0f766e', weekendBg: '#f0fdfa', badge: '#ccfbf1' },
@@ -126,7 +126,7 @@ function getMonthGrid(year: number, month: number, weekStart: 'sun' | 'mon') {
 
 const CAT_BADGE: Record<CalendarEvent['category'], string> = {
   holiday: 'bg-rose-100 text-rose-800 border-rose-200',
-  birthday: 'bg-amber-100 text-amber-800 border-amber-200',
+  birthday: 'bg-cyan-100 text-cyan-800 border-cyan-200',
   anniversary: 'bg-pink-100 text-pink-800 border-pink-200',
   event: 'bg-blue-100 text-blue-800 border-blue-200',
   note: 'bg-emerald-100 text-emerald-800 border-emerald-200',
@@ -583,7 +583,7 @@ export default function CalendarMaker() {
 
       {leftTab === 'events' && (
         <div className="space-y-2.5">
-          <div className="p-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[10.5px] text-amber-800 dark:text-amber-300 flex gap-1.5">
+          <div className="p-2 rounded-lg bg-cyan-500/10 border border-cyan-500/30 text-[10.5px] text-cyan-800 dark:text-cyan-300 flex gap-1.5">
             <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
             <span>Holiday toggles are <strong>editable reference dates</strong> only — verify official government notifications for your region.</span>
           </div>

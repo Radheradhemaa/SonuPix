@@ -1628,7 +1628,7 @@ export default function DocsEditor() {
 
       {/* ---------------- Contextual Table / Image Action Bar -------------- */}
       {(activeCell || selectedImg) && (
-        <div className="flex flex-wrap items-center gap-1.5 px-3 py-1.5 border-b border-border bg-amber-500/10 text-[11px]">
+        <div className="flex flex-wrap items-center gap-1.5 px-3 py-1.5 border-b border-border bg-cyan-500/10 text-[11px]">
           {activeCell && (
             <>
               <span className="font-bold text-text-primary mr-1">Table Tools:</span>

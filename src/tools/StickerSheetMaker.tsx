@@ -702,7 +702,7 @@ export default function StickerSheetMaker() {
               }}
               className="btn bs px-4 py-2.5 text-sm gap-2"
             >
-              <Smile className="w-4 h-4 text-amber-500" /> Start With Emoji
+              <Smile className="w-4 h-4 text-cyan-500" /> Start With Emoji
             </button>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] text-text-muted pt-1">

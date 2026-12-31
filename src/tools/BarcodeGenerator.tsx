@@ -115,7 +115,7 @@ const COLOR_PRESETS: ColorPreset[] = [
   { id: 'corporate', name: 'Corporate Blue', fg: '#1d4ed8', bg: '#ffffff' },
   { id: 'emerald', name: 'Emerald Forest', fg: '#047857', bg: '#ffffff' },
   { id: 'crimson', name: 'Crimson Red', fg: '#b91c1c', bg: '#ffffff' },
-  { id: 'sunset', name: 'Sunset Bronze', fg: '#c2410c', bg: '#fff7ed' },
+  { id: 'sunset', name: 'Sunset Bronze', fg: '#5B21B6', bg: '#F5F3FF' },
 ];
 
 export default function BarcodeGenerator() {

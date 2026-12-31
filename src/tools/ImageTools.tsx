@@ -1131,7 +1131,7 @@ export default function ImageTools({ toolId }: { toolId: string }) {
                       <div
                         className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border flex items-center gap-1.5 tabular-nums transition-all ${
                           isCalculatingLive
-                            ? 'bg-amber-50 border-amber-300 text-amber-800 animate-pulse'
+                            ? 'bg-cyan-50 border-cyan-300 text-cyan-800 animate-pulse'
                             : 'bg-emerald-50 border-emerald-400 text-emerald-800'
                         }`}
                         aria-live="polite"

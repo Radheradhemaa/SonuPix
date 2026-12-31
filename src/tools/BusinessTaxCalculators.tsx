@@ -312,7 +312,7 @@ function GstCalculatorIndia() {
               </div>
               <div className="bg-surface border border-border rounded-2xl p-4 shadow-sm">
                 <div className="text-[11px] font-semibold text-text-muted">Total GST + Cess</div>
-                <div className="text-xl font-black text-amber-600 mt-1">
+                <div className="text-xl font-black text-cyan-600 mt-1">
                   {formatMoney(singleCalc.gstAmount + singleCalc.cessAmount, 'INR', 2)}
                 </div>
                 <div className="text-[11px] text-text-secondary mt-0.5">
@@ -348,17 +348,17 @@ function GstCalculatorIndia() {
                   <>
                     <div className="rounded-xl bg-bg-secondary/50 border border-border p-3">
                       <div className="text-text-muted text-[11px]">CGST ({gstRate / 2}%)</div>
-                      <div className="font-bold mt-0.5 text-amber-600">{formatMoney(singleCalc.cgst, 'INR', 2)}</div>
+                      <div className="font-bold mt-0.5 text-cyan-600">{formatMoney(singleCalc.cgst, 'INR', 2)}</div>
                     </div>
                     <div className="rounded-xl bg-bg-secondary/50 border border-border p-3">
                       <div className="text-text-muted text-[11px]">SGST ({gstRate / 2}%)</div>
-                      <div className="font-bold mt-0.5 text-amber-600">{formatMoney(singleCalc.sgst, 'INR', 2)}</div>
+                      <div className="font-bold mt-0.5 text-cyan-600">{formatMoney(singleCalc.sgst, 'INR', 2)}</div>
                     </div>
                   </>
                 ) : (
                   <div className="rounded-xl bg-bg-secondary/50 border border-border p-3 col-span-2">
                     <div className="text-text-muted text-[11px]">IGST ({gstRate}%)</div>
-                    <div className="font-bold mt-0.5 text-amber-600">{formatMoney(singleCalc.igst, 'INR', 2)}</div>
+                    <div className="font-bold mt-0.5 text-cyan-600">{formatMoney(singleCalc.igst, 'INR', 2)}</div>
                   </div>
                 )}
                 <div className="rounded-xl bg-accent/10 border border-accent/25 p-3">
@@ -377,7 +377,7 @@ function GstCalculatorIndia() {
               secondaryValue={singleCalc.gstAmount + singleCalc.cessAmount}
               primaryLabel={`Taxable Net (${formatMoney(singleCalc.netAmount, 'INR', 2)})`}
               secondaryLabel={`GST + Cess (${formatMoney(singleCalc.gstAmount + singleCalc.cessAmount, 'INR', 2)})`}
-              secondaryColor="#f59e0b"
+              secondaryColor="#06B6D4"
               centerTop="Total"
               centerBottom={formatMoney(singleCalc.grossAmount, 'INR', 0)}
             />
@@ -521,7 +521,7 @@ function GstCalculatorIndia() {
                       </select>
                     </td>
                     <td className="p-2 font-medium">{formatMoney(row.net, 'INR', 2)}</td>
-                    <td className="p-2 text-amber-600">{formatMoney(row.gst + row.cess, 'INR', 2)}</td>
+                    <td className="p-2 text-cyan-600">{formatMoney(row.gst + row.cess, 'INR', 2)}</td>
                     <td className="p-2 font-bold">{formatMoney(row.total, 'INR', 2)}</td>
                     <td className="p-1.5">
                       <button
@@ -549,17 +549,17 @@ function GstCalculatorIndia() {
               <>
                 <div className="rounded-xl bg-bg-secondary/50 p-3 text-xs">
                   <div className="text-text-muted">Total CGST</div>
-                  <div className="text-base font-black text-amber-600 mt-0.5">{formatMoney(invoiceCalc.cgst, 'INR', 2)}</div>
+                  <div className="text-base font-black text-cyan-600 mt-0.5">{formatMoney(invoiceCalc.cgst, 'INR', 2)}</div>
                 </div>
                 <div className="rounded-xl bg-bg-secondary/50 p-3 text-xs">
                   <div className="text-text-muted">Total SGST</div>
-                  <div className="text-base font-black text-amber-600 mt-0.5">{formatMoney(invoiceCalc.sgst, 'INR', 2)}</div>
+                  <div className="text-base font-black text-cyan-600 mt-0.5">{formatMoney(invoiceCalc.sgst, 'INR', 2)}</div>
                 </div>
               </>
             ) : (
               <div className="rounded-xl bg-bg-secondary/50 p-3 text-xs col-span-2">
                 <div className="text-text-muted">Total IGST</div>
-                <div className="text-base font-black text-amber-600 mt-0.5">{formatMoney(invoiceCalc.igst, 'INR', 2)}</div>
+                <div className="text-base font-black text-cyan-600 mt-0.5">{formatMoney(invoiceCalc.igst, 'INR', 2)}</div>
               </div>
             )}
             <div className="rounded-xl bg-accent/10 border border-accent/25 p-3 text-xs">

@@ -965,10 +965,10 @@ function ImageCompressorWorkspace({ file, onReset, imagesRef }: WorkspaceProps) 
             <div
               className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-black tracking-tight border flex items-center gap-1.5 shadow-sm transition-all tabular-nums ${
                 currentImage.isProcessing
-                  ? 'bg-amber-50 border-amber-300 text-amber-800 animate-pulse'
+                  ? 'bg-cyan-50 border-cyan-300 text-cyan-800 animate-pulse'
                   : targetMet
                     ? 'bg-emerald-50 border-emerald-400 text-emerald-800 ring-2 ring-emerald-500/20'
-                    : 'bg-amber-50 border-amber-400 text-amber-900 ring-2 ring-amber-500/20'
+                    : 'bg-cyan-50 border-cyan-400 text-cyan-900 ring-2 ring-cyan-500/20'
               }`}
               aria-live="polite"
             >
@@ -1178,7 +1178,7 @@ function ImageCompressorWorkspace({ file, onReset, imagesRef }: WorkspaceProps) 
 
                 {currentImage.settings.format === 'image/png' &&
                   currentImage.effectiveFormat !== 'image/png' && (
-                    <p className="text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 leading-snug">
+                    <p className="text-[10px] font-semibold text-cyan-700 bg-cyan-50 border border-cyan-200 rounded-lg px-2.5 py-1.5 leading-snug">
                       Auto-using {formatLabel(currentImage.effectiveFormat)} so your photo reaches {currentImage.settings.targetKB} KB cleanly without losing sharpness.
                     </p>
                   )}

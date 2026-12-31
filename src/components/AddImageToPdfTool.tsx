@@ -1310,7 +1310,7 @@ export default function AddImageToPdfTool() {
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-600 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-cyan-500/15 text-cyan-600 flex items-center justify-center shrink-0">
               <Lock className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -1450,14 +1450,14 @@ export default function AddImageToPdfTool() {
         </div>
 
         {isEncrypted && (
-          <div className="p-4 bg-amber-500/10 border border-amber-500/20 rounded-xl space-y-2.5">
-            <label className="text-xs font-bold text-amber-600 flex items-center gap-1.5">
+          <div className="p-4 bg-cyan-500/10 border border-cyan-500/20 rounded-xl space-y-2.5">
+            <label className="text-xs font-bold text-cyan-600 flex items-center gap-1.5">
               <Lock className="w-4 h-4" /> Document Password Required
             </label>
             <div className="flex gap-2">
               <input
                 type="password"
-                className="fi border-amber-500/40 flex-1"
+                className="fi border-cyan-500/40 flex-1"
                 value={documentPassword}
                 onChange={(e) => setDocumentPassword(e.target.value)}
                 placeholder="Enter PDF password"
@@ -1909,7 +1909,7 @@ export default function AddImageToPdfTool() {
           </div>
         )}
         {warning && (
-          <div className="bg-amber-500/10 border border-amber-500/20 text-amber-600 p-3.5 rounded-xl text-sm">
+          <div className="bg-cyan-500/10 border border-cyan-500/20 text-cyan-600 p-3.5 rounded-xl text-sm">
             {warning}
           </div>
         )}

@@ -3495,7 +3495,7 @@ const PdfEditorWorkspace = React.forwardRef(
               className="flex items-center gap-2 px-3 py-2 sm:px-6 sm:py-2.5 bg-[#1a1a1a] hover:bg-black text-white rounded-full font-black text-[10px] uppercase tracking-widest shadow-xl hover:shadow-2xl transition-all active:scale-95 disabled:opacity-50 shrink-0"
             >
               {state.isProcessing ? (
-                <Sparkles className="w-4 h-4 animate-spin text-amber-400" />
+                <Sparkles className="w-4 h-4 animate-spin text-cyan-400" />
               ) : (
                 <Download className="w-4 h-4" />
               )}
