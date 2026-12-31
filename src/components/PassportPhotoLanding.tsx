@@ -73,7 +73,7 @@ export function isSupportedPassportImageFile(file: File): boolean {
   return /\.(jpg|jpeg|jfif|png|webp|gif|bmp|avif|heic|heif)$/i.test(file.name);
 }
 
-interface SonuPixHeaderProps {
+interface sonupixHeaderProps {
   mode: 'landing' | 'editor' | 'after';
   activeStep?: 1 | 2 | 3 | 4 | 5;
   onSelectStep?: (stepId: 1 | 2 | 3 | 4 | 5) => void;
@@ -88,7 +88,7 @@ export function PassportSocialShareIcons({ compact = false }: { compact?: boolea
     typeof window !== 'undefined'
       ? window.location.href
       : 'https://www.sonupix.com/passport-photo-maker';
-  const shareText = 'Create studio passport photos online in seconds on SonuPix';
+  const shareText = 'Create studio passport photos online in seconds on sonupix';
   const whatsappUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(`${shareText} - ${shareUrl}`)}`;
   const facebookUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`;
   const twitterUrl = `https://twitter.com/intent/tweet?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(shareText)}`;
@@ -97,7 +97,7 @@ export function PassportSocialShareIcons({ compact = false }: { compact?: boolea
     try {
       if (navigator.share) {
         await navigator.share({
-          title: 'SonuPix Passport Photo Maker',
+          title: 'sonupix Passport Photo Maker',
           text: shareText,
           url: shareUrl,
         });
@@ -170,13 +170,13 @@ export function PassportSocialShareIcons({ compact = false }: { compact?: boolea
   );
 }
 
-export function SonuPixHeader({
+export function sonupixHeader({
   mode,
   activeStep = 1,
   onSelectStep,
   onTriggerUpload,
   onStartOver,
-}: SonuPixHeaderProps) {
+}: sonupixHeaderProps) {
   const [isNavOpen, setIsNavOpen] = useState(false);
   const navMenuRef = useRef<HTMLDivElement>(null);
 
@@ -199,7 +199,7 @@ export function SonuPixHeader({
           <Link
             to="/"
             className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-200 bg-slate-50/80 hover:bg-slate-100 text-slate-700 hover:text-[#0F172A] text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
-            title="Back to SonuPix Homepage"
+            title="Back to sonupix Homepage"
             aria-label="Back to Homepage"
           >
             <ArrowLeft className="w-3.5 h-3.5 text-slate-500 shrink-0" />
@@ -209,7 +209,7 @@ export function SonuPixHeader({
           <Link
             to="/"
             className="inline-flex items-center gap-1.5 shrink-0 group focus:outline-none"
-            aria-label="SonuPix Home"
+            aria-label="sonupix Home"
           >
             <svg
               viewBox="0 0 40 32"
@@ -224,11 +224,11 @@ export function SonuPixHeader({
                 strokeWidth="2.8"
                 strokeLinejoin="round"
               />
-              <circle cx="20" cy="17.5" r="5.2" stroke="#F97316" strokeWidth="2.8" />
+              <circle cx="20" cy="17.5" r="5.2" stroke="#7C3AED" strokeWidth="2.8" />
             </svg>
             <span className="text-[15px] sm:text-[17px] font-extrabold tracking-[-0.03em] leading-none">
-              <span className="text-[#0F172A]">sonupix</span>
-              <span className="text-[#F97316]">tools</span>
+              <span className="text-[#0F172A]">Sonu</span>
+              <span className="text-[#7C3AED]">Pix</span>
             </span>
           </Link>
 
@@ -251,9 +251,9 @@ export function SonuPixHeader({
                 <Link
                   to="/"
                   onClick={() => setIsNavOpen(false)}
-                  className="flex items-center gap-2 px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-orange-50/70 hover:text-[#EA580C] transition-colors"
+                  className="flex items-center gap-2 px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-violet-50/70 hover:text-[#6D28D9] transition-colors"
                 >
-                  <Home className="w-3.5 h-3.5 text-[#F97316]" />
+                  <Home className="w-3.5 h-3.5 text-[#7C3AED]" />
                   <span>Go to Homepage</span>
                 </Link>
                 <Link
@@ -262,7 +262,7 @@ export function SonuPixHeader({
                   className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
                 >
                   <Grid3X3 className="w-3.5 h-3.5 text-slate-500" />
-                  <span>All SonuPix</span>
+                  <span>All sonupix</span>
                 </Link>
                 <Link
                   to="/image"
@@ -314,7 +314,7 @@ export function SonuPixHeader({
                   onClick={() => onSelectStep(st.id)}
                   className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all whitespace-nowrap flex items-center gap-1 cursor-pointer ${
                     isCurrent
-                      ? 'bg-white text-[#EA580C] shadow-xs border border-slate-200/80'
+                      ? 'bg-white text-[#6D28D9] shadow-xs border border-slate-200/80'
                       : isCompleted
                         ? 'text-slate-800 hover:bg-white/60'
                         : 'text-slate-500 hover:text-slate-800 hover:bg-white/50'
@@ -323,7 +323,7 @@ export function SonuPixHeader({
                   <span
                     className={`w-3.5 h-3.5 rounded text-[9px] font-bold flex items-center justify-center shrink-0 ${
                       isCurrent
-                        ? 'bg-[#F97316] text-white'
+                        ? 'bg-[#7C3AED] text-white'
                         : isCompleted
                           ? 'bg-emerald-100 text-emerald-700'
                           : 'bg-slate-200/80 text-slate-600'
@@ -360,7 +360,7 @@ export function SonuPixHeader({
           <button
             type="button"
             onClick={onTriggerUpload}
-            className="inline-flex items-center justify-center gap-1.5 bg-[#F97316] hover:bg-[#EA580C] active:bg-[#C2410C] text-white font-semibold text-xs px-3 py-1.5 rounded-lg shadow-xs transition-colors whitespace-nowrap cursor-pointer min-h-[34px]"
+            className="inline-flex items-center justify-center gap-1.5 bg-[#7C3AED] hover:bg-[#6D28D9] active:bg-[#5B21B6] text-white font-semibold text-xs px-3 py-1.5 rounded-lg shadow-xs transition-colors whitespace-nowrap cursor-pointer min-h-[34px]"
           >
             <Upload className="w-3.5 h-3.5 shrink-0" strokeWidth={2.2} />
             <span>{mode === 'editor' ? 'New Photo' : 'Upload Photo'}</span>
@@ -384,7 +384,7 @@ export function SonuPixHeader({
                 onClick={() => onSelectStep(st.id)}
                 className={`px-2 py-1 rounded-md text-[11px] font-semibold transition-all whitespace-nowrap flex items-center gap-1 shrink-0 cursor-pointer ${
                   isCurrent
-                    ? 'bg-white text-[#EA580C] shadow-xs border border-[#F97316]/40'
+                    ? 'bg-white text-[#6D28D9] shadow-xs border border-[#7C3AED]/40'
                     : isCompleted
                       ? 'bg-white/80 text-slate-800 border border-slate-200/80'
                       : 'text-slate-500 border border-transparent hover:bg-white/60'
@@ -393,7 +393,7 @@ export function SonuPixHeader({
                 <span
                   className={`w-3.5 h-3.5 rounded text-[9px] font-bold flex items-center justify-center shrink-0 ${
                     isCurrent
-                      ? 'bg-[#F97316] text-white'
+                      ? 'bg-[#7C3AED] text-white'
                       : isCompleted
                         ? 'bg-emerald-100 text-emerald-700'
                         : 'bg-slate-200 text-slate-600'
@@ -594,7 +594,7 @@ export default function PassportPhotoLanding({
         }}
       />
 
-      <SonuPixHeader
+      <sonupixHeader
         mode="landing"
         onTriggerUpload={() => fileInputRef.current?.click()}
       />
@@ -629,7 +629,7 @@ export default function PassportPhotoLanding({
                       const nextPreset = presets.find((p) => p.id === e.target.value);
                       if (nextPreset) onSelectPreset(nextPreset);
                     }}
-                    className="w-full appearance-none bg-slate-50/70 hover:bg-slate-50 border border-slate-200 focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/15 focus:bg-white rounded-lg pl-3 pr-9 py-2 text-xs sm:text-sm font-medium text-slate-800 outline-none transition-all cursor-pointer min-h-[38px]"
+                    className="w-full appearance-none bg-slate-50/70 hover:bg-slate-50 border border-slate-200 focus:border-[#7C3AED] focus:ring-2 focus:ring-[#7C3AED]/15 focus:bg-white rounded-lg pl-3 pr-9 py-2 text-xs sm:text-sm font-medium text-slate-800 outline-none transition-all cursor-pointer min-h-[38px]"
                   >
                     {presets.map((preset) => (
                       <option key={preset.id} value={preset.id}>
@@ -662,11 +662,11 @@ export default function PassportPhotoLanding({
                   }}
                   className={`border-[1.5px] border-dashed rounded-lg px-4 py-4 sm:py-5 flex flex-col items-center justify-center text-center transition-colors ${
                     isDragging
-                      ? 'border-[#F97316] bg-orange-50/40'
+                      ? 'border-[#7C3AED] bg-violet-50/40'
                       : 'border-slate-300 bg-white hover:border-slate-400/80'
                   }`}
                 >
-                  <div className="w-9 h-9 rounded-lg bg-orange-50 text-[#F97316] flex items-center justify-center mb-2">
+                  <div className="w-9 h-9 rounded-lg bg-violet-50 text-[#7C3AED] flex items-center justify-center mb-2">
                     <Upload className="w-4 h-4" strokeWidth={2} />
                   </div>
 
@@ -678,7 +678,7 @@ export default function PassportPhotoLanding({
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="inline-flex items-center justify-center gap-1.5 bg-[#F97316] hover:bg-[#EA580C] active:bg-[#C2410C] text-white font-semibold text-xs sm:text-sm px-3.5 py-2 rounded-lg shadow-xs transition-colors min-h-[36px] cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center justify-center gap-1.5 bg-[#7C3AED] hover:bg-[#6D28D9] active:bg-[#5B21B6] text-white font-semibold text-xs sm:text-sm px-3.5 py-2 rounded-lg shadow-xs transition-colors min-h-[36px] cursor-pointer whitespace-nowrap"
                     >
                       <Upload className="w-3.5 h-3.5 shrink-0" strokeWidth={2.2} />
                       <span>Choose Photo</span>
@@ -715,7 +715,7 @@ export default function PassportPhotoLanding({
                         type="button"
                         disabled={loadingSampleId !== null}
                         onClick={() => void handleSelectSample(sample)}
-                        className="group flex items-center gap-2.5 p-2 rounded-lg border border-slate-200 bg-white hover:border-[#F97316]/60 hover:bg-orange-50/20 transition-all text-left disabled:opacity-60 cursor-pointer"
+                        className="group flex items-center gap-2.5 p-2 rounded-lg border border-slate-200 bg-white hover:border-[#7C3AED]/60 hover:bg-violet-50/20 transition-all text-left disabled:opacity-60 cursor-pointer"
                       >
                         <div className="w-10 h-10 rounded-md overflow-hidden bg-slate-100 shrink-0 border border-slate-200/80">
                           <img
@@ -726,13 +726,13 @@ export default function PassportPhotoLanding({
                           />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="text-xs font-bold text-slate-900 group-hover:text-[#EA580C] transition-colors truncate">
+                          <div className="text-xs font-bold text-slate-900 group-hover:text-[#6D28D9] transition-colors truncate">
                             {sample.title}
                           </div>
                           <div className="text-[11px] font-medium text-slate-500 flex items-center gap-1">
                             {loadingSampleId === sample.id ? (
                               <>
-                                <Loader2 className="w-3 h-3 animate-spin text-[#F97316]" />
+                                <Loader2 className="w-3 h-3 animate-spin text-[#7C3AED]" />
                                 <span>Opening...</span>
                               </>
                             ) : (
@@ -767,7 +767,7 @@ export default function PassportPhotoLanding({
           <div className="bg-white border border-slate-200 rounded-xl w-full max-w-sm overflow-hidden shadow-2xl">
             <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Camera className="w-4 h-4 text-[#F97316]" />
+                <Camera className="w-4 h-4 text-[#7C3AED]" />
                 <h3 className="text-xs sm:text-sm font-bold text-slate-900">Take Portrait Photo</h3>
               </div>
               <button
@@ -784,12 +784,12 @@ export default function PassportPhotoLanding({
               <div className="relative aspect-square bg-slate-900 rounded-lg overflow-hidden flex items-center justify-center">
                 {cameraError ? (
                   <div className="p-5 text-center space-y-2.5">
-                    <AlertCircle className="w-7 h-7 text-orange-400 mx-auto" />
+                    <AlertCircle className="w-7 h-7 text-violet-400 mx-auto" />
                     <p className="text-xs text-slate-200 leading-relaxed">{cameraError}</p>
                     <button
                       type="button"
                       onClick={() => cameraInputRef.current?.click()}
-                      className="inline-flex items-center gap-1.5 bg-[#F97316] hover:bg-[#EA580C] text-white text-xs font-semibold px-3.5 py-2 rounded-lg cursor-pointer"
+                      className="inline-flex items-center gap-1.5 bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-xs font-semibold px-3.5 py-2 rounded-lg cursor-pointer"
                     >
                       <Camera className="w-3.5 h-3.5" />
                       <span>Open Device Camera</span>
@@ -809,7 +809,7 @@ export default function PassportPhotoLanding({
                     </div>
                     {isCameraStarting && (
                       <div className="absolute inset-0 bg-slate-900/75 flex flex-col items-center justify-center gap-2 text-white text-xs">
-                        <Loader2 className="w-5 h-5 animate-spin text-[#F97316]" />
+                        <Loader2 className="w-5 h-5 animate-spin text-[#7C3AED]" />
                         <span>Starting camera...</span>
                       </div>
                     )}
@@ -844,7 +844,7 @@ export default function PassportPhotoLanding({
                       type="button"
                       disabled={isCameraStarting}
                       onClick={handleCaptureCameraFrame}
-                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#F97316] hover:bg-[#EA580C] disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#7C3AED] hover:bg-[#6D28D9] disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
                     >
                       <Camera className="w-3.5 h-3.5" />
                       <span>Capture</span>

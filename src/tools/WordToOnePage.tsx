@@ -90,7 +90,7 @@ const RELATED_LINKS = [
   { to: '/word-to-pdf', label: 'Word to PDF' },
   { to: '/pdf-to-word', label: 'PDF to Word' },
   { to: '/compress-pdf', label: 'Compress PDF' },
-  { to: '/pdf-editor', label: 'PDF Editor' },
+  { to: '/docs-editor', label: 'Docs & Word Editor' },
 ];
 
 function formatFileSize(bytes: number): string {

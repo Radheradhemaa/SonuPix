@@ -2458,7 +2458,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                   onClick={() => handleStepChange(st.id)}
                   className={`flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-[11px] font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     active
-                      ? 'bg-[#F97316] text-white shadow-sm'
+                      ? 'bg-[#7C3AED] text-white shadow-sm'
                       : done
                         ? 'bg-slate-800/80 text-emerald-300 hover:bg-slate-800'
                         : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
@@ -2481,7 +2481,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
               title="Undo (Ctrl+Z)"
               aria-label="Undo"
             >
-              <Undo className="w-3.5 h-3.5 text-[#F97316]" />
+              <Undo className="w-3.5 h-3.5 text-[#7C3AED]" />
               <span>Undo</span>
             </button>
             <button
@@ -2492,7 +2492,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
               title="Redo (Ctrl+Y)"
               aria-label="Redo"
             >
-              <Redo className="w-3.5 h-3.5 text-[#F97316]" />
+              <Redo className="w-3.5 h-3.5 text-[#7C3AED]" />
               <span>Redo</span>
             </button>
             <button
@@ -2538,7 +2538,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                     title={activeStep === 'suit' ? 'Undo suit erase/restore (Ctrl+Z)' : 'Undo touchup (Ctrl+Z)'}
                     aria-label="Undo"
                   >
-                    <Undo className="w-3.5 h-3.5 text-[#F97316]" />
+                    <Undo className="w-3.5 h-3.5 text-[#7C3AED]" />
                     <span>Undo</span>
                   </button>
                   <button
@@ -2552,7 +2552,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                     title={activeStep === 'suit' ? 'Redo suit erase/restore (Ctrl+Y)' : 'Redo touchup (Ctrl+Y)'}
                     aria-label="Redo"
                   >
-                    <Redo className="w-3.5 h-3.5 text-[#F97316]" />
+                    <Redo className="w-3.5 h-3.5 text-[#7C3AED]" />
                     <span>Redo</span>
                   </button>
                 </div>
@@ -2605,7 +2605,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                   type="button"
                   onClick={() => handleStepChange(nextStep.id)}
                   disabled={isLoading || !!loadError}
-                  className="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold bg-[#F97316] hover:bg-[#EA580C] text-white flex items-center gap-1 shadow-sm disabled:opacity-50 cursor-pointer"
+                  className="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold bg-[#7C3AED] hover:bg-[#6D28D9] text-white flex items-center gap-1 shadow-sm disabled:opacity-50 cursor-pointer"
                 >
                   <span className="hidden sm:inline">Next: {nextStep.shortLabel}</span>
                   <span className="sm:hidden">Next</span>
@@ -2639,7 +2639,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                 type="button"
                 onClick={handleDoneAndClose}
                 disabled={isLoading || !!loadError || isSaving}
-                className="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#F97316] hover:bg-[#EA580C] text-white flex items-center gap-1 shadow-sm disabled:opacity-50 cursor-pointer"
+                className="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#7C3AED] hover:bg-[#6D28D9] text-white flex items-center gap-1 shadow-sm disabled:opacity-50 cursor-pointer"
               >
                 <Check className="w-3.5 h-3.5" />
                 <span>{isSaving ? 'Applying…' : 'Apply'}</span>
@@ -2683,7 +2683,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                         onClick={() => selectTool(tool.id)}
                         className={`flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-lg text-[10px] font-semibold border transition-colors cursor-pointer ${
                           active
-                            ? 'bg-[#F97316]/15 border-[#F97316] text-orange-300'
+                            ? 'bg-[#7C3AED]/15 border-[#7C3AED] text-violet-300'
                             : 'bg-slate-800/60 border-slate-800 text-slate-300 hover:bg-slate-800 hover:border-slate-700'
                         }`}
                         title={tool.hint}
@@ -2723,7 +2723,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                         onClick={() => selectTool(tool.id)}
                         className={`flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-lg text-[10px] font-semibold border transition-colors cursor-pointer ${
                           active
-                            ? 'bg-[#F97316]/15 border-[#F97316] text-orange-300'
+                            ? 'bg-[#7C3AED]/15 border-[#7C3AED] text-violet-300'
                             : 'bg-slate-800/60 border-slate-800 text-slate-300 hover:bg-slate-800 hover:border-slate-700'
                         }`}
                         title={tool.hint}
@@ -2755,7 +2755,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                         >
                           -
                         </button>
-                        <span className="font-mono text-orange-300 min-w-[36px] text-center">{brushSize}px</span>
+                        <span className="font-mono text-violet-300 min-w-[36px] text-center">{brushSize}px</span>
                         <button
                           type="button"
                           onClick={() => setBrushSize((s) => Math.min(200, s + (s >= 20 ? 5 : 1)))}
@@ -2772,7 +2772,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                       max={200}
                       value={brushSize}
                       onChange={(e) => setBrushSize(Number(e.target.value))}
-                      className="w-full accent-[#F97316] cursor-pointer"
+                      className="w-full accent-[#7C3AED] cursor-pointer"
                     />
                     <div className="flex items-center justify-between gap-1">
                       {MICRO_BRUSH_PRESETS.map((sz) => (
@@ -2782,7 +2782,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                           onClick={() => setBrushSize(sz)}
                           className={`flex-1 py-0.5 rounded text-[9px] font-mono font-bold border cursor-pointer ${
                             brushSize === sz
-                              ? 'bg-[#F97316] text-white border-[#F97316]'
+                              ? 'bg-[#7C3AED] text-white border-[#7C3AED]'
                               : 'bg-slate-900 text-slate-400 border-slate-700 hover:text-white'
                           }`}
                         >
@@ -2805,7 +2805,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                       max={100}
                       value={brushSoftness}
                       onChange={(e) => setBrushSoftness(Number(e.target.value))}
-                      className="w-full accent-[#F97316] cursor-pointer"
+                      className="w-full accent-[#7C3AED] cursor-pointer"
                     />
                   </div>
                 )}
@@ -2822,7 +2822,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                       max={100}
                       value={brushStrength}
                       onChange={(e) => setBrushStrength(Number(e.target.value))}
-                      className="w-full accent-[#F97316] cursor-pointer"
+                      className="w-full accent-[#7C3AED] cursor-pointer"
                     />
                   </div>
                 )}
@@ -2839,7 +2839,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                       max={80}
                       value={magicTolerance}
                       onChange={(e) => setMagicTolerance(Number(e.target.value))}
-                      className="w-full accent-[#F97316] cursor-pointer"
+                      className="w-full accent-[#7C3AED] cursor-pointer"
                     />
                   </div>
                 )}
@@ -2862,7 +2862,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                         type="checkbox"
                         checked={cloneHeal}
                         onChange={(e) => setCloneHeal(e.target.checked)}
-                        className="accent-[#F97316]"
+                        className="accent-[#7C3AED]"
                       />
                       Auto tone-match (Heal)
                     </label>
@@ -2882,7 +2882,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                       onClick={() => setTouchupBackdrop(sw.id)}
                       title={sw.label}
                       className={`w-7 h-7 rounded-md border-2 cursor-pointer ${
-                        touchupBackdrop === sw.id ? 'border-[#F97316] scale-105' : 'border-slate-700 hover:border-slate-400'
+                        touchupBackdrop === sw.id ? 'border-[#7C3AED] scale-105' : 'border-slate-700 hover:border-slate-400'
                       }`}
                       style={sw.color === 'checker' ? CHECKER_STYLE : { backgroundColor: sw.color }}
                     />
@@ -2913,7 +2913,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                       type="button"
                       onClick={() => onChangeSuitCategory?.(cat)}
                       className={`px-2 py-1 rounded-md text-[10px] font-bold capitalize cursor-pointer ${
-                        suitCategory === cat ? 'bg-[#F97316] text-white' : 'text-slate-400 hover:text-white'
+                        suitCategory === cat ? 'bg-[#7C3AED] text-white' : 'text-slate-400 hover:text-white'
                       }`}
                     >
                       {cat}
@@ -2925,7 +2925,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                   onClick={() => customSuitInputRef.current?.click()}
                   className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-slate-200 flex items-center gap-1 cursor-pointer"
                 >
-                  <Upload className="w-3 h-3 text-[#F97316]" />
+                  <Upload className="w-3 h-3 text-[#7C3AED]" />
                   Upload
                 </button>
               </div>
@@ -2936,7 +2936,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                   onClick={() => onSelectSuit?.(null)}
                   className={`flex flex-col items-center justify-center p-1.5 rounded-lg border text-[10px] font-semibold h-[74px] cursor-pointer ${
                     !selectedSuitId
-                      ? 'bg-[#F97316]/15 border-[#F97316] text-orange-300'
+                      ? 'bg-[#7C3AED]/15 border-[#7C3AED] text-violet-300'
                       : 'bg-slate-800/60 border-slate-800 text-slate-400 hover:border-slate-600'
                   }`}
                 >
@@ -2950,7 +2950,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                     onClick={() => onSelectSuit?.('custom')}
                     className={`flex flex-col items-center justify-between p-1 rounded-lg border text-[9px] font-semibold h-[74px] overflow-hidden cursor-pointer ${
                       selectedSuitId === 'custom'
-                        ? 'bg-[#F97316]/15 border-[#F97316] text-orange-300'
+                        ? 'bg-[#7C3AED]/15 border-[#7C3AED] text-violet-300'
                         : 'bg-slate-800/60 border-slate-800 text-slate-300 hover:border-slate-600'
                     }`}
                   >
@@ -2969,7 +2969,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                       onClick={() => onSelectSuit?.(item.id)}
                       className={`flex flex-col items-center justify-between p-1 rounded-lg border text-[9px] font-semibold h-[74px] overflow-hidden cursor-pointer ${
                         active
-                          ? 'bg-[#F97316]/15 border-[#F97316] text-orange-300 ring-1 ring-[#F97316]/40'
+                          ? 'bg-[#7C3AED]/15 border-[#7C3AED] text-violet-300 ring-1 ring-[#7C3AED]/40'
                           : 'bg-slate-800/60 border-slate-800 text-slate-300 hover:border-slate-600'
                       }`}
                       title={`${item.name} — ${item.subtitle}`}
@@ -3003,7 +3003,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                       <button
                         type="button"
                         onClick={() => onAutoFitSuit?.()}
-                        className="px-2 py-0.5 rounded bg-[#F97316] hover:bg-[#EA580C] text-white text-[10px] font-bold cursor-pointer"
+                        className="px-2 py-0.5 rounded bg-[#7C3AED] hover:bg-[#6D28D9] text-white text-[10px] font-bold cursor-pointer"
                       >
                         Auto Fit
                       </button>
@@ -3031,7 +3031,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                       onClick={() => onUpdateSuitTransform?.((p) => ({ ...p, flipX: !p.flipX }))}
                       className={`px-2 py-1 rounded text-[10px] font-bold flex items-center gap-1 border cursor-pointer ${
                         suitTransform.flipX
-                          ? 'bg-[#F97316]/20 border-[#F97316] text-orange-300'
+                          ? 'bg-[#7C3AED]/20 border-[#7C3AED] text-violet-300'
                           : 'bg-slate-800 border-slate-700 text-slate-300'
                       }`}
                     >
@@ -3052,7 +3052,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                     <div key={sl.label} className="space-y-0.5">
                       <div className="flex justify-between text-[10px]">
                         <span className="text-slate-300">{sl.label}</span>
-                        <span className="font-mono text-orange-300">{sl.val}{sl.suffix}</span>
+                        <span className="font-mono text-violet-300">{sl.val}{sl.suffix}</span>
                       </div>
                       <input
                         type="range"
@@ -3060,7 +3060,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                         max={sl.max}
                         value={sl.val}
                         onChange={(e) => sl.set(Number(e.target.value))}
-                        className="w-full accent-[#F97316] cursor-pointer"
+                        className="w-full accent-[#7C3AED] cursor-pointer"
                       />
                     </div>
                   ))}
@@ -3070,7 +3070,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                       type="checkbox"
                       checked={suitTransform.hideOldClothes}
                       onChange={(e) => onUpdateSuitTransform?.((p) => ({ ...p, hideOldClothes: e.target.checked }))}
-                      className="accent-[#F97316]"
+                      className="accent-[#7C3AED]"
                     />
                     Hide old shoulders/clothes
                   </label>
@@ -3110,7 +3110,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                         onClick={() => setSuitToolMode('erase')}
                         className={`py-1.5 px-1 rounded-lg text-[10px] font-bold border flex items-center justify-center gap-1 cursor-pointer ${
                           suitToolMode === 'erase'
-                            ? 'bg-[#F97316] border-[#F97316] text-white'
+                            ? 'bg-[#7C3AED] border-[#7C3AED] text-white'
                             : 'bg-slate-800/70 border-slate-700 text-slate-300 hover:bg-slate-800'
                         }`}
                         title="Erase parts of the suit while preserving the subject photo"
@@ -3138,7 +3138,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                         <div className="space-y-0.5">
                           <div className="flex justify-between text-[10px]">
                             <span className="text-slate-300">Brush Size</span>
-                            <span className="font-mono text-orange-300">{suitBrushSize}px</span>
+                            <span className="font-mono text-violet-300">{suitBrushSize}px</span>
                           </div>
                           <input
                             type="range"
@@ -3146,7 +3146,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                             max={140}
                             value={suitBrushSize}
                             onChange={(e) => setSuitBrushSize(Number(e.target.value))}
-                            className="w-full accent-[#F97316] cursor-pointer"
+                            className="w-full accent-[#7C3AED] cursor-pointer"
                           />
                           <div className="flex gap-1 pt-0.5">
                             {[10, 24, 42, 72].map((sz) => (
@@ -3156,7 +3156,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                                 onClick={() => setSuitBrushSize(sz)}
                                 className={`flex-1 py-0.5 rounded text-[9px] font-mono font-bold border cursor-pointer ${
                                   suitBrushSize === sz
-                                    ? 'bg-[#F97316] text-white border-[#F97316]'
+                                    ? 'bg-[#7C3AED] text-white border-[#7C3AED]'
                                     : 'bg-slate-800 text-slate-300 border-slate-700'
                                 }`}
                               >
@@ -3176,7 +3176,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                             max={100}
                             value={suitBrushSoftness}
                             onChange={(e) => setSuitBrushSoftness(Number(e.target.value))}
-                            className="w-full accent-[#F97316] cursor-pointer"
+                            className="w-full accent-[#7C3AED] cursor-pointer"
                           />
                         </div>
                         <p className="text-[10px] text-emerald-300/90 leading-snug">
@@ -3210,7 +3210,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                         onRerunBgRemoval();
                       }}
                       disabled={isRemovingBg}
-                      className="text-[10px] font-bold text-orange-300 hover:text-orange-200 flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                      className="text-[10px] font-bold text-violet-300 hover:text-violet-200 flex items-center gap-1 cursor-pointer disabled:opacity-50"
                     >
                       <RefreshCw className={`w-3 h-3 ${isRemovingBg ? 'animate-spin' : ''}`} />
                       {isRemovingBg ? 'Removing…' : 'AI Cutout'}
@@ -3228,7 +3228,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                         onClick={() => onSelectBgColor?.(c.value)}
                         title={c.name}
                         className={`h-9 rounded-lg border-2 flex items-center justify-center text-[9px] font-bold cursor-pointer ${
-                          active ? 'border-[#F97316] ring-2 ring-[#F97316]/30 scale-[1.03]' : 'border-slate-700 hover:border-slate-400'
+                          active ? 'border-[#7C3AED] ring-2 ring-[#7C3AED]/30 scale-[1.03]' : 'border-slate-700 hover:border-slate-400'
                         }`}
                         style={c.value === 'transparent' ? CHECKER_STYLE : { backgroundColor: c.value }}
                       >
@@ -3240,7 +3240,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                   })}
                   <label
                     className={`h-9 rounded-lg border-2 cursor-pointer flex items-center justify-center relative overflow-hidden ${
-                      bgColor === 'custom' ? 'border-[#F97316]' : 'border-slate-700 hover:border-slate-400'
+                      bgColor === 'custom' ? 'border-[#7C3AED]' : 'border-slate-700 hover:border-slate-400'
                     }`}
                     style={{ backgroundColor: customColor }}
                   >
@@ -3263,7 +3263,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                     onClick={() => customBgInputRef.current?.click()}
                     className="flex-1 py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-semibold text-slate-200 flex items-center justify-center gap-1 cursor-pointer"
                   >
-                    <Upload className="w-3.5 h-3.5 text-[#F97316]" />
+                    <Upload className="w-3.5 h-3.5 text-[#7C3AED]" />
                     Custom BG Image
                   </button>
                   {customBgImage && (
@@ -3293,7 +3293,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                   <div key={sl.label} className="space-y-0.5">
                     <div className="flex justify-between text-[11px]">
                       <span className="text-slate-300">{sl.label}</span>
-                      <span className="font-mono text-orange-300">{sl.val}%</span>
+                      <span className="font-mono text-violet-300">{sl.val}%</span>
                     </div>
                     <input
                       type="range"
@@ -3301,7 +3301,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                       max={sl.max}
                       value={sl.val}
                       onChange={(e) => sl.set?.(Number(e.target.value))}
-                      className="w-full accent-[#F97316] cursor-pointer"
+                      className="w-full accent-[#7C3AED] cursor-pointer"
                     />
                   </div>
                 ))}
@@ -3316,7 +3316,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                       const p = presets.find((item) => item.id === e.target.value);
                       if (p) onSelectPreset?.(p);
                     }}
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-slate-100 focus:outline-none focus:border-[#F97316]"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-slate-100 focus:outline-none focus:border-[#7C3AED]"
                   >
                     {presets.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -3328,18 +3328,18 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
 
                 <label className="flex items-center justify-between text-[11px] font-bold text-white cursor-pointer">
                   <span className="flex items-center gap-1.5">
-                    <Square className="w-3.5 h-3.5 text-[#F97316]" />
+                    <Square className="w-3.5 h-3.5 text-[#7C3AED]" />
                     Black Frame Border
                   </span>
-                  <input type="checkbox" checked={hasBorder} onChange={(e) => onToggleBorder?.(e.target.checked)} className="accent-[#F97316]" />
+                  <input type="checkbox" checked={hasBorder} onChange={(e) => onToggleBorder?.(e.target.checked)} className="accent-[#7C3AED]" />
                 </label>
                 {hasBorder && (
                   <div className="space-y-0.5">
                     <div className="flex justify-between text-[10px] text-slate-300">
                       <span>Border Thickness</span>
-                      <span className="font-mono text-orange-300">{borderThickness} px</span>
+                      <span className="font-mono text-violet-300">{borderThickness} px</span>
                     </div>
-                    <input type="range" min={1} max={10} value={borderThickness} onChange={(e) => onChangeBorderThickness?.(Number(e.target.value))} className="w-full accent-[#F97316] cursor-pointer" />
+                    <input type="range" min={1} max={10} value={borderThickness} onChange={(e) => onChangeBorderThickness?.(Number(e.target.value))} className="w-full accent-[#7C3AED] cursor-pointer" />
                   </div>
                 )}
 
@@ -3352,7 +3352,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                         type="button"
                         onClick={() => onChangeDpi?.(d)}
                         className={`py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${
-                          dpi === d ? 'bg-[#F97316] text-white border-[#F97316]' : 'bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-800'
+                          dpi === d ? 'bg-[#7C3AED] text-white border-[#7C3AED]' : 'bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-800'
                         }`}
                       >
                         {d} DPI
@@ -3375,7 +3375,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                     const p = paperSizes.find((item) => item.id === e.target.value);
                     if (p) onSelectPaperSize?.(p);
                   }}
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-slate-100 focus:outline-none focus:border-[#F97316]"
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-slate-100 focus:outline-none focus:border-[#7C3AED]"
                 >
                   {paperSizes.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -3412,7 +3412,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
 
                 <label className="flex items-center justify-between text-[11px] font-semibold text-slate-200 cursor-pointer pt-1">
                   <span>Black Frame Border</span>
-                  <input type="checkbox" checked={hasBorder} onChange={(e) => onToggleBorder?.(e.target.checked)} className="accent-[#F97316]" />
+                  <input type="checkbox" checked={hasBorder} onChange={(e) => onToggleBorder?.(e.target.checked)} className="accent-[#7C3AED]" />
                 </label>
 
                 <div className="grid grid-cols-3 gap-1">
@@ -3422,7 +3422,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                       type="button"
                       onClick={() => onChangeDpi?.(d)}
                       className={`py-1 rounded text-[10px] font-bold border cursor-pointer ${
-                        dpi === d ? 'bg-[#F97316] text-white border-[#F97316]' : 'bg-slate-900 text-slate-300 border-slate-700'
+                        dpi === d ? 'bg-[#7C3AED] text-white border-[#7C3AED]' : 'bg-slate-900 text-slate-300 border-slate-700'
                       }`}
                     >
                       {d} DPI
@@ -3440,7 +3440,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
               </div>
 
               <div className="space-y-2">
-                <button type="button" onClick={() => triggerExportWithSync(onPrintSheet)} disabled={isProcessingExport || !printLayout.isValid} className="w-full py-2.5 px-3 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-50 cursor-pointer">
+                <button type="button" onClick={() => triggerExportWithSync(onPrintSheet)} disabled={isProcessingExport || !printLayout.isValid} className="w-full py-2.5 px-3 rounded-xl bg-[#7C3AED] hover:bg-[#6D28D9] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-50 cursor-pointer">
                   <Printer className="w-4 h-4" />
                   Print Sheet Now
                 </button>
@@ -3450,7 +3450,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                 </button>
                 <div className="grid grid-cols-2 gap-1.5">
                   <button type="button" onClick={() => triggerExportWithSync(() => onDownloadSheet?.('jpg'))} disabled={isProcessingExport || !printLayout.isValid} className="py-2 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-semibold text-white flex items-center justify-center gap-1 disabled:opacity-50 cursor-pointer">
-                    <Download className="w-3.5 h-3.5 text-[#F97316]" />
+                    <Download className="w-3.5 h-3.5 text-[#7C3AED]" />
                     Sheet JPG
                   </button>
                   <button type="button" onClick={() => triggerExportWithSync(() => onDownloadSheet?.('png'))} disabled={isProcessingExport || !printLayout.isValid} className="py-2 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-semibold text-white flex items-center justify-center gap-1 disabled:opacity-50 cursor-pointer">
@@ -3559,7 +3559,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
           <div className="relative flex min-w-full min-h-full p-3 sm:p-6 box-border">
           {isLoading && (
             <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-2 text-slate-300 text-xs pointer-events-none">
-              <Loader2 className="w-7 h-7 text-[#F97316] animate-spin" />
+              <Loader2 className="w-7 h-7 text-[#7C3AED] animate-spin" />
               <span>Loading photo preview…</span>
             </div>
           )}
@@ -3686,7 +3686,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                         activeSuitDrag === 'move' ? 'cursor-grabbing' : 'cursor-move'
                       }`}
                       style={{
-                        border: '1px solid #F97316',
+                        border: '1px solid #7C3AED',
                         boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.65), 0 0 0 1px rgba(15,23,42,0.45)',
                       }}
                     />
@@ -3694,13 +3694,13 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                     {/* Subtle center vertical alignment hairline for easy collar centering */}
                     <div
                       className="pointer-events-none absolute top-0 bottom-0 left-1/2 -translate-x-1/2"
-                      style={{ width: '1px', backgroundColor: 'rgba(249,115,22,0.35)' }}
+                      style={{ width: '1px', backgroundColor: 'rgba(124,58,237,0.35)' }}
                     />
 
                     {/* Collar anchor dot */}
                     {processedSuit && (
                       <div
-                        className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full border border-[#F97316] bg-white shadow-sm"
+                        className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full border border-[#7C3AED] bg-white shadow-sm"
                         style={{
                           left: `${suitOverlayBox.collarLeftPct}%`,
                           top: `${suitOverlayBox.collarTopPct}%`,
@@ -3717,8 +3717,8 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                       className="absolute top-1.5 left-1/2 -translate-x-1/2 w-6 h-6 flex items-center justify-center cursor-grab active:cursor-grabbing"
                       style={{ transform: `translateX(-50%) scale(${suitHandleScale})` }}
                     >
-                      <span className="w-3.5 h-3.5 rounded-full bg-white/95 border-[1.5px] border-[#F97316] shadow flex items-center justify-center">
-                        <span className="w-1 h-1 rounded-full bg-[#F97316]" />
+                      <span className="w-3.5 h-3.5 rounded-full bg-white/95 border-[1.5px] border-[#7C3AED] shadow flex items-center justify-center">
+                        <span className="w-1 h-1 rounded-full bg-[#7C3AED]" />
                       </span>
                     </button>
 
@@ -3740,7 +3740,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                         className={`absolute ${h.cls} w-5 h-5 flex items-center justify-center`}
                         style={{ transform: `scale(${suitHandleScale})` }}
                       >
-                        <span className="w-2.5 h-2.5 bg-white border-[1.5px] border-[#F97316] rounded-[2px] shadow" />
+                        <span className="w-2.5 h-2.5 bg-white border-[1.5px] border-[#7C3AED] rounded-[2px] shadow" />
                       </button>
                     ))}
 
@@ -3753,7 +3753,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                       className="absolute top-1/2 left-0 w-5 h-7 flex items-center justify-center cursor-ew-resize"
                       style={{ transform: `translateY(-50%) scale(${suitHandleScale})` }}
                     >
-                      <span className="w-1.5 h-5 bg-white border border-[#F97316] rounded-full shadow" />
+                      <span className="w-1.5 h-5 bg-white border border-[#7C3AED] rounded-full shadow" />
                     </button>
                     <button
                       type="button"
@@ -3763,7 +3763,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                       className="absolute top-1/2 right-0 w-5 h-7 flex items-center justify-center cursor-ew-resize"
                       style={{ transform: `translateY(-50%) scale(${suitHandleScale})` }}
                     >
-                      <span className="w-1.5 h-5 bg-white border border-[#F97316] rounded-full shadow" />
+                      <span className="w-1.5 h-5 bg-white border border-[#7C3AED] rounded-full shadow" />
                     </button>
 
                     {/* Bottom Torso Height Handle flush inside border */}
@@ -3775,14 +3775,14 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                       className="absolute bottom-0 left-1/2 w-7 h-5 flex items-center justify-center cursor-ns-resize"
                       style={{ transform: `translateX(-50%) scale(${suitHandleScale})` }}
                     >
-                      <span className="w-5 h-1.5 bg-white border border-[#F97316] rounded-full shadow" />
+                      <span className="w-5 h-1.5 bg-white border border-[#7C3AED] rounded-full shadow" />
                     </button>
                   </div>
                 )}
 
                 {isLoadingSuit && activeStep === 'suit' && (
                   <div className="absolute inset-0 bg-slate-950/35 flex items-center justify-center rounded-sm">
-                    <Loader2 className="w-7 h-7 text-[#F97316] animate-spin" />
+                    <Loader2 className="w-7 h-7 text-[#7C3AED] animate-spin" />
                   </div>
                 )}
                 {isRemovingBg && <AiScannerOverlay />}
@@ -3790,7 +3790,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
 
               {/* Live numeric transform readout while adjusting suit */}
               {activeStep === 'suit' && activeSuitDrag && (
-                <div className="pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 z-30 px-2.5 py-1 rounded-full bg-slate-950/90 border border-[#F97316]/60 text-[10px] font-mono font-bold text-orange-200 whitespace-nowrap shadow-lg">
+                <div className="pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 z-30 px-2.5 py-1 rounded-full bg-slate-950/90 border border-[#7C3AED]/60 text-[10px] font-mono font-bold text-violet-200 whitespace-nowrap shadow-lg">
                   {activeSuitDrag === 'move'
                     ? `X ${suitTransform.x.toFixed(1)}% · Y ${suitTransform.y.toFixed(1)}%`
                     : activeSuitDrag === 'rotate'
@@ -3877,7 +3877,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                 activeStep === 'suit' && suitToolMode === 'restore'
                   ? 'border-emerald-300'
                   : activeStep === 'suit' && suitToolMode === 'erase'
-                    ? 'border-[#F97316]'
+                    ? 'border-[#7C3AED]'
                     : 'border-white'
               }`}
               style={{
@@ -3889,14 +3889,14 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
             >
               {activeStep === 'touchup' && activeToolMeta.usesSoftness && brushSoftness > 10 && (
                 <div
-                  className="absolute inset-0 m-auto rounded-full border border-dashed border-orange-300/75"
+                  className="absolute inset-0 m-auto rounded-full border border-dashed border-violet-300/75"
                   style={{
                     width: `${Math.max(10, 100 - brushSoftness)}%`,
                     height: `${Math.max(10, 100 - brushSoftness)}%`,
                   }}
                 />
               )}
-              <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-1 h-1 rounded-full bg-orange-400 shadow-[0_0_0_1px_rgba(0,0,0,0.7)]" />
+              <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-1 h-1 rounded-full bg-violet-400 shadow-[0_0_0_1px_rgba(0,0,0,0.7)]" />
               {cursorInfo.isTouch && (
                 <div className="absolute -top-6 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-slate-950/90 border border-white/25 text-[9px] font-mono text-white whitespace-nowrap">
                   {activeStep === 'suit' ? `${suitBrushSize}px` : `${brushSize}px`}
@@ -3921,7 +3921,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                           type="button"
                           onClick={() => setTouchupBackdrop(sw.id)}
                           className={`w-5 h-5 rounded border cursor-pointer ${
-                            touchupBackdrop === sw.id ? 'border-[#F97316] ring-1 ring-[#F97316]' : 'border-slate-600'
+                            touchupBackdrop === sw.id ? 'border-[#7C3AED] ring-1 ring-[#7C3AED]' : 'border-slate-600'
                           }`}
                           style={sw.color === 'checker' ? CHECKER_STYLE : { backgroundColor: sw.color }}
                         />
@@ -3934,9 +3934,9 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                       <div className="space-y-1">
                         <div className="flex justify-between text-[10px] text-slate-300">
                           <span>Size</span>
-                          <span className="font-mono text-orange-300">{brushSize}px</span>
+                          <span className="font-mono text-violet-300">{brushSize}px</span>
                         </div>
-                        <input type="range" min={2} max={200} value={brushSize} onChange={(e) => setBrushSize(Number(e.target.value))} className="w-full accent-[#F97316]" />
+                        <input type="range" min={2} max={200} value={brushSize} onChange={(e) => setBrushSize(Number(e.target.value))} className="w-full accent-[#7C3AED]" />
                       </div>
                     )}
                     {activeToolMeta.usesStrength && (
@@ -3945,7 +3945,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                           <span>Strength</span>
                           <span className="font-mono">{brushStrength}%</span>
                         </div>
-                        <input type="range" min={10} max={100} value={brushStrength} onChange={(e) => setBrushStrength(Number(e.target.value))} className="w-full accent-[#F97316]" />
+                        <input type="range" min={10} max={100} value={brushStrength} onChange={(e) => setBrushStrength(Number(e.target.value))} className="w-full accent-[#7C3AED]" />
                       </div>
                     )}
                     {activeToolMeta.usesSoftness && (
@@ -3954,7 +3954,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                           <span>Softness</span>
                           <span className="font-mono">{brushSoftness}%</span>
                         </div>
-                        <input type="range" min={0} max={100} value={brushSoftness} onChange={(e) => setBrushSoftness(Number(e.target.value))} className="w-full accent-[#F97316]" />
+                        <input type="range" min={0} max={100} value={brushSoftness} onChange={(e) => setBrushSoftness(Number(e.target.value))} className="w-full accent-[#7C3AED]" />
                       </div>
                     )}
                     {activeToolMeta.usesTolerance && (
@@ -3963,7 +3963,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                           <span>Tolerance</span>
                           <span className="font-mono">{magicTolerance}</span>
                         </div>
-                        <input type="range" min={2} max={80} value={magicTolerance} onChange={(e) => setMagicTolerance(Number(e.target.value))} className="w-full accent-[#F97316]" />
+                        <input type="range" min={2} max={80} value={magicTolerance} onChange={(e) => setMagicTolerance(Number(e.target.value))} className="w-full accent-[#7C3AED]" />
                       </div>
                     )}
                   </div>
@@ -3977,7 +3977,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                           onClick={() => setBrushSize(sz)}
                           className={`flex-1 py-0.5 rounded text-[9px] font-mono font-bold border ${
                             brushSize === sz
-                              ? 'bg-[#F97316] text-white border-[#F97316]'
+                              ? 'bg-[#7C3AED] text-white border-[#7C3AED]'
                               : 'bg-slate-800 text-slate-300 border-slate-700'
                           }`}
                         >
@@ -4001,7 +4001,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                         {isPickingClone ? 'Tap Photo…' : cloneSource ? 'Change Source' : 'Pick Source'}
                       </button>
                       <label className="flex items-center gap-1.5 text-[11px] text-slate-300">
-                        <input type="checkbox" checked={cloneHeal} onChange={(e) => setCloneHeal(e.target.checked)} className="accent-[#F97316]" />
+                        <input type="checkbox" checked={cloneHeal} onChange={(e) => setCloneHeal(e.target.checked)} className="accent-[#7C3AED]" />
                         Heal
                       </label>
                     </div>
@@ -4016,7 +4016,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                     showMobileOptions ? 'bg-slate-700 border-slate-500 text-white' : 'bg-slate-800 border-slate-700 text-slate-200'
                   }`}
                 >
-                  <SlidersHorizontal className="w-4 h-4 text-[#F97316]" />
+                  <SlidersHorizontal className="w-4 h-4 text-[#7C3AED]" />
                   <span>Options</span>
                 </button>
                 <div className="w-px h-7 bg-slate-700 shrink-0" />
@@ -4029,7 +4029,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                       type="button"
                       onClick={() => selectTool(tool.id)}
                       className={`shrink-0 flex flex-col items-center gap-0.5 px-2.5 py-1.5 rounded-lg text-[10px] font-semibold border cursor-pointer ${
-                        active ? 'bg-[#F97316]/20 border-[#F97316] text-orange-300' : 'bg-slate-800/70 border-slate-800 text-slate-300'
+                        active ? 'bg-[#7C3AED]/20 border-[#7C3AED] text-violet-300' : 'bg-slate-800/70 border-slate-800 text-slate-300'
                       }`}
                     >
                       <Icon className="w-4 h-4" />
@@ -4046,7 +4046,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1 bg-slate-950 border border-slate-800 rounded-lg p-0.5">
                   {(['all', 'men', 'women'] as SuitCategory[]).map((cat) => (
-                    <button key={cat} type="button" onClick={() => onChangeSuitCategory?.(cat)} className={`px-2 py-1 rounded text-[10px] font-bold capitalize cursor-pointer ${suitCategory === cat ? 'bg-[#F97316] text-white' : 'text-slate-400'}`}>
+                    <button key={cat} type="button" onClick={() => onChangeSuitCategory?.(cat)} className={`px-2 py-1 rounded text-[10px] font-bold capitalize cursor-pointer ${suitCategory === cat ? 'bg-[#7C3AED] text-white' : 'text-slate-400'}`}>
                       {cat}
                     </button>
                   ))}
@@ -4057,7 +4057,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                       <button type="button" onClick={() => setShowSuitBox((v) => !v)} className={`px-2 py-1 rounded text-[10px] font-bold border cursor-pointer ${showSuitBox ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300' : 'bg-slate-800 border-slate-700 text-slate-300'}`}>
                         {showSuitBox ? 'Box On' : 'Box Off'}
                       </button>
-                      <button type="button" onClick={() => onAutoFitSuit?.()} className="px-2 py-1 rounded bg-[#F97316] text-white text-[10px] font-bold cursor-pointer">
+                      <button type="button" onClick={() => onAutoFitSuit?.()} className="px-2 py-1 rounded bg-[#7C3AED] text-white text-[10px] font-bold cursor-pointer">
                         Auto Fit
                       </button>
                     </>
@@ -4069,12 +4069,12 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                 </div>
               </div>
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-                <button type="button" onClick={() => onSelectSuit?.(null)} className={`shrink-0 w-14 h-16 rounded-lg border flex flex-col items-center justify-center text-[9px] font-semibold cursor-pointer ${!selectedSuitId ? 'bg-[#F97316]/20 border-[#F97316] text-orange-300' : 'bg-slate-800 border-slate-700 text-slate-400'}`}>
+                <button type="button" onClick={() => onSelectSuit?.(null)} className={`shrink-0 w-14 h-16 rounded-lg border flex flex-col items-center justify-center text-[9px] font-semibold cursor-pointer ${!selectedSuitId ? 'bg-[#7C3AED]/20 border-[#7C3AED] text-violet-300' : 'bg-slate-800 border-slate-700 text-slate-400'}`}>
                   <Trash2 className="w-3.5 h-3.5 mb-0.5" />
                   None
                 </button>
                 {filteredSuits.map((item) => (
-                  <button key={item.id} type="button" onClick={() => onSelectSuit?.(item.id)} className={`shrink-0 w-14 h-16 p-1 rounded-lg border flex flex-col items-center justify-between text-[8px] cursor-pointer ${selectedSuitId === item.id ? 'bg-[#F97316]/20 border-[#F97316] text-orange-200' : 'bg-slate-800 border-slate-700 text-slate-300'}`}>
+                  <button key={item.id} type="button" onClick={() => onSelectSuit?.(item.id)} className={`shrink-0 w-14 h-16 p-1 rounded-lg border flex flex-col items-center justify-between text-[8px] cursor-pointer ${selectedSuitId === item.id ? 'bg-[#7C3AED]/20 border-[#7C3AED] text-violet-200' : 'bg-slate-800 border-slate-700 text-slate-300'}`}>
                     <div className="w-full h-10 bg-white rounded overflow-hidden flex items-center justify-center">
                       <img src={suitThumbs[item.id] || item.src} alt={item.name} className="w-full h-full object-contain" />
                     </div>
@@ -4102,7 +4102,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                       onClick={() => setSuitToolMode('erase')}
                       className={`flex-1 py-1 rounded text-[10px] font-bold border flex items-center justify-center gap-1 cursor-pointer ${
                         suitToolMode === 'erase'
-                          ? 'bg-[#F97316] border-[#F97316] text-white'
+                          ? 'bg-[#7C3AED] border-[#7C3AED] text-white'
                           : 'bg-slate-800 border-slate-700 text-slate-300'
                       }`}
                     >
@@ -4128,7 +4128,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                       <div>
                         <div className="flex justify-between text-[9px] text-slate-300">
                           <span>Brush Size</span>
-                          <span className="font-mono text-orange-300">{suitBrushSize}px</span>
+                          <span className="font-mono text-violet-300">{suitBrushSize}px</span>
                         </div>
                         <input
                           type="range"
@@ -4136,7 +4136,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                           max={140}
                           value={suitBrushSize}
                           onChange={(e) => setSuitBrushSize(Number(e.target.value))}
-                          className="w-full accent-[#F97316]"
+                          className="w-full accent-[#7C3AED]"
                         />
                       </div>
                       <div className="flex items-center justify-end gap-1.5">
@@ -4159,15 +4159,15 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                     <div className="grid grid-cols-3 gap-2">
                       <div>
                         <div className="flex justify-between text-[9px] text-slate-300"><span>Scale</span><span>{Math.round(suitTransform.scale * 100)}%</span></div>
-                        <input type="range" min={45} max={185} value={Math.round(suitTransform.scale * 100)} onChange={(e) => onUpdateSuitTransform?.((p) => ({ ...p, scale: Number(e.target.value) / 100 }))} className="w-full accent-[#F97316]" />
+                        <input type="range" min={45} max={185} value={Math.round(suitTransform.scale * 100)} onChange={(e) => onUpdateSuitTransform?.((p) => ({ ...p, scale: Number(e.target.value) / 100 }))} className="w-full accent-[#7C3AED]" />
                       </div>
                       <div>
                         <div className="flex justify-between text-[9px] text-slate-300"><span>Width</span><span>{Math.round(suitTransform.scaleX * 100)}%</span></div>
-                        <input type="range" min={70} max={145} value={Math.round(suitTransform.scaleX * 100)} onChange={(e) => onUpdateSuitTransform?.((p) => ({ ...p, scaleX: Number(e.target.value) / 100 }))} className="w-full accent-[#F97316]" />
+                        <input type="range" min={70} max={145} value={Math.round(suitTransform.scaleX * 100)} onChange={(e) => onUpdateSuitTransform?.((p) => ({ ...p, scaleX: Number(e.target.value) / 100 }))} className="w-full accent-[#7C3AED]" />
                       </div>
                       <div>
                         <div className="flex justify-between text-[9px] text-slate-300"><span>Tilt</span><span>{Math.round(suitTransform.rotation)}°</span></div>
-                        <input type="range" min={-25} max={25} value={Math.round(suitTransform.rotation)} onChange={(e) => onUpdateSuitTransform?.((p) => ({ ...p, rotation: Number(e.target.value) }))} className="w-full accent-[#F97316]" />
+                        <input type="range" min={-25} max={25} value={Math.round(suitTransform.rotation)} onChange={(e) => onUpdateSuitTransform?.((p) => ({ ...p, rotation: Number(e.target.value) }))} className="w-full accent-[#7C3AED]" />
                       </div>
                     </div>
                   )}
@@ -4180,29 +4180,29 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
             <div className="p-2.5 space-y-2">
               <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
                 {colors.map((c) => (
-                  <button key={c.value} type="button" onClick={() => onSelectBgColor?.(c.value)} className={`shrink-0 w-9 h-9 rounded-lg border-2 cursor-pointer ${bgColor === c.value ? 'border-[#F97316] scale-105' : 'border-slate-700'}`} style={c.value === 'transparent' ? CHECKER_STYLE : { backgroundColor: c.value }} title={c.name} />
+                  <button key={c.value} type="button" onClick={() => onSelectBgColor?.(c.value)} className={`shrink-0 w-9 h-9 rounded-lg border-2 cursor-pointer ${bgColor === c.value ? 'border-[#7C3AED] scale-105' : 'border-slate-700'}`} style={c.value === 'transparent' ? CHECKER_STYLE : { backgroundColor: c.value }} title={c.name} />
                 ))}
                 <label className="shrink-0 w-9 h-9 rounded-lg border-2 border-slate-700 flex items-center justify-center relative overflow-hidden cursor-pointer" style={{ backgroundColor: customColor }}>
                   <input type="color" value={customColor} onChange={(e) => { onChangeCustomColor?.(e.target.value); onSelectBgColor?.('custom'); }} className="opacity-0 absolute inset-0" />
                   <span className="text-[8px] font-bold bg-slate-950/70 px-1 rounded text-white">Pick</span>
                 </label>
                 <button type="button" onClick={() => customBgInputRef.current?.click()} className="shrink-0 px-2.5 h-9 rounded-lg bg-slate-800 border border-slate-700 text-[10px] font-bold text-slate-200 flex items-center gap-1 cursor-pointer">
-                  <Upload className="w-3 h-3 text-[#F97316]" />
+                  <Upload className="w-3 h-3 text-[#7C3AED]" />
                   BG
                 </button>
               </div>
               <div className="grid grid-cols-3 gap-2">
                 <div>
                   <div className="flex justify-between text-[9px] text-slate-300"><span>Light</span><span>{brightness}%</span></div>
-                  <input type="range" min={50} max={150} value={brightness} onChange={(e) => onChangeBrightness?.(Number(e.target.value))} className="w-full accent-[#F97316]" />
+                  <input type="range" min={50} max={150} value={brightness} onChange={(e) => onChangeBrightness?.(Number(e.target.value))} className="w-full accent-[#7C3AED]" />
                 </div>
                 <div>
                   <div className="flex justify-between text-[9px] text-slate-300"><span>Contrast</span><span>{contrast}%</span></div>
-                  <input type="range" min={50} max={150} value={contrast} onChange={(e) => onChangeContrast?.(Number(e.target.value))} className="w-full accent-[#F97316]" />
+                  <input type="range" min={50} max={150} value={contrast} onChange={(e) => onChangeContrast?.(Number(e.target.value))} className="w-full accent-[#7C3AED]" />
                 </div>
                 <label className="flex flex-col items-center justify-center text-[9px] text-slate-300">
                   <span>Border</span>
-                  <input type="checkbox" checked={hasBorder} onChange={(e) => onToggleBorder?.(e.target.checked)} className="accent-[#F97316] mt-0.5" />
+                  <input type="checkbox" checked={hasBorder} onChange={(e) => onToggleBorder?.(e.target.checked)} className="accent-[#7C3AED] mt-0.5" />
                 </label>
               </div>
             </div>
@@ -4227,14 +4227,14 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
                 </select>
                 <div className="grid grid-cols-3 gap-1">
                   {[150, 300, 600].map((d) => (
-                    <button key={d} type="button" onClick={() => onChangeDpi?.(d)} className={`rounded text-[10px] font-bold border cursor-pointer ${dpi === d ? 'bg-[#F97316] text-white border-[#F97316]' : 'bg-slate-800 text-slate-300 border-slate-700'}`}>
+                    <button key={d} type="button" onClick={() => onChangeDpi?.(d)} className={`rounded text-[10px] font-bold border cursor-pointer ${dpi === d ? 'bg-[#7C3AED] text-white border-[#7C3AED]' : 'bg-slate-800 text-slate-300 border-slate-700'}`}>
                       {d}
                     </button>
                   ))}
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-1.5">
-                <button type="button" onClick={() => triggerExportWithSync(onPrintSheet)} className="py-2 rounded-lg bg-[#F97316] text-white text-xs font-bold flex items-center justify-center gap-1 cursor-pointer">
+                <button type="button" onClick={() => triggerExportWithSync(onPrintSheet)} className="py-2 rounded-lg bg-[#7C3AED] text-white text-xs font-bold flex items-center justify-center gap-1 cursor-pointer">
                   <Printer className="w-3.5 h-3.5" />
                   Print
                 </button>

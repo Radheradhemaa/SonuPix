@@ -239,7 +239,7 @@ export default function ComparisonSlider({
             cy="50"
             r={ringRadius}
             fill="none"
-            stroke="#ff6b35"
+            stroke="#7C3AED"
             strokeWidth="7"
             strokeLinecap="round"
             strokeDasharray={ringCircumference}

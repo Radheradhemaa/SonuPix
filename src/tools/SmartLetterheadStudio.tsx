@@ -2567,8 +2567,8 @@ export default function SmartLetterheadStudio() {
         <Link to="/pdf-to-word" className="px-2.5 py-1 rounded-lg border border-border bg-surface hover:border-accent hover:text-accent transition-colors">
           PDF to Word
         </Link>
-        <Link to="/pdf-editor" className="px-2.5 py-1 rounded-lg border border-border bg-surface hover:border-accent hover:text-accent transition-colors">
-          PDF Editor
+        <Link to="/docs-editor" className="px-2.5 py-1 rounded-lg border border-border bg-surface hover:border-accent hover:text-accent transition-colors">
+          Docs &amp; Word Editor
         </Link>
       </div>
     </div>

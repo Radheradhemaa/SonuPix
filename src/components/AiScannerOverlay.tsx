@@ -20,14 +20,14 @@ export default function AiScannerOverlay({ statusText }: AiScannerOverlayProps) 
         {/* Main 4-point magic star */}
         <svg
           viewBox="0 0 64 64"
-          className="ai-magic-star-main relative w-14 h-14 sm:w-16 sm:h-16 drop-shadow-[0_0_18px_rgba(255,140,66,0.9)]"
+          className="ai-magic-star-main relative w-14 h-14 sm:w-16 sm:h-16 drop-shadow-[0_0_20px_rgba(124,58,237,0.9)]"
           aria-hidden="true"
         >
           <defs>
             <linearGradient id="sp-magic-star-grad" x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stopColor="#ffffff" />
-              <stop offset="48%" stopColor="#fde047" />
-              <stop offset="100%" stopColor="#f97316" />
+              <stop offset="48%" stopColor="#06b6d4" />
+              <stop offset="100%" stopColor="#7c3aed" />
             </linearGradient>
           </defs>
           <path
@@ -54,7 +54,7 @@ export default function AiScannerOverlay({ statusText }: AiScannerOverlayProps) 
         >
           <path
             d="M12 1 C13 8.5 15.5 11 23 12 C15.5 13 13 15.5 12 23 C11 15.5 8.5 13 1 12 C8.5 11 11 8.5 12 1 Z"
-            fill="#fde68a"
+            fill="#67e8f9"
           />
         </svg>
         <svg
@@ -64,7 +64,7 @@ export default function AiScannerOverlay({ statusText }: AiScannerOverlayProps) 
         >
           <path
             d="M12 1 C13 8.5 15.5 11 23 12 C15.5 13 13 15.5 12 23 C11 15.5 8.5 13 1 12 C8.5 11 11 8.5 12 1 Z"
-            fill="#fdba74"
+            fill="#a78bfa"
           />
         </svg>
       </div>

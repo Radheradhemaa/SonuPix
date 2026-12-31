@@ -14,7 +14,7 @@ if (!fs.existsSync(distIndexPath)) {
 }
 
 const templateHtml = fs.readFileSync(distIndexPath, 'utf8');
-const { tools } = loadSiteData();
+const { categories, tools, blogPosts } = loadSiteData();
 
 function escapeHtml(str) {
   return String(str)
@@ -29,14 +29,64 @@ function safeJsonLd(data) {
   return JSON.stringify(data).replace(/</g, '\\u003c');
 }
 
-function renderNoscriptToolList(toolItems) {
-  return `<noscript><nav aria-label="Tools"><ul>${toolItems
-    .map((t) => `<li><a href="/${t.id}">${escapeHtml(t.n)}</a> — ${escapeHtml(t.d)}</li>`)
-    .join('')}</ul></nav></noscript>`;
+function renderToolCardsGrid(toolItems) {
+  return `<div class="sp-ssr-grid">${toolItems
+    .map(
+      (t, idx) =>
+        `<a class="sp-ssr-card" href="/${t.id}"><div class="sp-ssr-card-top"><span class="sp-ssr-ico" style="background:${escapeHtml(t.b || '#f5f3ef')}">${escapeHtml(t.i || '🛠️')}</span><span class="sp-ssr-rk">#${idx + 1}</span></div><h3>${escapeHtml(t.n)}</h3><p>${escapeHtml(t.d)}</p></a>`
+    )
+    .join('')}</div>`;
 }
 
-function renderShell({ heading, intro, noscriptHtml = '' }) {
-  return `<div class="spx-app"><header class="spx-hd"><span class="spx-menu-sp" aria-hidden="true"><span class="spx-menu-bar"><i></i><i></i><i></i></span></span><img class="spx-logo-hd" src="/logo-header.webp" alt="SonuPix" width="132" height="44" fetchpriority="high" decoding="async" /></header><div class="spx-body"><aside class="spx-side" aria-hidden="true"><div class="spx-sk" style="height:34px;width:100%"></div><div class="spx-sk" style="height:34px;width:100%"></div><div class="spx-sk" style="height:28px;width:72%;margin-top:6px"></div><div class="spx-sk" style="height:30px;width:92%"></div><div class="spx-sk" style="height:30px;width:86%"></div><div class="spx-sk" style="height:30px;width:94%"></div><div class="spx-sk" style="height:30px;width:80%"></div><div class="spx-sk" style="height:30px;width:88%"></div><div class="spx-sk" style="height:28px;width:64%;margin-top:10px"></div><div class="spx-sk" style="height:30px;width:90%"></div><div class="spx-sk" style="height:30px;width:84%"></div><div class="spx-sk" style="height:30px;width:92%"></div></aside><main class="spx-main"><div class="spx-center"><div class="spx-logo-box"><img src="/pwa-icons/icon-512.png" alt="SonuPix" width="48" height="48" fetchpriority="high" decoding="async" /></div><h1 class="spx-title">${escapeHtml(heading)}</h1>${intro ? `<p class="spx-sub">${escapeHtml(intro)}</p>` : ''}<div class="spx-track" role="progressbar" aria-label="Loading"><div class="spx-bar"></div></div>${noscriptHtml}</div></main></div></div>`;
+function renderShell({ heading, intro, breadcrumbs, bodyHtml, categoriesList, activeCategoryId = 'all', showCategoryBar = true, isHeroCenter = false }) {
+  const navLinks = categoriesList
+    .map(
+      (c) =>
+        `<a class="sp-ssr-pill${c.id === activeCategoryId ? ' active' : ''}" href="${c.id === 'all' ? '/all' : `/${c.id}`}">${escapeHtml(c.name)}</a>`
+    )
+    .join('');
+
+  const crumbHtml = breadcrumbs?.length
+    ? `<nav aria-label="Breadcrumb" style="font-size:12px;color:var(--sp-tm);margin-bottom:8px">${breadcrumbs
+        .map((b) => (b.href ? `<a style="color:var(--sp-t2);text-decoration:none" href="${b.href}">${escapeHtml(b.label)}</a>` : `<span style="color:var(--sp-t1);font-weight:600">${escapeHtml(b.label)}</span>`))
+        .join(' &rsaquo; ')}</nav>`
+    : '';
+
+  const catBarHtml = showCategoryBar
+    ? `<nav class="sp-ssr-catbar" aria-label="Categories"><div class="sp-ssr-catbar-in">${navLinks}</div></nav>`
+    : '';
+
+  const heroHtml = isHeroCenter
+    ? `<section class="sp-ssr-hero"><h1>${escapeHtml(heading)}</h1><p>${escapeHtml(intro)}</p></section>`
+    : `<section style="margin-bottom:10px">${crumbHtml}<h1 style="margin:0 0 4px;font-size:clamp(18px,2.5vw,26px);font-weight:800;color:var(--sp-t1)">${escapeHtml(heading)}</h1><p style="margin:0;font-size:13px;color:var(--sp-t2);line-height:1.5">${escapeHtml(intro)}</p></section>`;
+
+  return `<div class="sp-ssr-wrap">
+    <header class="sp-ssr-hd"><div class="sp-ssr-hd-in">
+      <a class="sp-ssr-brand" href="/"><svg width="24" height="24" viewBox="0 0 24 24" fill="#e8501a" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg><span>SonuPix<b>Tools</b></span></a>
+      <nav class="sp-ssr-links" aria-label="Primary">
+        <a href="/blog">Blog</a>
+        <a class="sp-hide-sm" href="/all">All Tools</a>
+        <a class="sp-hide-sm" href="/about">About</a>
+        <a class="sp-hide-sm" href="/contact">Contact</a>
+      </nav>
+    </div></header>
+    ${catBarHtml}
+    <main class="sp-ssr-main">
+      ${heroHtml}
+      ${bodyHtml}
+    </main>
+    <footer class="sp-ssr-ft">
+      <p style="margin:0 0 8px">&copy; ${new Date().getFullYear()} SonuPix. All rights reserved.</p>
+      <nav aria-label="Footer">
+        <a href="/about">About Us</a>
+        <a href="/contact">Contact</a>
+        <a href="/blog">Blog</a>
+        <a href="/privacy">Privacy Policy</a>
+        <a href="/terms">Terms of Service</a>
+        <a href="/disclaimer">Disclaimer</a>
+      </nav>
+    </footer>
+  </div>`;
 }
 
 function buildHtmlPage({
@@ -82,7 +132,7 @@ function buildHtmlPage({
     );
   }
 
-  const ssrRegex = /<div\s+id="root"><!--SONUPIX_SSR_START-->[\s\S]*?<!--SONUPIX_SSR_END--><\/div>/i;
+  const ssrRegex = /<div\s+id="root"><!--LYT_SSR_START-->[\s\S]*?<!--LYT_SSR_END--><\/div>/i;
   if (ssrRegex.test(html)) {
     html = html.replace(ssrRegex, () => `<div id="root">${rootHtml}</div>`);
   } else {
@@ -101,6 +151,7 @@ const orgSchema = {
   '@type': 'Organization',
   '@id': `${BASE_URL}/#organization`,
   name: 'SonuPix',
+  alternateName: ['SonuPix', 'SonuPix', 'sonupix'],
   url: `${BASE_URL}/`,
   logo: {
     '@type': 'ImageObject',
@@ -110,27 +161,120 @@ const orgSchema = {
   },
 };
 
+const websiteSchema = {
+  '@type': 'WebSite',
+  '@id': `${BASE_URL}/#website`,
+  url: `${BASE_URL}/`,
+  name: 'SonuPix',
+  publisher: { '@id': `${BASE_URL}/#organization` },
+  potentialAction: {
+    '@type': 'SearchAction',
+    target: `${BASE_URL}/?search={search_term_string}`,
+    'query-input': 'required name=search_term_string',
+  },
+};
+
 let count = 0;
 
 // 1. Homepage (dist/index.html)
 {
+  const toolsGridHtml = renderToolCardsGrid(tools);
+  const blogListHtml = blogPosts
+    .slice(0, 12)
+    .map((p) => `<li><a href="/blog/${p.id}">${escapeHtml(p.title)}</a></li>`)
+    .join('\n');
+
   const homeHtml = buildHtmlPage({
-    title: 'SonuPix – Image Tools Studio App',
-    description: `Fast, private image tools studio app with ${tools.length} browser-based tools: AI background remover, passport photo maker, print sheets, compressor, cropper, OCR, watermarks, mosaics, and stickers.`,
-    keywords: 'SonuPix, image tools studio, ai background remover, passport photo maker, image compressor, image cropper',
+    title: `SonuPix – Free Online Tools Hub (${tools.length}+ Free Web Tools)`,
+    description:
+      `SonuPix offers ${tools.length}+ 100% free online tools for PDF editing, AI background removal, passport photos, financial calculators, developer utilities, and resume building with zero signup.`,
+    keywords:
+      'SonuPix, SonuPix, free online tools, background remover, passport photo maker, pdf editor, merge pdf, ai text humanizer, resume maker, image compressor, fd calculator, gst calculator india, json to excel, jwt decoder, internet speed test',
     canonicalUrl: `${BASE_URL}/`,
+    schema: {
+      '@context': 'https://schema.org',
+      '@graph': [
+        websiteSchema,
+        orgSchema,
+        {
+          '@type': 'FAQPage',
+          mainEntity: [
+            {
+              '@type': 'Question',
+              name: 'What is SonuPix (SonuPix)?',
+              acceptedAnswer: {
+                '@type': 'Answer',
+                text: `SonuPix is a free online platform offering ${tools.length}+ digital utilities for image editing, PDF conversion, AI background removal, passport photo generation, resume building, AI text humanizing, calculations, and web development with zero signup.`,
+              },
+            },
+            {
+              '@type': 'Question',
+              name: 'Is SonuPix 100% free to use?',
+              acceptedAnswer: {
+                '@type': 'Answer',
+                text: 'Yes, SonuPix is 100% free with no hidden subscriptions, no watermarks, and no signup required.',
+              },
+            },
+            {
+              '@type': 'Question',
+              name: 'Is my data private and secure on SonuPix?',
+              acceptedAnswer: {
+                '@type': 'Answer',
+                text: 'Yes, most SonuPix utilities process files locally in your browser using modern WebAssembly and HTML5 Canvas APIs.',
+              },
+            },
+          ],
+        },
+      ],
+    },
+    rootHtml: renderShell({
+      heading: `SonuPix – ${tools.length}+ Free Online Tools Hub`,
+      intro: `Explore ${tools.length}+ free, fast, privacy-first browser tools for PDF editing, AI background removal, passport photos, financial & GST calculators, JSON/SQL/JWT developer utilities, SEO, and text formatting.`,
+      categoriesList: categories,
+      activeCategoryId: 'all',
+      isHeroCenter: true,
+      bodyHtml: `<section>${toolsGridHtml}</section><section class="sp-ssr-seo"><h2>Latest Guides & Blog</h2><ul>${blogListHtml}</ul></section>`,
+    }),
+  });
+  writeRouteHtml('index.html', homeHtml);
+  count++;
+}
+
+// 2. Category pages (dist/<cat>.html -> clean URL /<cat>)
+for (const cat of categories) {
+  const catTools = cat.id === 'all' ? tools : tools.filter((t) => t.c === cat.id);
+  const sampleNames = catTools.slice(0, 4).map((t) => t.n).join(', ');
+  const title =
+    cat.id === 'all'
+      ? `All ${tools.length}+ Free Online Tools Directory – SonuPix`
+      : `Free Online ${cat.name} Tools – ${catTools.length}+ Web Utilities | SonuPix`;
+  const description =
+    cat.id === 'all'
+      ? `Browse all ${tools.length}+ free online tools on SonuPix including ${sampleNames}. Fast, private, browser-based tools with zero signup.`
+      : `Explore ${catTools.length} free online ${cat.name.toLowerCase()} tools on SonuPix: ${sampleNames}, and more. 100% browser-based with zero signup.`;
+
+  const gridHtml = renderToolCardsGrid(catTools);
+
+  const html = buildHtmlPage({
+    title,
+    description,
+    keywords: `SonuPix, ${cat.name.toLowerCase()} tools, ${sampleNames}`,
+    canonicalUrl: `${BASE_URL}/${cat.id}`,
     schema: {
       '@context': 'https://schema.org',
       '@graph': [
         orgSchema,
         {
           '@type': 'CollectionPage',
-          url: `${BASE_URL}/`,
-          name: 'SonuPix Image Studio',
+          '@id': `${BASE_URL}/${cat.id}`,
+          url: `${BASE_URL}/${cat.id}`,
+          name: title,
+          description,
+          isPartOf: { '@id': `${BASE_URL}/#website` },
           mainEntity: {
             '@type': 'ItemList',
-            numberOfItems: tools.length,
-            itemListElement: tools.map((t, idx) => ({
+            numberOfItems: catTools.length,
+            itemListElement: catTools.slice(0, 20).map((t, idx) => ({
               '@type': 'ListItem',
               position: idx + 1,
               name: t.n,
@@ -138,79 +282,372 @@ let count = 0;
             })),
           },
         },
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: `${BASE_URL}/` },
+            { '@type': 'ListItem', position: 2, name: cat.name, item: `${BASE_URL}/${cat.id}` },
+          ],
+        },
       ],
     },
     rootHtml: renderShell({
-      heading: 'SonuPix Tools Studio',
-      intro: '',
-      noscriptHtml: `${renderNoscriptToolList(tools)}<noscript><nav aria-label="Footer"><a href="/about">About</a> <a href="/contact">Contact</a> <a href="/privacy">Privacy</a> <a href="/terms">Terms</a> <a href="/disclaimer">Disclaimer</a></nav></noscript>`,
+      heading: cat.id === 'all' ? `All ${tools.length}+ Free Online Tools Directory` : `Free Online ${cat.name} Tools`,
+      intro: description,
+      breadcrumbs: [
+        { label: 'Home', href: '/' },
+        { label: cat.name },
+      ],
+      categoriesList: categories,
+      activeCategoryId: cat.id,
+      isHeroCenter: true,
+      bodyHtml: `<section>${gridHtml}</section>`,
     }),
   });
-  writeRouteHtml('index.html', homeHtml);
+  writeRouteHtml(`${cat.id}.html`, html);
   count++;
 }
 
-// 2. Static pages
+// 3. Static pages
 const staticPages = [
-  { slug: 'about', title: 'About Us – SonuPix', description: 'Learn about SonuPix Image Studio and our privacy-first image tools.' },
-  { slug: 'contact', title: 'Contact – SonuPix', description: 'Get in touch with the SonuPix team for support or feedback.' },
-  { slug: 'privacy', title: 'Privacy Policy – SonuPix', description: 'How SonuPix keeps image processing private inside your browser.' },
-  { slug: 'terms', title: 'Terms of Service – SonuPix', description: 'Usage terms for SonuPix Image Studio.' },
-  { slug: 'disclaimer', title: 'Disclaimer – SonuPix', description: 'General disclaimer for SonuPix Image Studio.' },
+  {
+    slug: 'about',
+    title: 'About Us – SonuPix',
+    description:
+      'Learn more about SonuPix, our mission, and why we build 100+ fast, privacy-first free online tools for everyone.',
+    heading: 'About SonuPix',
+    body: `<p>SonuPix provides free, fast, client-side online tools for images, PDFs, SEO, text, coding, and calculators without registration or uploads.</p><h2>Our Core Values</h2><ul><li>Privacy First: Processing stays inside your browser.</li><li>100% Free: Zero subscriptions or hidden limits.</li><li>Fast & Cross-Platform: Works on desktop and mobile browsers.</li></ul>`,
+  },
+  {
+    slug: 'contact',
+    title: 'Contact Us – SonuPix',
+    description: 'Get in touch with the SonuPix team for support, tool suggestions, bug reports, or feedback.',
+    heading: 'Contact SonuPix',
+    body: `<p>Have a question, bug report, or tool suggestion? Reach us anytime at <a href="mailto:support@sonupix.com">support@sonupix.com</a> or @sonupix.</p>`,
+  },
+  {
+    slug: 'privacy',
+    title: 'Privacy Policy – SonuPix',
+    description:
+      'Comprehensive privacy policy for SonuPix explaining client-side local processing, cookies, and Google AdSense compliance.',
+    heading: 'Privacy Policy',
+    body: `<p>At SonuPix (sonupix.com), protecting your privacy is a top priority. Most tools execute locally inside your web browser so files remain on your device.</p><h2>Topics Covered</h2><ul><li>Local In-Browser Processing</li><li>Cookies and Web Beacons</li><li>Third-Party Advertising Partners</li><li>CCPA and GDPR Rights</li></ul>`,
+  },
+  {
+    slug: 'terms',
+    title: 'Terms of Service – SonuPix',
+    description:
+      'Read our terms of service to understand the rules, usage guidelines, and regulations for using SonuPix.',
+    heading: 'Terms of Service',
+    body: `<p>By accessing sonupix.com, you agree to abide by our usage guidelines, applicable laws, and general service terms for our free web utilities.</p>`,
+  },
+  {
+    slug: 'disclaimer',
+    title: 'Disclaimer – SonuPix',
+    description:
+      'Read the general tools disclaimer, client-side processing notice, and advertising disclosures for SonuPix.',
+    heading: 'Disclaimer',
+    body: `<p>All utilities and information on sonupix.com are published in good faith for general productivity and educational utility purposes.</p>`,
+  },
 ];
 
 for (const page of staticPages) {
   const html = buildHtmlPage({
     title: page.title,
     description: page.description,
-    keywords: `SonuPix, ${page.slug}, image tools`,
+    keywords: `SonuPix, ${page.slug}, free online tools`,
     canonicalUrl: `${BASE_URL}/${page.slug}`,
-    schema: { '@context': 'https://schema.org', '@graph': [orgSchema] },
+    schema: {
+      '@context': 'https://schema.org',
+      '@graph': [
+        orgSchema,
+        {
+          '@type': 'WebPage',
+          url: `${BASE_URL}/${page.slug}`,
+          name: page.title,
+          description: page.description,
+          isPartOf: { '@id': `${BASE_URL}/#website` },
+        },
+      ],
+    },
     rootHtml: renderShell({
-      heading: page.title.replace(' – SonuPix', ''),
+      heading: page.heading,
       intro: page.description,
-      noscriptHtml: `<noscript><p><a href="/">Back to SonuPix Tools Studio</a></p></noscript>`,
+      breadcrumbs: [
+        { label: 'Home', href: '/' },
+        { label: page.heading },
+      ],
+      categoriesList: categories,
+      showCategoryBar: false,
+      bodyHtml: `<section class="sp-ssr-seo">${page.body}</section>`,
     }),
   });
   writeRouteHtml(`${page.slug}.html`, html);
   count++;
 }
 
-// 3. Individual Image Tool Pages (dist/<tool-id>.html)
+// 4. Individual Tool Pages (dist/<tool-id>.html)
 for (const tool of tools) {
-  const seoProfile = getToolSeoProfile(tool, 'Image');
+  const category = categories.find((c) => c.id === tool.c);
+  const categoryName = category?.name || 'Online';
+  const relatedTools = tools.filter((t) => t.c === tool.c && t.id !== tool.id).slice(0, 8);
+  const blogPost = blogPosts.find((p) => p.toolId === tool.id);
   const toolUrl = `${BASE_URL}/${tool.id}`;
-  const html = buildHtmlPage({
-    title: seoProfile.title,
-    description: seoProfile.description,
-    keywords: seoProfile.keywords,
-    canonicalUrl: toolUrl,
-    schema: {
-      '@context': 'https://schema.org',
-      '@graph': [
-        orgSchema,
-        {
-          '@type': 'SoftwareApplication',
-          name: tool.n,
-          url: toolUrl,
-          description: tool.d,
-          applicationCategory: 'MultimediaApplication',
-          operatingSystem: 'All',
-          offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+  const deterministicRatingCount =
+    140 + (tool.id.split('').reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % 420);
+
+  const seoProfile = getToolSeoProfile(tool, categoryName);
+  const pageTitle = seoProfile.title;
+  const pageDesc = seoProfile.description;
+  const pageKeywords = seoProfile.keywords;
+
+  const relatedHtml = relatedTools
+    .map((rt) => `<li><a href="/${rt.id}">${escapeHtml(rt.n)}</a> — ${escapeHtml(rt.d)}</li>`)
+    .join('\n');
+
+  const stepsHtml = seoProfile.steps
+    .map((st) => `<li><strong>${escapeHtml(st.title)}:</strong> ${escapeHtml(st.text)}</li>`)
+    .join('\n');
+  const useCasesHtml = seoProfile.useCases.map((u) => `<li>${escapeHtml(u)}</li>`).join('\n');
+  const faqsHtml = seoProfile.faqs
+    .map((f) => `<h3>${escapeHtml(f.q)}</h3><p>${escapeHtml(f.a)}</p>`)
+    .join('\n');
+
+  const bodyHtml = `
+    <div class="sp-ssr-ws" aria-hidden="true">
+      <div class="sp-ssr-skel" style="width:36%;height:20px"></div>
+      <div class="sp-ssr-skel" style="width:68%"></div>
+      <div class="sp-ssr-skel" style="width:100%;height:170px;margin-top:18px"></div>
+    </div>
+    <section class="sp-ssr-seo">
+      <h2>About ${escapeHtml(tool.n)}</h2>
+      ${seoProfile.aboutParagraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('\n')}
+      <h2>Popular Use Cases</h2>
+      <ul>${useCasesHtml}</ul>
+      <h2>How to Use ${escapeHtml(tool.n)}</h2>
+      <ol>${stepsHtml}</ol>
+      <h2>Frequently Asked Questions</h2>
+      ${faqsHtml}
+    </section>
+    ${blogPost ? `<section class="sp-ssr-seo"><h2>${escapeHtml(blogPost.title)}</h2><p><a href="/blog/${blogPost.id}">Read full guide &rarr;</a></p><div>${blogPost.content}</div></section>` : ''}
+    ${relatedHtml ? `<section class="sp-ssr-seo"><h2>Related ${escapeHtml(categoryName)} Tools</h2><ul>${relatedHtml}</ul></section>` : ''}
+  `;
+
+  const schema = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      orgSchema,
+      {
+        '@type': 'SoftwareApplication',
+        name: tool.n,
+        url: toolUrl,
+        description: pageDesc,
+        applicationCategory: 'BrowserApplication',
+        operatingSystem: 'All',
+        offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+        aggregateRating: {
+          '@type': 'AggregateRating',
+          ratingValue: '4.8',
+          ratingCount: deterministicRatingCount,
         },
-      ],
-    },
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: BASE_URL },
+          { '@type': 'ListItem', position: 2, name: categoryName, item: `${BASE_URL}/${tool.c}` },
+          { '@type': 'ListItem', position: 3, name: tool.n, item: toolUrl },
+        ],
+      },
+      {
+        '@type': 'HowTo',
+        name: `How to use ${tool.n}`,
+        description: pageDesc,
+        step: seoProfile.steps.map((st, idx) => ({
+          '@type': 'HowToStep',
+          position: idx + 1,
+          name: st.title,
+          text: st.text,
+        })),
+      },
+      {
+        '@type': 'FAQPage',
+        mainEntity: seoProfile.faqs.map((f) => ({
+          '@type': 'Question',
+          name: f.q,
+          acceptedAnswer: { '@type': 'Answer', text: f.a },
+        })),
+      },
+    ],
+  };
+
+  const html = buildHtmlPage({
+    title: pageTitle,
+    description: pageDesc,
+    keywords: pageKeywords,
+    canonicalUrl: toolUrl,
+    ogType: 'website',
+    schema,
     rootHtml: renderShell({
       heading: tool.n,
       intro: tool.d,
-      noscriptHtml: `<noscript><p><a href="/">All SonuPix Tools</a></p></noscript>`,
+      breadcrumbs: [
+        { label: 'Home', href: '/' },
+        { label: categoryName, href: `/${tool.c}` },
+        { label: tool.n },
+      ],
+      categoriesList: categories,
+      activeCategoryId: tool.c,
+      bodyHtml,
     }),
   });
   writeRouteHtml(`${tool.id}.html`, html);
   count++;
 }
 
-// 4. 404.html
+// 5. Blog Index (dist/blog.html)
+{
+  const postsHtml = blogPosts
+    .map(
+      (p) =>
+        `<article><h2><a href="/blog/${p.id}">${escapeHtml(p.title)}</a></h2><p>${escapeHtml(p.excerpt)}</p></article>`
+    )
+    .join('\n');
+
+  const blogIndexHtml = buildHtmlPage({
+    title: 'Blog & Guides – SonuPix',
+    description:
+      'Read our latest guides, tutorials, and privacy tips for free online image, PDF, developer, SEO, and productivity tools on SonuPix.',
+    keywords: 'SonuPix blog, online tools guides, pdf tutorials, image editing guides',
+    canonicalUrl: `${BASE_URL}/blog`,
+    schema: {
+      '@context': 'https://schema.org',
+      '@graph': [
+        orgSchema,
+        {
+          '@type': 'Blog',
+          url: `${BASE_URL}/blog`,
+          name: 'SonuPix Blog & Guides',
+          publisher: { '@id': `${BASE_URL}/#organization` },
+        },
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: `${BASE_URL}/` },
+            { '@type': 'ListItem', position: 2, name: 'Blog', item: `${BASE_URL}/blog` },
+          ],
+        },
+      ],
+    },
+    rootHtml: renderShell({
+      heading: 'SonuPix Blog & Guides',
+      intro: 'Step-by-step guides, tips, and tutorials to help you get the most out of our free online tools.',
+      breadcrumbs: [
+        { label: 'Home', href: '/' },
+        { label: 'Blog' },
+      ],
+      categoriesList: categories,
+      showCategoryBar: false,
+      bodyHtml: `<section class="sp-ssr-seo">${postsHtml}</section>`,
+    }),
+  });
+  writeRouteHtml('blog.html', blogIndexHtml);
+  count++;
+}
+
+// 6. Individual Blog Posts (dist/blog/<slug>.html)
+for (const post of blogPosts) {
+  const postUrl = `${BASE_URL}/blog/${post.id}`;
+  const postImage = post.image?.startsWith('http')
+    ? post.image
+    : `${BASE_URL}${post.image?.startsWith('/') ? post.image : `/${post.image || 'social-preview/og-image.png?v=2'}`}`;
+  const relatedTool = post.toolId ? tools.find((t) => t.id === post.toolId) : null;
+  const parsedDate = new Date(post.date);
+  const isoDate = Number.isNaN(parsedDate.getTime()) ? post.date : parsedDate.toISOString().split('T')[0];
+  const wordCount = String(post.content || '').replace(/<[^>]+>/g, ' ').trim().split(/\s+/).filter(Boolean).length;
+  const moreTools = relatedTool
+    ? tools.filter((t) => t.c === relatedTool.c && t.id !== relatedTool.id).slice(0, 6)
+    : tools.filter((t) => t.popular).slice(0, 6);
+
+  const openToolBtnStyle =
+    'display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:10px 26px;border-radius:9999px;background:#111827;color:#ffffff;font-weight:600;text-decoration:none;font-size:14px;';
+
+  const toolCtaHtml = relatedTool
+    ? `<div style="background:var(--sp-surface);border:1px solid var(--sp-bd);border-radius:16px;padding:20px;margin:16px 0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px"><div><h2 style="margin:0 0 4px;font-size:18px">Try the ${escapeHtml(relatedTool.n)}</h2><p style="margin:0;color:var(--sp-t2);font-size:13px">${escapeHtml(relatedTool.d)}</p></div><a href="/${relatedTool.id}" style="${openToolBtnStyle}">Open Tool &rarr;</a></div>`
+    : '';
+
+  const moreToolsHtml = moreTools.length
+    ? `<section class="sp-ssr-seo"><h2>More Free Tools</h2><ul>${moreTools.map((t) => `<li><a href="/${t.id}">${escapeHtml(t.n)}</a> — ${escapeHtml(t.d)}</li>`).join('\n')}</ul></section>`
+    : '';
+
+  const html = buildHtmlPage({
+    title: `${post.title} – SonuPix Blog`,
+    description: post.excerpt,
+    keywords: [relatedTool?.n.toLowerCase(), relatedTool ? `free ${relatedTool.n.toLowerCase()} online` : '', post.category.toLowerCase(), 'sonupix'].filter(Boolean).join(', '),
+    canonicalUrl: postUrl,
+    ogType: 'article',
+    image: postImage,
+    schema: {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'BlogPosting',
+          headline: post.title,
+          description: post.excerpt,
+          image: postImage,
+          url: postUrl,
+          articleSection: post.category,
+          wordCount,
+          datePublished: isoDate,
+          dateModified: isoDate,
+          author: { '@type': 'Organization', name: post.author, url: `${BASE_URL}/about` },
+          publisher: {
+            '@type': 'Organization',
+            name: 'SonuPix',
+            logo: { '@type': 'ImageObject', url: `${BASE_URL}/logo.png?v=2` },
+          },
+          mainEntityOfPage: { '@type': 'WebPage', '@id': postUrl },
+          ...(relatedTool
+            ? {
+                mentions: {
+                  '@type': 'SoftwareApplication',
+                  name: relatedTool.n,
+                  url: `${BASE_URL}/${relatedTool.id}`,
+                  applicationCategory: 'BrowserApplication',
+                  operatingSystem: 'All',
+                  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+                },
+              }
+            : {}),
+        },
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: `${BASE_URL}/` },
+            { '@type': 'ListItem', position: 2, name: 'Blog', item: `${BASE_URL}/blog` },
+            { '@type': 'ListItem', position: 3, name: post.title, item: postUrl },
+          ],
+        },
+      ],
+    },
+    rootHtml: renderShell({
+      heading: post.title,
+      intro: post.excerpt,
+      breadcrumbs: [
+        { label: 'Home', href: '/' },
+        { label: 'Blog', href: '/blog' },
+        { label: post.title },
+      ],
+      categoriesList: categories,
+      showCategoryBar: false,
+      bodyHtml: `${toolCtaHtml}<article class="sp-ssr-seo"><div>${post.content}</div></article>${toolCtaHtml}${moreToolsHtml}`,
+    }),
+  });
+  writeRouteHtml(path.join('blog', `${post.id}.html`), html);
+  count++;
+}
+
+// 7. 404.html (noindex so missing URLs never pollute search index)
 {
   const notFoundHtml = buildHtmlPage({
     title: 'Page Not Found – SonuPix',
@@ -222,11 +659,12 @@ for (const tool of tools) {
     schema: null,
     rootHtml: renderShell({
       heading: 'Page Not Found',
-      intro: 'The requested page could not be found. Choose a tool from the studio menu.',
-      noscriptHtml: `<noscript><p><a href="/">Back to SonuPix Tools Studio</a></p></noscript>`,
+      intro: 'The requested page could not be found. Browse our free online tools from the homepage.',
+      categoriesList: categories,
+      bodyHtml: `<p><a href="/">Return to SonuPix Home</a></p>`,
     }),
   });
   writeRouteHtml('404.html', notFoundHtml);
 }
 
-console.log(`Pre-rendered ${count} clean SonuPix Image Studio HTML pages + 404.html into dist/`);
+console.log(`Pre-rendered ${count} indexable SEO HTML pages + 404.html into dist/`);

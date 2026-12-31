@@ -1,12 +1,12 @@
 import { STOCK_BACKGROUNDS } from '../../lib/stockBackgrounds';
 import type { BackgroundLibraryItem, BgCategoryId } from './types';
 
-import bgStudioPortrait from '../../assets/images/bg_studio_portrait_1798697479619.jpg';
-import bgModernOffice from '../../assets/images/bg_modern_office_1798697480281.jpg';
-import bgBeachSunset from '../../assets/images/bg_beach_sunset_1798697480186.jpg';
-import bgMountainVista from '../../assets/images/bg_mountain_vista_1798697480173.jpg';
-import bgWeddingFloral from '../../assets/images/bg_wedding_floral_1798697481164.jpg';
-import bgFestivalLights from '../../assets/images/bg_festival_lights_1798697480376.jpg';
+import bgStudioPortrait from '../../assets/images/bg_studio_portrait_1798613210684.jpg';
+import bgModernOffice from '../../assets/images/bg_modern_office_1798613212004.jpg';
+import bgBeachSunset from '../../assets/images/bg_beach_sunset_1798613210437.jpg';
+import bgMountainVista from '../../assets/images/bg_mountain_vista_1798613211956.jpg';
+import bgWeddingFloral from '../../assets/images/bg_wedding_floral_1798613211565.jpg';
+import bgFestivalLights from '../../assets/images/bg_festival_lights_1798613212473.jpg';
 
 export const BG_CATEGORIES: { id: BgCategoryId; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -39,7 +39,7 @@ const FEATURED_LOCAL_BACKDROPS: BackgroundLibraryItem[] = [
     category: 'studio',
     url: bgStudioPortrait,
     tags: ['studio', 'portrait', 'paper', 'sweep', 'grey', 'professional', 'headshot'],
-    crop: { x: 0.14, y: 0.08, w: 0.72, h: 0.72 },
+    crop: { x: 0.08, y: 0.14, w: 0.84, h: 0.72 },
   },
   {
     id: 'photo-office-modern',
@@ -68,6 +68,8 @@ const FEATURED_LOCAL_BACKDROPS: BackgroundLibraryItem[] = [
     category: 'wedding',
     url: bgWeddingFloral,
     tags: ['wedding', 'floral', 'roses', 'drapes', 'arch', 'romantic', 'reception'],
+    // Frame strictly the center floral arch panel seamlessly
+    crop: { x: 0.312, y: 0, w: 0.376, h: 1 },
   },
   {
     id: 'photo-festival-lights',

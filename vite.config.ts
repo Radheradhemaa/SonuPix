@@ -20,7 +20,7 @@ export default defineConfig((): UserConfig => {
           name: 'SonuPix Tools Studio',
           short_name: 'SonuPix',
           description:
-            'Fast, private Image & PDF tools studio app — background removal, Background Studio, passport photos, print sheets, PDF editor, compressor, OCR, and more.',
+            '176+ fast, private online tools — Image, PDF, SEO, Text, Developer, Generator, Social & Calculator utilities in one studio app.',
           lang: 'en',
           start_url: '/',
           scope: '/',

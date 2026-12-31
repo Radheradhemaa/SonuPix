@@ -20,7 +20,7 @@ export default function Privacy() {
         <p className="text-sm text-text-muted italic">Last Updated: April 19, 2026</p>
         
         <p>
-          At <strong>SonuPix</strong> (www.sonupix.com), accessible from https://www.sonupix.com/, one of our main priorities is the privacy of our visitors. This Privacy Policy document contains types of information that is collected and recorded by SonuPix and how we use it.
+          At <strong>SonuPix</strong> (sonupix.com), accessible from https://www.sonupix.com/, one of our main priorities is the privacy of our visitors. This Privacy Policy document contains types of information that is collected and recorded by SonuPix and how we use it.
         </p>
         <p>
           If you have additional questions or require more information about our Privacy Policy, do not hesitate to contact us.

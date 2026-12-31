@@ -2,7 +2,7 @@ import fs from 'fs';
 import { loadSiteData } from './seo-data-loader.js';
 
 const BASE_URL = 'https://www.sonupix.com';
-const { tools } = loadSiteData();
+const { categories, tools, blogPosts } = loadSiteData();
 
 const urlSet = new Set([
   '/',
@@ -11,7 +11,14 @@ const urlSet = new Set([
   '/privacy',
   '/terms',
   '/disclaimer',
+  '/blog',
 ]);
+
+for (const cat of categories) {
+  if (cat?.id) {
+    urlSet.add(`/${cat.id}`);
+  }
+}
 
 for (const tool of tools) {
   if (tool?.id) {
@@ -19,8 +26,16 @@ for (const tool of tools) {
   }
 }
 
+for (const post of blogPosts) {
+  if (post?.id) {
+    urlSet.add(`/blog/${post.id}`);
+  }
+}
+
 const urls = [...urlSet];
 const currentDate = new Date().toISOString().split('T')[0];
+
+const categoryIds = new Set(categories.map((c) => c.id));
 const popularToolUrls = new Set(tools.filter((t) => t.popular).map((t) => `/${t.id}`));
 
 const sitemap =
@@ -34,9 +49,12 @@ const sitemap =
       if (url === '/') {
         priority = 1.0;
         changefreq = 'daily';
-      } else if (popularToolUrls.has(url)) {
+      } else if (url === '/blog' || categoryIds.has(url.slice(1)) || popularToolUrls.has(url)) {
         priority = 0.9;
         changefreq = 'weekly';
+      } else if (url.startsWith('/blog/')) {
+        priority = 0.7;
+        changefreq = 'monthly';
       } else if (['/about', '/contact', '/privacy', '/terms', '/disclaimer'].includes(url)) {
         priority = 0.5;
         changefreq = 'monthly';
@@ -55,4 +73,6 @@ const sitemap =
   '\n</urlset>\n';
 
 fs.writeFileSync('public/sitemap.xml', sitemap, 'utf8');
-console.log(`Sitemap generated with ${urls.length} unique URLs. Image & PDF Tools: ${tools.length}`);
+console.log(
+  `Sitemap generated with ${urls.length} unique URLs. Categories: ${categories.length}, Tools: ${tools.length}, Blogs: ${blogPosts.length}`
+);

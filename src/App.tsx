@@ -6,6 +6,8 @@ import Home from './pages/Home';
 import ToolPage from './pages/ToolPage';
 import ScrollToTop from './components/ScrollToTop';
 import { FocusModeProvider } from './contexts/FocusModeContext';
+import { categories } from './data/tools';
+import { SONUPIX_CATEGORIES } from './data/sonupixCategories';
 
 function lazyRoute<T extends ComponentType<any>>(factory: () => Promise<{ default: T }>) {
   return lazy(async () => {
@@ -24,6 +26,8 @@ const About = lazyRoute(() => import('./pages/About'));
 const Contact = lazyRoute(() => import('./pages/Contact'));
 const Privacy = lazyRoute(() => import('./pages/Privacy'));
 const Terms = lazyRoute(() => import('./pages/Terms'));
+const Blog = lazyRoute(() => import('./pages/Blog'));
+const BlogPost = lazyRoute(() => import('./pages/BlogPost'));
 const Disclaimer = lazyRoute(() => import('./pages/Disclaimer'));
 
 interface AppErrorBoundaryState {
@@ -45,7 +49,7 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, AppErrorBounda
     if (this.state.hasError) {
       return (
         <div className="min-h-screen flex items-center justify-center bg-bg text-text-primary p-6">
-          <div className="max-w-md w-full bg-surface border border-border rounded-2xl p-6 text-center shadow-sm">
+          <div className="max-w-md w-full bg-surface border border-border rounded-2xl p-6 text-center shadow-lg">
             <h1 className="text-xl font-bold mb-2">Unable to display this view</h1>
             <p className="text-sm text-text-secondary mb-5">
               Please reload the page to continue using SonuPix.
@@ -75,15 +79,44 @@ export default function App() {
             <Routes>
               <Route path="/" element={<Layout />}>
                 <Route index element={<Home />} />
-                <Route path="image" element={<Home />} />
-                <Route path="image-tools" element={<Home />} />
-                <Route path="pdf" element={<Home />} />
-                <Route path="pdf-tools" element={<Home />} />
+
+                {/* Navigation aliases */}
+                <Route path="all-tools" element={<Home categoryProp="all" />} />
+                <Route path="photo-tools" element={<Home categoryProp="photo-editing" />} />
+                <Route path="creative-studio" element={<Home categoryProp="creative-design" />} />
+
+                {/* 7 new SonuPix Studio category routes */}
+                {SONUPIX_CATEGORIES.map((cat) => (
+                  <Route
+                    key={`studio-${cat.id}`}
+                    path={cat.id}
+                    element={<Home categoryProp={cat.id} />}
+                  />
+                ))}
+
+                {/* All legacy routes preserved */}
+                {categories.map((cat) => (
+                  <Route
+                    key={cat.id}
+                    path={cat.id}
+                    element={<Home categoryProp={cat.id} />}
+                  />
+                ))}
+                {categories.map((cat) => (
+                  <Route
+                    key={`${cat.id}-tools`}
+                    path={`${cat.id}-tools`}
+                    element={<Home categoryProp={cat.id} />}
+                  />
+                ))}
+
                 <Route path="about" element={<About />} />
                 <Route path="contact" element={<Contact />} />
                 <Route path="privacy" element={<Privacy />} />
                 <Route path="terms" element={<Terms />} />
                 <Route path="disclaimer" element={<Disclaimer />} />
+                <Route path="blog" element={<Blog />} />
+                <Route path="blog/:id" element={<BlogPost />} />
                 <Route path="tool/:id" element={<ToolPage />} />
                 <Route path=":id" element={<ToolPage />} />
                 <Route path="*" element={<ToolPage />} />

@@ -719,7 +719,7 @@ export default function PhotoFilters() {
                 {/* TAB 2: PORTRAIT BEAUTIFY & ULTRA HD CLARITY */}
                 {activeTab === 'beautify' && (
                   <div className="space-y-4">
-                    <div className="p-3.5 bg-orange-50/70 border border-orange-200/80 rounded-xl space-y-2">
+                    <div className="p-3.5 bg-violet-50/70 border border-violet-200/80 rounded-xl space-y-2">
                       <div className="flex items-center justify-between">
                         <div>
                           <div className="text-xs font-extrabold text-gray-900">One-Tap Face Beautify</div>

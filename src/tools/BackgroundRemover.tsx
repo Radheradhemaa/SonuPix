@@ -2466,7 +2466,7 @@ export default function BackgroundRemover() {
                         setIsManualMode(false);
                         setIsFullTouchupOpen(true);
                       }}
-                      className="flex items-center gap-1.5 px-3 sm:px-4 py-2 sm:py-2.5 bg-[#F97316] hover:bg-[#EA580C] text-white rounded-xl sm:rounded-2xl font-bold text-xs sm:text-sm shadow-sm shadow-orange-500/25 transition-all cursor-pointer active:scale-95 shrink-0"
+                      className="flex items-center gap-1.5 px-3 sm:px-4 py-2 sm:py-2.5 bg-[#7C3AED] hover:bg-[#6D28D9] text-white rounded-xl sm:rounded-2xl font-bold text-xs sm:text-sm shadow-sm shadow-violet-500/25 transition-all cursor-pointer active:scale-95 shrink-0"
                       title="Open Full-View Precision Touchup Studio (Zoom 800%, 2px micro brush)"
                       aria-label="Open Full-View Touchup Studio"
                     >

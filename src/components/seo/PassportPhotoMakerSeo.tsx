@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { HelpCircle, CheckCircle2, Zap, Shield, Image as ImageIcon, Sparkles, Printer, Smartphone } from 'lucide-react';
+import AdSlot from '../AdSlot';
 
 interface ToolSeoContentProps {
   tool: { id: string; n: string; d: string; c: string };
@@ -12,6 +13,7 @@ export default function PassportPhotoMakerSeo({ tool, categoryName, relatedTools
 
   return (
     <div className="mt-12 space-y-12">
+      <AdSlot adSlot="seo-top-slot" />
 
       {/* Hero / Introduction */}
       <section className="prose prose-lg dark:prose-invert max-w-none text-text-secondary">
@@ -53,6 +55,8 @@ export default function PassportPhotoMakerSeo({ tool, categoryName, relatedTools
           </div>
         </div>
       </section>
+
+      <AdSlot adSlot="seo-middle-slot" />
 
       {/* Key Features */}
       <section className="prose prose-lg dark:prose-invert max-w-none text-text-secondary">
@@ -125,6 +129,8 @@ export default function PassportPhotoMakerSeo({ tool, categoryName, relatedTools
           </ul>
         </div>
       </section>
+
+      <AdSlot adSlot="seo-bottom-slot" />
 
       {/* Internal Linking / Related Tools */}
       {relatedTools && relatedTools.length > 0 && (

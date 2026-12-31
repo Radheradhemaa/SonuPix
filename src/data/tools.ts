@@ -1,61 +1,52 @@
-export interface ToolCategory {
-  id: 'all' | 'image' | 'pdf';
-  name: string;
-}
-
-export interface ToolDefinition {
-  id: string;
-  c: 'image' | 'pdf';
-  n: string;
-  d: string;
-  i: string;
-  b: string;
-  popular?: boolean;
-}
-
-export const categories: ToolCategory[] = [
+export const categories = [
   { id: 'all', name: 'All' },
   { id: 'image', name: 'Image' },
   { id: 'pdf', name: 'PDF' },
+  { id: 'seo', name: 'SEO' },
+  { id: 'text', name: 'Text' },
+  { id: 'developer', name: 'Developer' },
+  { id: 'generator', name: 'Generator' },
+  { id: 'social', name: 'Social' },
+  { id: 'calculator', name: 'Calculator' }
 ];
 
-export const tools: ToolDefinition[] = [
-  // UNIVERSAL SMART ASSISTANT (Image category)
-  { id: 'smart-file-assistant', c: 'image', n: 'Smart File Assistant', d: 'Upload any file and instantly discover compatible ways to convert, compress, resize, edit and manage it locally.', i: '✨', b: '#fff0eb', popular: true },
+export const tools = [
+  // UNIVERSAL ASSISTANT
+  { id: 'smart-file-assistant', c: 'image', n: 'Smart File Assistant', d: 'Upload any file and instantly discover compatible ways to convert, compress, resize, edit and manage it locally.', i: '✨', b: '#ede9fe', popular: true },
 
-  // IMAGE TOOLS (bg: #fff0eb)
-  { id: 'background-remover', c: 'image', n: 'AI Background Remover', d: 'Remove image backgrounds instantly with professional precision using MediaPipe & MODNet.', i: '🪄', b: '#fff0eb', popular: true },
-  { id: 'background-changer', c: 'image', n: 'Background Studio', d: 'Remove, replace & create stunning photo and video backgrounds with chroma key, shadows, and 14 backdrop categories.', i: '🎬', b: '#fff0eb', popular: true },
-  { id: 'ai-photo-enhancer', c: 'image', n: 'AI Photo Enhancer 4X', d: 'Enhance blurry photos, restore faces with RestoreFormer++/GFPGAN, upscale 4× with Real-ESRGAN, and export exact 2440×2578 px locally.', i: '✨', b: '#fff0eb', popular: true },
-  { id: 'passport-photo-maker', c: 'image', n: 'Passport Photo Maker', d: 'Create professional passport photos with background removal and auto-print layouts.', i: '👤', b: '#fff0eb', popular: true },
-  { id: 'a4-photo-sheet-maker', c: 'image', n: 'A4 Photo Sheet Maker', d: 'Arrange multiple photos on A4 Portrait or Landscape sheets in 2, 4, 6, 8, 10, or 35×45mm passport layouts at 300 DPI.', i: '🗂️', b: '#fff0eb', popular: true },
-  { id: 'aadhaar-card-print-layout', c: 'image', n: 'Aadhaar Card Print Layout', d: 'Arrange Aadhaar front and back at exact CR80 size (85.6×54mm) on A4 or 4×6 paper with cut marks and 300 DPI PDF export.', i: '🪪', b: '#fff0eb', popular: true },
-  { id: 'pan-card-print-maker', c: 'image', n: 'PAN Card Print Maker', d: 'Arrange PAN card front and back for crisp A4 or 4×6 printing with duplex fold guides, borders, and 300 DPI PDF/JPG/PNG export.', i: '💳', b: '#fff0eb', popular: true },
-  { id: 'government-form-photo-checker', c: 'image', n: 'Government Form Photo Checker', d: 'Check photo, signature, and document scans for SSC, UPSC, NEET/JEE, IBPS, RRB, PAN, and Passport KB/size rules with 1-click Auto-Fix.', i: '✅', b: '#fff0eb', popular: true },
-  { id: 'image-compressor', c: 'image', n: 'Image Compressor', d: 'Compress images without losing quality.', i: '🗜️', b: '#fff0eb', popular: true },
-  { id: 'image-to-text', c: 'image', n: 'Image to Text (OCR)', d: 'Extract editable text from images, screenshots, receipts, and scanned documents with 20+ languages.', i: '📝', b: '#fff0eb', popular: true },
-  { id: 'photo-sign-resizer', c: 'image', n: 'Photo & Sign Resizer', d: 'Resize photo and signature to exact KB and pixels.', i: '🖼️', b: '#fff0eb', popular: true },
-  { id: 'image-resizer', c: 'image', n: 'Image Resizer', d: 'Resize images to exact dimensions.', i: '↔️', b: '#fff0eb' },
-  { id: 'image-cropper', c: 'image', n: 'Image Cropper', d: 'Crop images online easily.', i: '✂️', b: '#fff0eb' },
-  { id: 'image-converter', c: 'image', n: 'Image Converter', d: 'Convert images between formats.', i: '🔄', b: '#fff0eb' },
-  { id: 'image-rotator-flipper', c: 'image', n: 'Image Rotator & Flipper', d: 'Rotate and flip images.', i: '🔃', b: '#fff0eb' },
-  { id: 'photo-filters', c: 'image', n: 'Photo Filters', d: 'Apply filters to your photos.', i: '🎨', b: '#fff0eb' },
-  { id: 'watermark-adder', c: 'image', n: 'Watermark Adder', d: 'Add customizable text and logo/image watermarks with drag positioning, tiling, blend modes, and batch ZIP export.', i: '💧', b: '#fff0eb', popular: true },
-  { id: 'image-metadata-viewer', c: 'image', n: 'Image Metadata Viewer', d: 'View EXIF data of images.', i: '🔍', b: '#fff0eb' },
-  { id: 'image-color-picker', c: 'image', n: 'Image Color Picker', d: 'Pick colors from an image.', i: '🎯', b: '#fff0eb' },
-  { id: 'gif-maker', c: 'image', n: 'GIF Maker', d: 'Create GIFs from images.', i: '🎬', b: '#fff0eb' },
-  { id: 'favicon-generator', c: 'image', n: 'Favicon Generator', d: 'Create pixel-perfect multi-size favicons from any image.', i: '🌟', b: '#fff0eb', popular: true },
-  { id: 'svg-to-png', c: 'image', n: 'SVG to PNG Converter', d: 'Convert SVG files to PNG with custom resolution and background.', i: '🔄', b: '#fff0eb' },
-  { id: 'photo-collage-maker', c: 'image', n: 'Photo Collage Maker', d: 'Create custom grid photo collages with drag-to-pan slots, aspect ratios, frames, and captions.', i: '🧩', b: '#fff0eb', popular: true },
-  { id: 'image-border-frame-maker', c: 'image', n: 'Image Border & Frame Maker', d: 'Add Polaroid, wood, gold luxury, neon glow, 35mm film, and gallery mat frames to photos.', i: '🖼️', b: '#fff0eb', popular: true },
-  { id: 'photo-mosaic-maker', c: 'image', n: 'Photo Mosaic Maker', d: 'Build multi-photo tile mosaics (up to 300 photos), self-slice mosaics, or honeycomb hex & diamond mosaics with zoom inspect and 4K/PDF export.', i: '🎨', b: '#fff0eb', popular: true },
-  { id: 'sticker-sheet-maker', c: 'image', n: 'Sticker Sheet Maker', d: 'Create printable die-cut vinyl sticker sheets with auto-pack & freeform drag, BG removal, kiss-cut borders, Cricut marks, and 300 DPI PDF/PNG/JPG/SVG cut-line export.', i: '🏷️', b: '#fff0eb', popular: true },
-  { id: 'image-to-ascii-art', c: 'image', n: 'Image to ASCII Art', d: 'Convert any photo into monochrome, matrix green, or full-color ASCII art (.TXT, .HTML, .PNG).', i: '⌨️', b: '#fff0eb' },
-  { id: 'image-watermark-remover', c: 'image', n: 'Image Watermark Remover', d: 'Remove text watermarks, logos, and blemishes with edge-aware inpainting, texture cloning, and clone stamp.', i: '🪄', b: '#fff0eb', popular: true },
-  { id: 'visiting-card-designer', c: 'image', n: 'Visiting Card Designer', d: 'Design two-sided business visiting cards with 10 templates, QR vCard, custom elements, safe margin guides, and A4 sheet PDF export.', i: '💼', b: '#fff0eb', popular: true },
-  { id: 'stamp-designer', c: 'image', n: 'Stamp Designer', d: 'Create crisp vector round, oval, square, and rectangular rubber stamps with curved text, ink texture, transparent PNG, SVG, and mm-exact PDF.', i: '🔖', b: '#fff0eb', popular: true },
-  { id: 'calendar-maker', c: 'image', n: 'Calendar Maker', d: 'Build printable monthly and full-year photo/business calendars with editable holidays, birthdays, themes, and 12-page A4 PDF export.', i: '📅', b: '#fff0eb', popular: true },
-  { id: 'id-card-maker', c: 'image', n: 'ID Card Maker', d: 'Create employee, student, and event ID cards with front/back layouts, QR & barcode, CSV bulk import, ZIP export, and A4 cut-mark sheets.', i: '🪪', b: '#fff0eb', popular: true },
+  // IMAGE TOOLS (bg: #ede9fe)
+  { id: 'background-remover', c: 'image', n: 'AI Background Remover', d: 'Remove image backgrounds instantly with professional precision using MediaPipe AI.', i: '🪄', b: '#ede9fe', popular: true },
+  { id: 'background-changer', c: 'image', n: 'Background Studio', d: 'Remove, replace & create stunning photo and video backgrounds with real AI, green screen chroma key, shadows, and 14 backdrop categories.', i: '🎬', b: '#ede9fe', popular: true },
+  { id: 'ai-photo-enhancer', c: 'image', n: 'AI Photo Enhancer 4X', d: 'Enhance blurry photos, restore faces with RestoreFormer++/GFPGAN, upscale 4× with Real-ESRGAN, and export exact 2440×2578 px locally.', i: '✨', b: '#ede9fe', popular: true },
+  { id: 'passport-photo-maker', c: 'image', n: 'Passport Photo Maker', d: 'Create professional passport photos with background removal and auto-print layouts.', i: '👤', b: '#ede9fe', popular: true },
+  { id: 'a4-photo-sheet-maker', c: 'image', n: 'A4 Photo Sheet Maker', d: 'Arrange multiple photos on A4 Portrait or Landscape sheets in 2, 4, 6, 8, 10, or 35×45mm passport layouts at 300 DPI.', i: '🗂️', b: '#ede9fe', popular: true },
+  { id: 'aadhaar-card-print-layout', c: 'image', n: 'Aadhaar Card Print Layout', d: 'Arrange Aadhaar front and back at exact CR80 size (85.6×54mm) on A4 or 4×6 paper with cut marks and 300 DPI PDF export.', i: '🪪', b: '#ede9fe', popular: true },
+  { id: 'pan-card-print-maker', c: 'image', n: 'PAN Card Print Maker', d: 'Arrange PAN card front and back for crisp A4 or 4×6 printing with duplex fold guides, borders, and 300 DPI PDF/JPG/PNG export.', i: '💳', b: '#ede9fe', popular: true },
+  { id: 'government-form-photo-checker', c: 'image', n: 'Government Form Photo Checker', d: 'Check photo, signature, and document scans for SSC, UPSC, NEET/JEE, IBPS, RRB, PAN, and Passport KB/size rules with 1-click Auto-Fix.', i: '✅', b: '#ede9fe', popular: true },
+  { id: 'image-compressor', c: 'image', n: 'Image Compressor', d: 'Compress images without losing quality.', i: '🗜️', b: '#ede9fe', popular: true },
+  { id: 'image-to-text', c: 'image', n: 'Image to Text (OCR)', d: 'Extract editable text from images, screenshots, receipts, and scanned documents with 20+ languages.', i: '📝', b: '#ede9fe', popular: true },
+  { id: 'photo-sign-resizer', c: 'image', n: 'Photo & Sign Resizer', d: 'Resize photo and signature to exact KB and pixels.', i: '🖼️', b: '#ede9fe', popular: true },
+  { id: 'image-resizer', c: 'image', n: 'Image Resizer', d: 'Resize images to exact dimensions.', i: '↔️', b: '#ede9fe' },
+  { id: 'image-cropper', c: 'image', n: 'Image Cropper', d: 'Crop images online easily.', i: '✂️', b: '#ede9fe' },
+  { id: 'image-converter', c: 'image', n: 'Image Converter', d: 'Convert images between formats.', i: '🔄', b: '#ede9fe' },
+  { id: 'image-rotator-flipper', c: 'image', n: 'Image Rotator & Flipper', d: 'Rotate and flip images.', i: '🔃', b: '#ede9fe' },
+  { id: 'photo-filters', c: 'image', n: 'Photo Filters', d: 'Apply filters to your photos.', i: '🎨', b: '#ede9fe' },
+  { id: 'watermark-adder', c: 'image', n: 'Watermark Adder', d: 'Add customizable text and logo/image watermarks with drag positioning, tiling, blend modes, and batch ZIP export.', i: '💧', b: '#ede9fe', popular: true },
+  { id: 'image-metadata-viewer', c: 'image', n: 'Image Metadata Viewer', d: 'View EXIF data of images.', i: '🔍', b: '#ede9fe' },
+  { id: 'image-color-picker', c: 'image', n: 'Image Color Picker', d: 'Pick colors from an image.', i: '🎯', b: '#ede9fe' },
+  { id: 'gif-maker', c: 'image', n: 'GIF Maker', d: 'Create GIFs from images.', i: '🎬', b: '#ede9fe' },
+  { id: 'favicon-generator', c: 'image', n: 'Favicon Generator', d: 'Create pixel-perfect multi-size favicons from any image.', i: '🌟', b: '#ede9fe', popular: true },
+  { id: 'svg-to-png', c: 'image', n: 'SVG to PNG Converter', d: 'Convert SVG files to PNG with custom resolution and background.', i: '🔄', b: '#ede9fe' },
+  { id: 'photo-collage-maker', c: 'image', n: 'Photo Collage Maker', d: 'Create custom grid photo collages with drag-to-pan slots, aspect ratios, frames, and captions.', i: '🧩', b: '#ede9fe', popular: true },
+  { id: 'image-border-frame-maker', c: 'image', n: 'Image Border & Frame Maker', d: 'Add Polaroid, wood, gold luxury, neon glow, 35mm film, and gallery mat frames to photos.', i: '🖼️', b: '#ede9fe', popular: true },
+  { id: 'photo-mosaic-maker', c: 'image', n: 'Photo Mosaic Maker', d: 'Build multi-photo tile mosaics (up to 300 photos), self-slice mosaics, or honeycomb hex & diamond mosaics with zoom inspect and 4K/PDF export.', i: '🎨', b: '#ede9fe', popular: true },
+  { id: 'sticker-sheet-maker', c: 'image', n: 'Sticker Sheet Maker', d: 'Create printable die-cut vinyl sticker sheets with auto-pack & freeform drag, BG removal, kiss-cut borders, Cricut marks, and 300 DPI PDF/PNG/JPG/SVG cut-line export.', i: '🏷️', b: '#ede9fe', popular: true },
+  { id: 'image-to-ascii-art', c: 'image', n: 'Image to ASCII Art', d: 'Convert any photo into monochrome, matrix green, or full-color ASCII art (.TXT, .HTML, .PNG).', i: '⌨️', b: '#ede9fe' },
+  { id: 'image-watermark-remover', c: 'image', n: 'Image Watermark Remover', d: 'Remove text watermarks, logos, and blemishes with edge-aware inpainting, texture cloning, and clone stamp.', i: '🪄', b: '#ede9fe', popular: true },
+  { id: 'visiting-card-designer', c: 'image', n: 'Visiting Card Designer', d: 'Design two-sided business visiting cards with 10 templates, QR vCard, custom elements, safe margin guides, and A4 sheet PDF export.', i: '💼', b: '#ede9fe', popular: true },
+  { id: 'stamp-designer', c: 'image', n: 'Stamp Designer', d: 'Create crisp vector round, oval, square, and rectangular rubber stamps with curved text, ink texture, transparent PNG, SVG, and mm-exact PDF.', i: '🔖', b: '#ede9fe', popular: true },
+  { id: 'calendar-maker', c: 'image', n: 'Calendar Maker', d: 'Build printable monthly and full-year photo/business calendars with editable holidays, birthdays, themes, and 12-page A4 PDF export.', i: '📅', b: '#ede9fe', popular: true },
+  { id: 'id-card-maker', c: 'image', n: 'ID Card Maker', d: 'Create employee, student, and event ID cards with front/back layouts, QR & barcode, CSV bulk import, ZIP export, and A4 cut-mark sheets.', i: '🪪', b: '#ede9fe', popular: true },
 
   // PDF CONVERSION TOOLS (bg: #fef3c7)
   { id: 'pdf-to-jpg', c: 'pdf', n: 'PDF to JPG', d: 'Convert PDF pages to JPG images.', i: '🖼️', b: '#fef3c7' },
@@ -114,4 +105,112 @@ export const tools: ToolDefinition[] = [
   { id: 'marriage-biodata-maker', c: 'pdf', n: 'Marriage Biodata Maker', d: 'Create traditional or modern Indian marriage biodata in English, Hindi, or Marathi with optional fields, photo crop, and A4 PDF/PNG export.', i: '💍', b: '#fef3c7', popular: true },
   { id: 'affidavit-draft-maker', c: 'pdf', n: 'Affidavit Draft Maker', d: 'Prepare editable sample affidavit drafts in English or Hindi for 11 common purposes with DOCX, A4 PDF, and print support.', i: '📜', b: '#fef3c7', popular: true },
   { id: 'school-admit-card-maker', c: 'pdf', n: 'School Admit Card Maker', d: 'Generate printable exam admit cards with timetables, signatures, QR codes, CSV bulk import, multi-page PDF, and ZIP download.', i: '🎓', b: '#fef3c7', popular: true },
+
+  // SEO TOOLS (bg: #d1fae5)
+  { id: 'google-index-request', c: 'seo', n: 'Google Index Request Tool', d: 'Alternative way to ping Google/Bing to index your URLs when Search Console fails.', i: '🚀', b: '#d1fae5', popular: true },
+  { id: 'keyword-research-tool', c: 'seo', n: 'Keyword Research Tool', d: 'Find high-volume, low-competition keywords for your content.', i: '🔍', b: '#d1fae5', popular: true },
+  { id: 'backlink-checker', c: 'seo', n: 'Backlink Checker', d: 'Analyze backlinks for any domain or URL.', i: '🔗', b: '#d1fae5' },
+  { id: 'domain-authority-checker', c: 'seo', n: 'Domain Authority Checker', d: 'Check DA, PA, and Spam Score of any website.', i: '📈', b: '#d1fae5' },
+  { id: 'plagiarism-checker', c: 'seo', n: 'Plagiarism Checker', d: 'Check your content for plagiarism and uniqueness.', i: '📝', b: '#d1fae5', popular: true },
+  { id: 'website-speed-test', c: 'seo', n: 'Website Speed Test', d: 'Analyze your website speed and performance metrics.', i: '⚡', b: '#d1fae5', popular: true },
+  { id: 'meta-tag-generator', c: 'seo', n: 'Meta Tag Generator', d: 'Generate advanced HTML meta tags for SEO and Social Media.', i: '🏷️', b: '#d1fae5' },
+  { id: 'robots-txt-generator', c: 'seo', n: 'Robots.txt Generator', d: 'Create robots.txt file with advanced configuration.', i: '🤖', b: '#d1fae5' },
+  { id: 'keyword-density-checker', c: 'seo', n: 'Keyword Density Checker', d: 'Check keyword frequency and optimization.', i: '📊', b: '#d1fae5' },
+  { id: 'url-slug-generator', c: 'seo', n: 'URL Slug Generator', d: 'Create SEO friendly URLs.', i: '🔗', b: '#d1fae5' },
+  { id: 'open-graph-generator', c: 'seo', n: 'Open Graph Generator', d: 'Generate OG meta tags.', i: '📲', b: '#d1fae5' },
+  { id: 'seo-title-generator', c: 'seo', n: 'SEO Title Generator', d: 'Generate catchy SEO titles.', i: '✍️', b: '#d1fae5' },
+  { id: 'seo-description-generator', c: 'seo', n: 'SEO Description Generator', d: 'Generate meta descriptions.', i: '📋', b: '#d1fae5' },
+
+  // TEXT TOOLS (bg: #ede9fe)
+  { id: 'docs-editor', c: 'text', n: 'Docs & Word Editor', d: 'Full-featured online Word & document editor with .docx/PDF import & export, templates, tables, signatures, headers/footers, find & replace, and voice typing.', i: '📄', b: '#ede9fe', popular: true },
+  { id: 'ai-text-humanizer', c: 'text', n: 'AI Text Humanizer', d: 'Transform stiff AI-generated text into natural, human-sounding content with customizable tone, bypass metrics, and zero AI or APIs.', i: '✍️', b: '#ede9fe', popular: true },
+  { id: 'resume-maker', c: 'text', n: 'Resume Maker', d: 'Build professional, ATS-friendly resumes with live preview, multiple templates, score checker, and instant PDF download without AI or API.', i: '📄', b: '#ede9fe', popular: true },
+  { id: 'word-counter', c: 'text', n: 'Word Counter', d: 'Count words, characters, and more.', i: '📊', b: '#ede9fe', popular: true },
+  { id: 'case-converter', c: 'text', n: 'Case Converter', d: 'Convert text case formats.', i: 'Aa', b: '#ede9fe', popular: true },
+  { id: 'remove-duplicate-lines', c: 'text', n: 'Remove Duplicate Lines', d: 'Clean up duplicate text lines.', i: '🧹', b: '#ede9fe' },
+  { id: 'text-sorter', c: 'text', n: 'Text Sorter', d: 'Sort text lines alphabetically.', i: '↕️', b: '#ede9fe' },
+  { id: 'text-compare-diff', c: 'text', n: 'Text Compare (Diff)', d: 'Compare two text snippets side-by-side or unified with line diff highlighting.', i: '⚖️', b: '#ede9fe' },
+  { id: 'text-diff-checker', c: 'text', n: 'Text Diff Checker', d: 'Compare two texts side-by-side or unified with LCS diff highlighting, whitespace ignore, and .diff patch export.', i: '🔍', b: '#ede9fe', popular: true },
+  { id: 'whitespace-remover', c: 'text', n: 'Whitespace Remover', d: 'Remove extra spaces from text.', i: '🧽', b: '#ede9fe' },
+  { id: 'lorem-ipsum-generator', c: 'text', n: 'Lorem Ipsum Generator', d: 'Generate placeholder text.', i: '📄', b: '#ede9fe' },
+  { id: 'text-reverser', c: 'text', n: 'Text Reverser', d: 'Reverse text characters or words.', i: '🔄', b: '#ede9fe' },
+  { id: 'text-encoder-decoder', c: 'text', n: 'Text Encoder/Decoder', d: 'Encode/decode text formats.', i: '🔐', b: '#ede9fe' },
+
+  // DEVELOPER TOOLS (bg: #dbeafe)
+  { id: 'keyboard-shortcut-guide', c: 'developer', n: 'Keyboard Shortcut Guide', d: 'Search, browse, and practice keyboard shortcuts for Windows, Mac, Excel, VS Code, and Chrome.', i: '⌨️', b: '#dbeafe', popular: true },
+  { id: 'dynamic-previewer', c: 'developer', n: 'Dynamic File Previewer', d: 'Preview images, PDFs, SVGs, and text files with dynamic resizing.', i: '👁️', b: '#dbeafe', popular: true },
+  { id: 'json-formatter-validator', c: 'developer', n: 'JSON Formatter & Validator', d: 'Format and validate JSON.', i: '{ }', b: '#dbeafe', popular: true },
+  { id: 'base64-encode-decode', c: 'developer', n: 'Base64 Encode/Decode', d: 'Encode/decode Base64 strings.', i: '🔐', b: '#dbeafe', popular: true },
+  { id: 'url-encode-decode', c: 'developer', n: 'URL Encode/Decode', d: 'Encode/decode URLs.', i: '🔗', b: '#dbeafe' },
+  { id: 'color-code-converter', c: 'developer', n: 'Color Code Converter', d: 'Convert HEX, RGB, HSL.', i: '🎨', b: '#dbeafe' },
+  { id: 'uuid-generator', c: 'developer', n: 'UUID Generator', d: 'Generate random UUIDs.', i: '🆔', b: '#dbeafe' },
+  { id: 'regex-tester', c: 'developer', n: 'Regex Tester', d: 'Test regular expressions with live highlighted matches, preset library, capture groups, and find & replace mode.', i: '⚙️', b: '#dbeafe', popular: true },
+  { id: 'html-css-js-minifier', c: 'developer', n: 'HTML/CSS/JS Minifier', d: 'Minify web code.', i: '⚡', b: '#dbeafe' },
+  { id: 'html-live-preview', c: 'developer', n: 'HTML Live Preview', d: 'Preview HTML code live.', i: '🖥️', b: '#dbeafe' },
+  { id: 'hash-generator', c: 'developer', n: 'Hash Generator', d: 'Generate MD5, SHA hashes.', i: '#', b: '#dbeafe' },
+  { id: 'internet-speed-test', c: 'developer', n: 'Internet Speed Test', d: 'Measure your internet connection speed, ping, and jitter with high accuracy.', i: '🚀', b: '#dbeafe', popular: true },
+  { id: 'json-to-excel-converter', c: 'developer', n: 'JSON to Excel Converter', d: 'Convert JSON arrays and nested objects to native Excel (.xlsx) workbooks or CSV/TSV with live table preview.', i: '📊', b: '#dbeafe', popular: true },
+  { id: 'json-schema-generator', c: 'developer', n: 'JSON Schema Generator', d: 'Infer JSON Schema Draft 2020-12 or Draft-07 from sample JSON with format detection and live validation.', i: '🧩', b: '#dbeafe' },
+  { id: 'xml-to-json-converter', c: 'developer', n: 'XML to JSON Converter', d: 'Convert XML to JSON and JSON back to XML with attribute prefixes, type coercion, and minify options.', i: '🔀', b: '#dbeafe' },
+  { id: 'sql-query-formatter', c: 'developer', n: 'SQL Query Formatter', d: 'Beautify or minify SQL queries across PostgreSQL, MySQL, ANSI, and T-SQL with keyword casing and alignment.', i: '🗄️', b: '#dbeafe', popular: true },
+  { id: 'html-to-markdown-converter', c: 'developer', n: 'HTML to Markdown Converter', d: 'Convert HTML headings, lists, links, fenced code blocks, and tables into clean GitHub-Flavored Markdown.', i: '📝', b: '#dbeafe' },
+  { id: 'jwt-decoder', c: 'developer', n: 'JWT Decoder', d: 'Decode JWT headers, payloads, and expiration timestamps with local HMAC HS256/384/512 signature verification.', i: '🔑', b: '#dbeafe', popular: true },
+  { id: 'cron-expression-builder', c: 'developer', n: 'Cron Expression Builder', d: 'Build 5-field cron schedules visually with plain-English explanations, presets, and next 8 execution dates.', i: '⏱️', b: '#dbeafe', popular: true },
+  { id: 'csv-data-cleaner', c: 'developer', n: 'CSV Data Cleaner', d: 'Clean messy CSV files by trimming spaces, stripping HTML, removing empty or duplicate rows, and filling blanks.', i: '🧹', b: '#dbeafe', popular: true },
+  { id: 'duplicate-row-remover', c: 'developer', n: 'Duplicate Row Remover', d: 'Remove duplicate records from CSV tables (by all or key column) and plain lists with removed-row inspection.', i: '📑', b: '#dbeafe' },
+  { id: 'excel-formula-generator', c: 'developer', n: 'Excel Formula Generator', d: 'Build complex Excel & Google Sheets formulas (XLOOKUP, VLOOKUP, SUMIFS, IF, FILTER, NETWORKDAYS) rule-by-rule.', i: '🧮', b: '#dbeafe', popular: true },
+  { id: 'markdown-table-generator', c: 'developer', n: 'Markdown Table Generator', d: 'Design Markdown tables visually with column alignment, CSV/Excel paste import, sorting, transpose, and live preview.', i: '📋', b: '#dbeafe' },
+
+  // GENERATOR TOOLS (bg: #ecfdf5)
+  { id: 'qr-code-generator', c: 'generator', n: 'QR Code Generator', d: 'Design QR codes in custom frames, dot shapes, brand logos, gradients, and multi-copy sheet printing.', i: '⬛', b: '#ecfdf5', popular: true },
+  { id: 'barcode-generator', c: 'generator', n: 'Barcode Generator', d: 'Generate 1D barcodes in Code 128, EAN-13, UPC-A, Code 39, and more formats.', i: '📊', b: '#ecfdf5', popular: true },
+  { id: 'password-generator', c: 'generator', n: 'Password Generator', d: 'Generate secure passwords.', i: '🔑', b: '#ecfdf5' },
+  { id: 'username-generator', c: 'generator', n: 'Username Generator', d: 'Generate cool usernames.', i: '👤', b: '#ecfdf5' },
+  { id: 'random-number-generator', c: 'generator', n: 'Random Number Generator', d: 'Generate random numbers.', i: '🎲', b: '#ecfdf5' },
+  { id: 'random-name-picker', c: 'generator', n: 'Random Name Picker', d: 'Pick a random name from list.', i: '🎯', b: '#ecfdf5' },
+  { id: 'color-palette-generator', c: 'generator', n: 'Color Palette Generator', d: 'Generate color palettes.', i: '🌈', b: '#ecfdf5' },
+  { id: 'fake-address-generator', c: 'generator', n: 'Fake Address Generator', d: 'Generate random addresses.', i: '📍', b: '#ecfdf5' },
+  { id: 'spin-wheel-random-picker', c: 'generator', n: 'Spin Wheel & Random Picker', d: 'Interactive prize wheel with equal or weighted odds, Web Crypto fairness, sound effects, confetti, presets, and winner history.', i: '🎡', b: '#ecfdf5', popular: true },
+  { id: 'random-picker', c: 'generator', n: 'Random Picker', d: 'Pick random names, winners, numbers, dates, balanced teams, or groups using Web Crypto randomness with CSV/TXT import and export.', i: '🎲', b: '#ecfdf5', popular: true },
+
+  // SOCIAL MEDIA TOOLS (bg: #e0f2fe)
+  { id: 'youtube-tag-generator', c: 'social', n: 'YouTube Tag Generator', d: 'Generate high-ranking tags for your YouTube videos.', i: '▶️', b: '#e0f2fe', popular: true },
+  { id: 'youtube-thumbnail-downloader', c: 'social', n: 'YouTube Thumbnail Downloader', d: 'Download high-quality thumbnails from any YouTube video.', i: '🖼️', b: '#e0f2fe', popular: true },
+  { id: 'instagram-image-downloader', c: 'social', n: 'Instagram Image Downloader', d: 'Download Instagram images directly from CDN links.', i: '📸', b: '#e0f2fe' },
+  { id: 'hashtag-generator', c: 'social', n: 'Hashtag Generator', d: 'Generate trending and relevant hashtags.', i: '#️⃣', b: '#e0f2fe', popular: true },
+  { id: 'caption-generator', c: 'social', n: 'Caption Generator', d: 'Generate engaging social media captions.', i: '✍️', b: '#e0f2fe', popular: true },
+  { id: 'tweet-length-checker', c: 'social', n: 'Tweet Length Checker', d: 'Check tweet character limit and optimize for engagement.', i: '🐦', b: '#e0f2fe' },
+  { id: 'social-media-bio-generator', c: 'social', n: 'Social Media Bio Generator', d: 'Generate professional and creative social media bios.', i: '📜', b: '#e0f2fe' },
+  { id: 'emoji-picker', c: 'social', n: 'Emoji Picker', d: 'Find and copy emojis for your posts.', i: '😊', b: '#e0f2fe' },
+
+  // CALCULATOR TOOLS (bg: #fef9c3)
+  { id: 'salary-calculator', c: 'calculator', n: 'Salary Calculator', d: 'Advanced salary calculator with tax deductions and multi-frequency breakdown.', i: '💰', b: '#fef9c3', popular: true },
+  { id: 'pregnancy-calculator', c: 'calculator', n: 'Pregnancy Calculator', d: 'Comprehensive pregnancy timeline, baby size, and milestone tracker.', i: '👶', b: '#fef9c3', popular: true },
+  { id: 'due-date-calculator', c: 'calculator', n: 'Due Date Calculator', d: "Estimate your baby's due date using LMP, IVF, or Ultrasound.", i: '📅', b: '#fef9c3', popular: true },
+  { id: 'ovulation-calculator', c: 'calculator', n: 'Ovulation Calculator', d: 'Find your most fertile days and maximize your chances of pregnancy.', i: '🌸', b: '#fef9c3', popular: true },
+  { id: 'period-calculator', c: 'calculator', n: 'Period Calculator', d: 'Track your menstrual cycle calendar and predict future periods.', i: '🩸', b: '#fef9c3', popular: true },
+  { id: 'pregnancy-weight-gain-calculator', c: 'calculator', n: 'Pregnancy Weight Gain Calculator', d: 'Track healthy weight gain during pregnancy based on BMI.', i: '⚖️', b: '#fef9c3' },
+  { id: 'pregnancy-conception-calculator', c: 'calculator', n: 'Pregnancy Conception Calculator', d: 'Identify your conception date and gestational age.', i: '❤️', b: '#fef9c3' },
+  { id: 'conception-calculator', c: 'calculator', n: 'Conception Calculator', d: 'Reverse-calculate conception date from your estimated due date.', i: '🎯', b: '#fef9c3' },
+  { id: 'age-calculator', c: 'calculator', n: 'Age Calculator', d: 'Calculate exact age.', i: '🎂', b: '#fef9c3', popular: true },
+  { id: 'percentage-calculator', c: 'calculator', n: 'Percentage Calculator', d: 'Calculate percentages.', i: '%', b: '#fef9c3', popular: true },
+  { id: 'loan-emi-calculator', c: 'calculator', n: 'Loan EMI Calculator', d: 'Calculate loan EMI with prepayment savings and full amortization schedule.', i: '🏦', b: '#fef9c3' },
+  { id: 'home-loan-emi-calculator', c: 'calculator', n: 'Home Loan EMI Calculator', d: 'Calculate home loan EMI with down payment, prepayment interest savings, Section 24(b)/80C tax deductions, and CSV amortization.', i: '🏠', b: '#fef9c3', popular: true },
+  { id: 'car-loan-emi-calculator', c: 'calculator', n: 'Car Loan EMI Calculator', d: 'Calculate auto loan EMI with down payment, flat vs reducing rate comparison, processing fees, and monthly schedule.', i: '🚗', b: '#fef9c3' },
+  { id: 'personal-loan-emi-calculator', c: 'calculator', n: 'Personal Loan EMI Calculator', d: 'Calculate personal loan EMI with processing fee + GST, FOIR affordability check, flat-rate equivalence, and prepayment savings.', i: '💳', b: '#fef9c3' },
+  { id: 'fd-calculator', c: 'calculator', n: 'FD Calculator', d: 'Fixed Deposit calculator with senior citizen bonus, quarterly compounding, monthly/quarterly payout modes, TDS tax, and inflation view.', i: '🏛️', b: '#fef9c3', popular: true },
+  { id: 'rd-calculator', c: 'calculator', n: 'RD Calculator', d: 'Recurring Deposit calculator with quarterly bank compounding, senior rates, goal reverse-calculator, and year-by-year schedule.', i: '🐷', b: '#fef9c3' },
+  { id: 'ppf-calculator', c: 'calculator', n: 'PPF Calculator', d: 'Public Provident Fund calculator with 15+5 year extensions, before/after 5th-of-month timing, and loan/withdrawal limits.', i: '🛡️', b: '#fef9c3', popular: true },
+  { id: 'epf-calculator', c: 'calculator', n: 'EPF Calculator', d: 'Employees Provident Fund & VPF retirement corpus calculator with annual salary increment and EPS monthly pension estimate.', i: '💼', b: '#fef9c3' },
+  { id: 'gratuity-calculator', c: 'calculator', n: 'Gratuity Calculator', d: 'Calculate India Gratuity under 15/26 and 15/30 Act rules with 5-year eligibility check and ₹20L tax-free exemption.', i: '🏆', b: '#fef9c3' },
+  { id: 'gst-calculator', c: 'calculator', n: 'GST Calculator', d: 'Calculate GST inclusive/exclusive amounts with CGST, SGST, IGST, and multi-item billing.', i: '🧾', b: '#fef9c3' },
+  { id: 'gst-calculator-india', c: 'calculator', n: 'GST Calculator India', d: 'Complete Indian GST calculator with 0–28% slabs, Cess, CGST+SGST vs IGST breakdown, and multi-item GST invoice builder.', i: '🇮🇳', b: '#fef9c3', popular: true },
+  { id: 'discount-calculator', c: 'calculator', n: 'Discount Calculator', d: 'Calculate stacked double discounts, promo coupons, Buy X Get Y deals, GST/tax, and reverse original MRP.', i: '🏷️', b: '#fef9c3' },
+  { id: 'profit-margin-calculator', c: 'calculator', n: 'Profit Margin Calculator', d: 'Calculate gross margin, net margin, markup %, shipping/ad/gateway fees, ROI, and margin-vs-markup pricing tables.', i: '💹', b: '#fef9c3' },
+  { id: 'break-even-calculator', c: 'calculator', n: 'Break Even Calculator', d: 'Find break-even units & revenue with itemized fixed costs, target profit planning, live cost-revenue chart, and sensitivity scenarios.', i: '📊', b: '#fef9c3' },
+  { id: 'bmi-calculator', c: 'calculator', n: 'BMI Calculator', d: 'Calculate Body Mass Index.', i: '⚖️', b: '#fef9c3' },
+  { id: 'date-difference-calculator', c: 'calculator', n: 'Date Difference Calculator', d: 'Calculate days between dates.', i: '📅', b: '#fef9c3' },
+  { id: 'compound-interest-calculator', c: 'calculator', n: 'Compound Interest Calculator', d: 'Calculate compound interest.', i: '📈', b: '#fef9c3' },
+  { id: 'tip-calculator', c: 'calculator', n: 'Tip Calculator', d: 'Calculate tips and splits.', i: '💰', b: '#fef9c3' },
 ];
+

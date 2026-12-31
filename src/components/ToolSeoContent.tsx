@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { HelpCircle, CheckCircle2, Zap, Shield, Smartphone, ArrowRight } from 'lucide-react';
+import AdSlot from './AdSlot';
 import { getToolSeoProfile } from '../utils/seoCopy.js';
 
 interface ToolSeoContentProps {
@@ -13,6 +14,7 @@ export default function ToolSeoContent({ tool, categoryName, relatedTools }: Too
 
   return (
     <div className="mt-6 sm:mt-14 space-y-5 sm:space-y-10">
+      <AdSlot adSlot="seo-top-slot" />
 
       {/* About the Tool Section */}
       <section className="bg-surface border border-border rounded-xl sm:rounded-2xl p-3.5 sm:p-7 shadow-sm space-y-3">
@@ -102,6 +104,8 @@ export default function ToolSeoContent({ tool, categoryName, relatedTools }: Too
         </div>
       </section>
 
+      <AdSlot adSlot="seo-middle-slot" />
+
       {/* Internal Linking / Related Tools */}
       {relatedTools.length > 0 && (
         <section className="bg-bg-secondary border border-border rounded-xl sm:rounded-2xl p-3.5 sm:p-7">
@@ -143,6 +147,8 @@ export default function ToolSeoContent({ tool, categoryName, relatedTools }: Too
           ))}
         </div>
       </section>
+
+      <AdSlot adSlot="seo-bottom-slot" />
     </div>
   );
 }

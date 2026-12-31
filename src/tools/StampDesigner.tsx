@@ -1675,7 +1675,7 @@ export default function StampDesigner() {
                           y1={10}
                           x2={cx}
                           y2={vbH - 10}
-                          stroke={snapGuide.x ? '#f97316' : '#64748b'}
+                          stroke={snapGuide.x ? '#06B6D4' : '#64748b'}
                           strokeWidth={snapGuide.x ? 1.5 : 0.8}
                           strokeDasharray={snapGuide.x ? undefined : '4 4'}
                           opacity={snapGuide.x ? 0.95 : 0.3}
@@ -1685,7 +1685,7 @@ export default function StampDesigner() {
                           y1={cy}
                           x2={vbW - 10}
                           y2={cy}
-                          stroke={snapGuide.y ? '#f97316' : '#64748b'}
+                          stroke={snapGuide.y ? '#06B6D4' : '#64748b'}
                           strokeWidth={snapGuide.y ? 1.5 : 0.8}
                           strokeDasharray={snapGuide.y ? undefined : '4 4'}
                           opacity={snapGuide.y ? 0.95 : 0.3}
@@ -1693,10 +1693,10 @@ export default function StampDesigner() {
                       </>
                     )}
                     {!cfg.showGuides && snapGuide.x && (
-                      <line x1={cx} y1={0} x2={cx} y2={vbH} stroke="#f97316" strokeWidth={1.5} opacity={0.95} />
+                      <line x1={cx} y1={0} x2={cx} y2={vbH} stroke="#06B6D4" strokeWidth={1.5} opacity={0.95} />
                     )}
                     {!cfg.showGuides && snapGuide.y && (
-                      <line x1={0} y1={cy} x2={vbW} y2={cy} stroke="#f97316" strokeWidth={1.5} opacity={0.95} />
+                      <line x1={0} y1={cy} x2={vbW} y2={cy} stroke="#06B6D4" strokeWidth={1.5} opacity={0.95} />
                     )}
                   </svg>
                 )}

@@ -782,7 +782,7 @@ export default function RotateFlipImage() {
 
                 {/* 4. Smart Framing & Background for Custom Angles */}
                 {isObliqueAngle && (
-                  <div className="p-3.5 bg-orange-50/60 border border-orange-200/80 rounded-xl space-y-3 animate-in fade-in">
+                  <div className="p-3.5 bg-violet-50/60 border border-violet-200/80 rounded-xl space-y-3 animate-in fade-in">
                     <div className="text-[11px] font-bold text-gray-700 uppercase">
                       Corner Framing Mode
                     </div>
@@ -816,7 +816,7 @@ export default function RotateFlipImage() {
                     </div>
 
                     {t.framing === 'fit' && (
-                      <div className="space-y-1.5 pt-1 border-t border-orange-200/60">
+                      <div className="space-y-1.5 pt-1 border-t border-violet-200/60">
                         <span className="text-[10px] font-bold text-gray-600 uppercase">
                           Corner Fill Background
                         </span>
