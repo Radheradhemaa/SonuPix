@@ -90,8 +90,28 @@
     --spx-error: #EF4444;
   }
 
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    touch-action: pan-x pan-y pinch-zoom;
+  }
+
+  /* Compact native-app scaling on Android & small smartphones (desktop/tablet untouched) */
+  @media (max-width: 639px) {
+    html {
+      font-size: 13.5px;
+    }
+  }
+  @media (max-width: 380px) {
+    html {
+      font-size: 12.5px;
+    }
+  }
+
   html, body {
-    overflow-x: clip;
+    width: 100%;
+    touch-action: pan-x pan-y pinch-zoom;
+    -webkit-overflow-scrolling: touch;
   }
 
   body {
@@ -252,19 +272,28 @@
   }
 
   @media (max-width: 1023px) {
+    .tool-layout-container {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-x pan-y pinch-zoom;
+    }
+
     .tool-main-preview {
       flex: 0 0 auto;
       height: auto;
-      min-height: 210px;
-      max-height: 48dvh;
+      min-height: 200px;
+      max-height: 52dvh;
       overflow: auto;
       -webkit-overflow-scrolling: touch;
+      touch-action: pan-x pan-y pinch-zoom;
       @apply shrink-0 shadow-xs;
     }
 
     .tool-main-preview.is-cropping-mobile {
-      height: 48dvh;
-      max-height: 48dvh;
+      height: 50dvh;
+      max-height: 52dvh;
     }
   }
 
@@ -300,7 +329,7 @@
 
   /* Preview Content */
   .preview-content-wrapper {
-    @apply flex-1 min-h-0 min-w-0 relative flex items-center justify-center p-1.5 sm:p-2.5 overflow-auto;
+    @apply flex-1 min-h-0 min-w-0 relative flex items-center justify-center p-1 sm:p-2.5 overflow-auto;
     scrollbar-width: thin;
     scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
     -webkit-overflow-scrolling: touch;
@@ -310,7 +339,10 @@
   .preview-content-wrapper img,
   .preview-content-wrapper > canvas,
   .preview-content-wrapper .main-preview-element {
-    @apply max-w-full max-h-full w-auto h-auto object-contain shadow-md rounded-lg sm:rounded-xl transition-transform duration-150;
+    @apply w-auto h-auto object-contain shadow-md rounded-lg sm:rounded-xl transition-transform duration-150;
+    max-width: 100%;
+    max-height: 100%;
+    touch-action: pan-x pan-y pinch-zoom;
   }
 
   .pdf-editor-canvas-container canvas {

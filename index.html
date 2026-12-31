@@ -2,7 +2,7 @@
 <html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=0.25, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover" />
     <!-- Favicon & PWA Icons -->
     <link rel="icon" href="/favicon.ico" sizes="any">
     <link rel="icon" type="image/png" href="/favicon.png">
@@ -102,7 +102,7 @@
       :root{--spx-bg:#F8FAFC;--spx-surface:#FFFFFF;--spx-bg2:#F1F5F9;--spx-t1:#0F172A;--spx-t2:#475569;--spx-tm:#64748B;--spx-ac:#7C3AED;--spx-cy:#06B6D4;--spx-bd:#E2E8F0}
       html.dark{--spx-bg:#111827;--spx-surface:#1F2937;--spx-bg2:#263244;--spx-t1:#F8FAFC;--spx-t2:#9CA3AF;--spx-tm:#6B7280;--spx-ac:#7C3AED;--spx-cy:#06B6D4;--spx-bd:#334155}
       *,*::before,*::after{box-sizing:border-box}
-      html,body{margin:0;padding:0;background:var(--spx-bg);color:var(--spx-t1);font-family:"Plus Jakarta Sans","DM Sans",ui-sans-serif,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+      html,body{margin:0;padding:0;background:var(--spx-bg);color:var(--spx-t1);font-family:"Plus Jakarta Sans","DM Sans",ui-sans-serif,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;touch-action:pan-x pan-y pinch-zoom}
       .spx-app{min-height:100dvh;display:flex;flex-direction:column;background:var(--spx-bg)}
       .spx-hd{position:sticky;top:0;z-index:70;height:64px;background:var(--spx-surface);border-bottom:1px solid var(--spx-bd);display:flex;align-items:center;justify-content:space-between;padding:0 20px;gap:16px}
       .spx-brand{font-size:20px;font-weight:800;letter-spacing:-0.03em;color:var(--spx-t1);text-decoration:none}

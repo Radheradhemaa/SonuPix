@@ -26,11 +26,14 @@ export default function SonuPixEditorLayout({
       )}
 
       <div
-        className={`flex flex-col lg:flex-row min-h-[260px] lg:min-h-[420px] ${
+        className={`flex flex-col lg:flex-row min-h-[240px] lg:min-h-[420px] ${
           sidebarPosition === 'left' ? 'lg:flex-row-reverse' : ''
         }`}
       >
-        <div className="flex-1 min-w-0 min-h-[210px] max-h-[50dvh] lg:max-h-none bg-bg/80 p-2 sm:p-5 flex flex-col items-center justify-start lg:justify-center overflow-auto custom-scrollbar">
+        <div
+          style={{ touchAction: 'pan-x pan-y pinch-zoom', WebkitOverflowScrolling: 'touch' }}
+          className="flex-1 min-w-0 min-h-[200px] max-h-[52dvh] lg:max-h-none bg-bg/80 p-1.5 sm:p-5 flex flex-col items-center justify-start lg:justify-center overflow-auto custom-scrollbar"
+        >
           {preview}
         </div>
 
@@ -38,7 +41,7 @@ export default function SonuPixEditorLayout({
           <aside
             className={`w-full ${sidebarWidthClass} shrink-0 border-t lg:border-t-0 ${
               sidebarPosition === 'left' ? 'lg:border-r' : 'lg:border-l'
-            } border-border bg-surface p-3 sm:p-5 overflow-y-auto custom-scrollbar lg:max-h-[calc(100vh-10rem)]`}
+            } border-border bg-surface p-2.5 sm:p-5 overflow-y-auto custom-scrollbar lg:max-h-[calc(100vh-10rem)]`}
           >
             {sidebar}
           </aside>

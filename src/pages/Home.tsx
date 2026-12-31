@@ -220,7 +220,7 @@ export default function Home({ categoryProp }: HomeProps) {
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-4">
           {filteredDirectoryTools.map((tool) => (
             <SonuPixToolCard key={tool.id} tool={tool} />
           ))}
@@ -247,11 +247,11 @@ export default function Home({ categoryProp }: HomeProps) {
           <div className="absolute -bottom-28 right-1/6 w-[440px] h-[440px] rounded-full bg-accent-cyan/12 blur-[120px]" />
         </div>
 
-        <div className="relative max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-16 lg:py-20">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-10 lg:gap-12 items-center">
-            <div className="lg:col-span-6 space-y-4 sm:space-y-6">
-              <div className="space-y-2.5 sm:space-y-4">
-                <h1 className="text-[28px] sm:text-5xl lg:text-[54px] font-extrabold tracking-tight text-text-primary leading-[1.1] text-balance font-heading">
+        <div className="relative max-w-[1440px] mx-auto px-2.5 sm:px-6 lg:px-8 py-4 sm:py-16 lg:py-20">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-10 lg:gap-12 items-center">
+            <div className="lg:col-span-6 space-y-3 sm:space-y-6">
+              <div className="space-y-2 sm:space-y-4">
+                <h1 className="text-[24px] sm:text-5xl lg:text-[54px] font-extrabold tracking-tight text-text-primary leading-[1.12] text-balance font-heading">
                   Create, Edit &amp; Transform Your Photos{' '}
                   <span className="bg-gradient-to-r from-accent via-violet-400 to-accent-cyan bg-clip-text text-transparent">
                     Online
@@ -326,7 +326,7 @@ export default function Home({ categoryProp }: HomeProps) {
         </div>
 
         {/* 3 Visual Showcase Categories */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5 mb-4 sm:mb-5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-5 mb-2.5 sm:mb-5">
           {(['background-editing', 'passport-id', 'creative-design'] as SonuPixCategoryId[]).map(
             (catId) => {
               const cat = getStudioCategoryMeta(catId);
@@ -347,7 +347,7 @@ export default function Home({ categoryProp }: HomeProps) {
         </div>
 
         {/* Remaining 4 Editorial Categories */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-5">
           {(['photo-editing', 'pdf-documents', 'image-conversion', 'productivity-tools'] as SonuPixCategoryId[]).map(
             (catId) => {
               const cat = getStudioCategoryMeta(catId);
@@ -386,7 +386,7 @@ export default function Home({ categoryProp }: HomeProps) {
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-5">
             {featuredTools.map((tool) => (
               <SonuPixToolCard key={tool.id} tool={tool} />
             ))}
@@ -414,7 +414,7 @@ export default function Home({ categoryProp }: HomeProps) {
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-4">
           {popularTools.map((tool) => (
             <SonuPixToolCard key={tool.id} tool={tool} compact />
           ))}
@@ -442,7 +442,7 @@ export default function Home({ categoryProp }: HomeProps) {
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-5">
             {recentTools.map((tool) => (
               <SonuPixToolCard key={tool.id} tool={tool} />
             ))}
@@ -462,11 +462,11 @@ export default function Home({ categoryProp }: HomeProps) {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-5">
             {WHY_ITEMS.map(({ icon: Icon, title, description }) => (
               <div
                 key={title}
-                className="bg-surface border border-border rounded-2xl p-6 space-y-3"
+                className="bg-surface border border-border rounded-xl sm:rounded-2xl p-3 sm:p-6 space-y-2 sm:space-y-3"
               >
                 <div className="w-10 h-10 rounded-xl bg-accent/15 text-accent-cyan flex items-center justify-center">
                   <Icon className="w-5 h-5" />

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, useRef, useEffect, type ReactNode } from 'react';
 import {
   Undo2,
   Redo2,
@@ -53,6 +53,70 @@ export default function StudioShell({
   defaultMobileTab = 'preview',
 }: StudioShellProps) {
   const [mobileTab, setMobileTab] = useState<'editor' | 'preview' | 'settings'>(defaultMobileTab);
+  const canvasViewportRef = useRef<HTMLElement>(null);
+  const pinchRef = useRef<{
+    active: boolean;
+    startDist: number;
+    startZoom: number;
+    startMidX: number;
+    startMidY: number;
+    startSL: number;
+    startST: number;
+  }>({ active: false, startDist: 0, startZoom: 1, startMidX: 0, startMidY: 0, startSL: 0, startST: 0 });
+
+  useEffect(() => {
+    const el = canvasViewportRef.current;
+    if (!el || typeof zoom !== 'number' || !onZoomChange) return;
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 2) {
+        const dist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        pinchRef.current = {
+          active: true,
+          startDist: Math.max(10, dist),
+          startZoom: zoom,
+          startMidX: (e.touches[0].clientX + e.touches[1].clientX) / 2,
+          startMidY: (e.touches[0].clientY + e.touches[1].clientY) / 2,
+          startSL: el.scrollLeft,
+          startST: el.scrollTop,
+        };
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length === 2 && pinchRef.current.active) {
+        e.preventDefault();
+        const dist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+        const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        const nextZ = Math.max(minZoom, Math.min(maxZoom, Number((pinchRef.current.startZoom * (dist / pinchRef.current.startDist)).toFixed(2))));
+        onZoomChange(nextZ);
+        el.scrollLeft = pinchRef.current.startSL - (midX - pinchRef.current.startMidX);
+        el.scrollTop = pinchRef.current.startST - (midY - pinchRef.current.startMidY);
+      }
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2) pinchRef.current.active = false;
+    };
+
+    el.addEventListener('touchstart', onTouchStart, { passive: true });
+    el.addEventListener('touchmove', onTouchMove, { passive: false });
+    el.addEventListener('touchend', onTouchEnd);
+    el.addEventListener('touchcancel', onTouchEnd);
+    return () => {
+      el.removeEventListener('touchstart', onTouchStart);
+      el.removeEventListener('touchmove', onTouchMove);
+      el.removeEventListener('touchend', onTouchEnd);
+      el.removeEventListener('touchcancel', onTouchEnd);
+    };
+  }, [zoom, onZoomChange, minZoom, maxZoom]);
 
   return (
     <div className="flex flex-col gap-2.5 w-full">
@@ -184,13 +248,15 @@ export default function StudioShell({
 
         {/* Center Panel: Live Design Canvas */}
         <section
+          ref={canvasViewportRef}
+          style={{ touchAction: 'pan-x pan-y pinch-zoom', WebkitOverflowScrolling: 'touch' }}
           className={`${
             mobileTab === 'preview' ? 'flex' : 'hidden'
-          } lg:flex flex-col items-center justify-center bg-bg-secondary/50 border border-border rounded-xl p-3 sm:p-5 min-h-[380px] lg:min-h-[540px] overflow-auto`}
+          } lg:flex flex-col items-center justify-start sm:justify-center bg-bg-secondary/50 border border-border rounded-xl p-2 sm:p-5 min-h-[260px] sm:min-h-[380px] lg:min-h-[540px] max-h-[68dvh] lg:max-h-none overflow-auto custom-scrollbar`}
         >
           {centerCanvas}
           {statusNote && (
-            <p className="mt-3 text-[11px] text-text-muted text-center">{statusNote}</p>
+            <p className="mt-2 sm:mt-3 text-[11px] text-text-muted text-center">{statusNote}</p>
           )}
         </section>
 

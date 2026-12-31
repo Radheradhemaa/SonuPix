@@ -56,19 +56,19 @@ export default function SonuPixHeader({
 
   return (
     <>
-      <header className="sticky top-0 z-[70] h-12 sm:h-14 bg-bg/90 backdrop-blur-md border-b border-border shrink-0">
-        <div className="h-full max-w-[1440px] mx-auto px-2.5 sm:px-6 flex items-center justify-between gap-2 sm:gap-3">
+      <header className="sticky top-0 z-[70] h-11 sm:h-14 bg-bg/90 backdrop-blur-md border-b border-border shrink-0 w-full">
+        <div className="h-full max-w-[1440px] mx-auto px-2 sm:px-6 flex items-center justify-between gap-1.5 sm:gap-3">
           {/* Left: Menu trigger + crisp SonuPix brand mark */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {showSidebarToggle && (
               <button
                 type="button"
                 onClick={onToggleSidebar}
                 aria-label="Toggle tools navigation"
                 aria-expanded={isSidebarOpen}
-                className="lg:hidden w-9 h-9 inline-flex items-center justify-center rounded-lg text-text-secondary hover:text-text-primary hover:bg-surface transition-colors cursor-pointer"
+                className="lg:hidden w-8 h-8 inline-flex items-center justify-center rounded-lg text-text-secondary hover:text-text-primary hover:bg-surface transition-colors cursor-pointer"
               >
-                {isSidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+                {isSidebarOpen ? <X className="w-4.5 h-4.5" /> : <Menu className="w-4.5 h-4.5" />}
               </button>
             )}
 
@@ -122,14 +122,14 @@ export default function SonuPixHeader({
           </nav>
 
           {/* Right: Search trigger + language + theme toggle (NO Install App button) */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
               aria-label="Search tools"
-              className="h-9 px-2.5 sm:px-3 inline-flex items-center gap-2 rounded-lg border border-border bg-surface hover:border-accent/60 text-text-secondary hover:text-text-primary transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="h-8 sm:h-9 px-2 sm:px-3 inline-flex items-center gap-1.5 sm:gap-2 rounded-lg border border-border bg-surface hover:border-accent/60 text-text-secondary hover:text-text-primary transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Search className="w-4 h-4 shrink-0" />
+              <Search className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
               <span className="hidden sm:inline text-xs font-medium">Search</span>
             </button>
 
@@ -141,9 +141,9 @@ export default function SonuPixHeader({
               type="button"
               onClick={onToggleTheme}
               aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-border bg-surface hover:border-accent/60 text-text-secondary hover:text-text-primary transition-colors cursor-pointer shrink-0"
+              className="w-8 h-8 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-lg border border-border bg-surface hover:border-accent/60 text-text-secondary hover:text-text-primary transition-colors cursor-pointer shrink-0"
             >
-              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              {isDark ? <Sun className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> : <Moon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
             </button>
           </div>
         </div>
