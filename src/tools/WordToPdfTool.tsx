@@ -223,7 +223,7 @@ export default function WordToPdfTool() {
     const available = Math.max(280, el.clientWidth - 48);
     const firstPage = result.pagePreviews[0];
     const basePx = Math.max(320, Math.round((firstPage.widthPt * 96) / 72));
-    const fitted = Math.max(0.5, Math.min(2.5, Math.round((available / basePx) * 20) / 20));
+    const fitted = Math.max(0.1, Math.min(2.5, Math.round((available / basePx) * 20) / 20));
     setZoom(fitted);
   };
 
@@ -567,7 +567,7 @@ export default function WordToPdfTool() {
                 <div className="flex items-center bg-bg-secondary border border-border rounded-lg p-0.5">
                   <button
                     type="button"
-                    onClick={() => setZoom((z) => Math.max(0.5, Math.round((z - 0.15) * 100) / 100))}
+                    onClick={() => setZoom((z) => Math.max(0.1, Math.round((z - (z <= 0.5 ? 0.1 : 0.15)) * 100) / 100))}
                     aria-label="Zoom out"
                     className="p-1.5 rounded-md hover:bg-surface text-text-primary transition-colors"
                   >

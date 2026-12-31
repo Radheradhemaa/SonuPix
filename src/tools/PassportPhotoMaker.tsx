@@ -382,7 +382,7 @@ export default function PassportPhotoMaker() {
   });
 
   const applyZoom = (targetZoom: number, focalClientX?: number, focalClientY?: number) => {
-    const nextZoom = Math.max(0.3, Math.min(4, Math.round(targetZoom * 100) / 100));
+    const nextZoom = Math.max(0.1, Math.min(4, Math.round(targetZoom * 100) / 100));
     const prevZoom = zoomRef.current;
     if (Math.abs(nextZoom - prevZoom) < 0.005) return;
 
@@ -3920,7 +3920,7 @@ export default function PassportPhotoMaker() {
         <div className="mb-2.5 flex items-center gap-2 text-[11px] font-bold text-gray-700 bg-white/90 px-3 py-1 rounded-full border border-gray-200 shadow-xs">
           <span>{paperSize.name}</span>
           <span className="text-gray-300">•</span>
-          <span className="text-[#e8501a]">
+          <span className="text-[#7C3AED]">
             {layout.photoCount} {layout.photoCount === 1 ? 'Photo' : 'Photos'}
           </span>
           <span className="text-gray-300">•</span>
@@ -6065,8 +6065,8 @@ export default function PassportPhotoMaker() {
                     <div className="flex items-center gap-0.5 bg-slate-50 border border-slate-200/80 px-1 py-0.5 rounded-lg shrink-0" data-touchup-keep-open="true">
                       <button
                         type="button"
-                        onClick={() => applyZoom(zoom - (zoom > 1.5 ? 0.25 : 0.15))}
-                        disabled={zoom <= 0.31}
+                        onClick={() => applyZoom(zoom - (zoom > 1.5 ? 0.25 : zoom <= 0.5 ? 0.1 : 0.15))}
+                        disabled={zoom <= 0.11}
                         className="w-6 h-6 sm:w-[24px] sm:h-[26px] flex items-center justify-center hover:bg-slate-200/70 rounded text-slate-700 transition-colors disabled:opacity-35 touch-manipulation cursor-pointer"
                         title="Zoom Out (-)"
                         aria-label="Zoom Out"
@@ -6076,7 +6076,7 @@ export default function PassportPhotoMaker() {
 
                       <input
                         type="range"
-                        min="0.3"
+                        min="0.1"
                         max="4"
                         step="0.05"
                         value={zoom}

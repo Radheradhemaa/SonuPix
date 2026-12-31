@@ -787,7 +787,7 @@ const REGEX_PRESETS = [
   { label: 'URL', pattern: 'https?://[\\w.-]+(?:/[\\w./?%&=-]*)?', sample: 'Visit https://www.sonupix.com/tools or http://example.com/docs?v=2.' },
   { label: 'IPv4', pattern: '\\b(?:25[0-5]|2[0-4]\\d|[01]?\\d\\d?)(?:\\.(?:25[0-5]|2[0-4]\\d|[01]?\\d\\d?)){3}\\b', sample: 'Server IPs: 192.168.1.1, 10.0.0.42, invalid 999.1.1.1' },
   { label: 'Date (YYYY-MM-DD)', pattern: '\\b(\\d{4})-(\\d{2})-(\\d{2})\\b', sample: 'Launch dates: 2026-04-15 and 2026-12-31.' },
-  { label: 'Hex Color', pattern: '#(?:[0-9a-fA-F]{3}){1,2}\\b', sample: 'Palette: #e8501a, #2563eb, #fff, invalid #12345z' },
+  { label: 'Hex Color', pattern: '#(?:[0-9a-fA-F]{3}){1,2}\\b', sample: 'Palette: #7C3AED, #2563eb, #fff, invalid #12345z' },
 ];
 
 function UpgradedRegexTester() {

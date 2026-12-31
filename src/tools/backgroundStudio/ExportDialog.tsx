@@ -145,7 +145,7 @@ export default function ExportDialog({
                       onClick={() => setPhotoOpts((p) => ({ ...p, format: f.id }))}
                       className={`px-3 py-2 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap ${
                         photoOpts.format === f.id
-                          ? 'border-[#e8501a] bg-[#e8501a]/10 text-[#c94015] dark:text-[#ff7a45]'
+                          ? 'border-[#7C3AED] bg-[#7C3AED]/10 text-[#6D28D9] dark:text-[#A78BFA]'
                           : 'border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-800'
                       }`}
                     >
@@ -176,7 +176,7 @@ export default function ExportDialog({
                     onClick={() => setPhotoOpts((p) => ({ ...p, resolutionMode: 'original' }))}
                     className={`px-3 py-2 rounded-lg text-xs font-medium border transition-colors ${
                       photoOpts.resolutionMode === 'original'
-                        ? 'border-[#e8501a] bg-[#e8501a]/10 text-[#c94015] dark:text-[#ff7a45]'
+                        ? 'border-[#7C3AED] bg-[#7C3AED]/10 text-[#6D28D9] dark:text-[#A78BFA]'
                         : 'border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300'
                     }`}
                   >
@@ -187,7 +187,7 @@ export default function ExportDialog({
                     onClick={() => setPhotoOpts((p) => ({ ...p, resolutionMode: 'custom' }))}
                     className={`px-3 py-2 rounded-lg text-xs font-medium border transition-colors ${
                       photoOpts.resolutionMode === 'custom'
-                        ? 'border-[#e8501a] bg-[#e8501a]/10 text-[#c94015] dark:text-[#ff7a45]'
+                        ? 'border-[#7C3AED] bg-[#7C3AED]/10 text-[#6D28D9] dark:text-[#A78BFA]'
                         : 'border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300'
                     }`}
                   >
@@ -215,7 +215,7 @@ export default function ExportDialog({
                       title={photoOpts.lockAspect ? 'Aspect ratio locked' : 'Aspect ratio unlocked'}
                     >
                       {photoOpts.lockAspect ? (
-                        <Lock className="w-3.5 h-3.5 text-[#e8501a]" />
+                        <Lock className="w-3.5 h-3.5 text-[#7C3AED]" />
                       ) : (
                         <Unlock className="w-3.5 h-3.5" />
                       )}
@@ -248,7 +248,7 @@ export default function ExportDialog({
                     onClick={() => setVideoOpts((p) => ({ ...p, format: 'mp4' }))}
                     className={`px-3 py-2 rounded-lg text-xs font-medium border transition-colors ${
                       videoOpts.format === 'mp4'
-                        ? 'border-[#e8501a] bg-[#e8501a]/10 text-[#c94015] dark:text-[#ff7a45]'
+                        ? 'border-[#7C3AED] bg-[#7C3AED]/10 text-[#6D28D9] dark:text-[#A78BFA]'
                         : 'border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300'
                     } disabled:opacity-40 disabled:cursor-not-allowed`}
                   >
@@ -260,7 +260,7 @@ export default function ExportDialog({
                     onClick={() => setVideoOpts((p) => ({ ...p, format: 'webm' }))}
                     className={`px-3 py-2 rounded-lg text-xs font-medium border transition-colors ${
                       videoOpts.format === 'webm'
-                        ? 'border-[#e8501a] bg-[#e8501a]/10 text-[#c94015] dark:text-[#ff7a45]'
+                        ? 'border-[#7C3AED] bg-[#7C3AED]/10 text-[#6D28D9] dark:text-[#A78BFA]'
                         : 'border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300'
                     } disabled:opacity-40 disabled:cursor-not-allowed`}
                   >
@@ -290,7 +290,7 @@ export default function ExportDialog({
                         onClick={() => setVideoOpts((p) => ({ ...p, resolution: r }))}
                         className={`px-2 py-2 rounded-lg text-[11px] font-medium border transition-colors ${
                           videoOpts.resolution === r
-                            ? 'border-[#e8501a] bg-[#e8501a]/10 text-[#c94015] dark:text-[#ff7a45]'
+                            ? 'border-[#7C3AED] bg-[#7C3AED]/10 text-[#6D28D9] dark:text-[#A78BFA]'
                             : 'border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-300'
                         } disabled:opacity-40 disabled:cursor-not-allowed`}
                       >
@@ -348,7 +348,7 @@ export default function ExportDialog({
                   disabled={isExporting}
                   checked={videoOpts.includeAudio}
                   onChange={(e) => setVideoOpts((p) => ({ ...p, includeAudio: e.target.checked }))}
-                  className="rounded border-stone-300 accent-[#e8501a]"
+                  className="rounded border-stone-300 accent-[#7C3AED]"
                 />
                 Preserve original video audio track
               </label>
@@ -361,7 +361,7 @@ export default function ExportDialog({
                   </div>
                   <div className="w-full h-2 rounded-full bg-stone-200 dark:bg-stone-700 overflow-hidden">
                     <div
-                      className="h-full bg-[#e8501a] transition-all duration-150"
+                      className="h-full bg-[#7C3AED] transition-all duration-150"
                       style={{ width: `${videoProgress.percent}%` }}
                     />
                   </div>
@@ -419,7 +419,7 @@ export default function ExportDialog({
                 onClick={() =>
                   mode === 'photo' ? onExportPhoto(photoOpts) : onExportVideo(videoOpts)
                 }
-                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-lg text-xs font-semibold bg-[#e8501a] text-white hover:bg-[#c94015] disabled:opacity-45 transition-colors"
+                className="inline-flex items-center gap-1.5 px-5 py-2 rounded-lg text-xs font-semibold bg-[#7C3AED] text-white hover:bg-[#6D28D9] disabled:opacity-45 transition-colors"
               >
                 <Download className="w-3.5 h-3.5" />
                 {isExporting

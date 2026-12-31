@@ -1172,7 +1172,7 @@ Department leads should submit final sign-off notes by Friday afternoon so leade
                 <div className="flex items-center gap-1 tabular-nums text-xs">
                   <button
                     type="button"
-                    onClick={() => setZoom((z) => Math.max(0.3, Math.round((z - 0.1) * 10) / 10))}
+                    onClick={() => setZoom((z) => Math.max(0.1, Math.round((z - 0.1) * 10) / 10))}
                     aria-label="Zoom out preview"
                     className="p-1.5 rounded-md hover:bg-bg-secondary text-text-secondary hover:text-text-primary transition-colors"
                   >
@@ -1520,7 +1520,7 @@ Department leads should submit final sign-off notes by Friday afternoon so leade
                           setPdfGapMm(g);
                           scheduleReoptimize(settings, pdfGridCols, g, pdfDrawBorders, pdfFitMode);
                         }}
-                        className="w-full accent-[#e8501a] cursor-pointer"
+                        className="w-full accent-[#7C3AED] cursor-pointer"
                       />
                     </div>
 
@@ -1533,7 +1533,7 @@ Department leads should submit final sign-off notes by Friday afternoon so leade
                           setPdfDrawBorders(b);
                           scheduleReoptimize(settings, pdfGridCols, pdfGapMm, b, pdfFitMode);
                         }}
-                        className="rounded border-border accent-[#e8501a]"
+                        className="rounded border-border accent-[#7C3AED]"
                       />
                       Draw subtle border around each page
                     </label>
@@ -1556,7 +1556,7 @@ Department leads should submit final sign-off notes by Friday afternoon so leade
                       step={0.5}
                       value={settings.minFontPt}
                       onChange={(e) => updateSettings({ minFontPt: Number(e.target.value) })}
-                      className="w-full accent-[#e8501a] cursor-pointer"
+                      className="w-full accent-[#7C3AED] cursor-pointer"
                     />
                     <div className="flex justify-between text-[10px] text-text-muted tabular-nums">
                       <span>7 pt</span>
@@ -1689,7 +1689,7 @@ Department leads should submit final sign-off notes by Friday afternoon so leade
                           type="checkbox"
                           checked={settings.preserveFont}
                           onChange={(e) => updateSettings({ preserveFont: e.target.checked })}
-                          className="rounded border-border accent-[#e8501a]"
+                          className="rounded border-border accent-[#7C3AED]"
                         />
                         Preserve original font
                       </label>
@@ -1698,7 +1698,7 @@ Department leads should submit final sign-off notes by Friday afternoon so leade
                           type="checkbox"
                           checked={settings.preserveColors}
                           onChange={(e) => updateSettings({ preserveColors: e.target.checked })}
-                          className="rounded border-border accent-[#e8501a]"
+                          className="rounded border-border accent-[#7C3AED]"
                         />
                         Preserve original colors
                       </label>

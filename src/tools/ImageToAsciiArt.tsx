@@ -2393,7 +2393,7 @@ ${captionText.trim() ? `<text x="${w / 2}" y="${h - 8}" text-anchor="middle" fil
                 <span className="font-semibold text-text-secondary">Zoom:</span>
                 <input
                   type="range"
-                  min={25}
+                  min={10}
                   max={400}
                   step={5}
                   value={zoomMode === 'fit' ? 100 : Math.round(zoom * 100)}

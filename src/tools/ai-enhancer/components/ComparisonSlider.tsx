@@ -221,7 +221,7 @@ export default function ComparisonSlider({
 
       <div className="relative z-10 w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-black/80 shadow-2xl flex items-center justify-center">
         <div
-          className="absolute -inset-1.5 rounded-full border-2 border-transparent border-t-[#ff7a45]/90 border-r-[#ff7a45]/40 animate-spin"
+          className="absolute -inset-1.5 rounded-full border-2 border-transparent border-t-[#A78BFA]/90 border-r-[#A78BFA]/40 animate-spin"
           style={{ animationDuration: '2.2s' }}
         />
 

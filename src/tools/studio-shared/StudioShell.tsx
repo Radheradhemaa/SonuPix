@@ -47,7 +47,7 @@ export default function StudioShell({
   savedNotice,
   zoom,
   onZoomChange,
-  minZoom = 0.5,
+  minZoom = 0.1,
   maxZoom = 2,
   statusNote,
   defaultMobileTab = 'preview',
@@ -120,7 +120,7 @@ export default function StudioShell({
               <button
                 type="button"
                 aria-label="Zoom out"
-                onClick={() => onZoomChange(Math.max(minZoom, Number((zoom - 0.15).toFixed(2))))}
+                onClick={() => onZoomChange(Math.max(minZoom, Number((zoom - (zoom <= 0.5 ? 0.1 : 0.15)).toFixed(2))))}
                 className="p-0.5 text-text-secondary hover:text-text-primary cursor-pointer"
               >
                 <ZoomOut className="w-3.5 h-3.5" />

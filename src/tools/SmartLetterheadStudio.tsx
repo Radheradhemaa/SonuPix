@@ -795,7 +795,7 @@ export default function SmartLetterheadStudio() {
         setZoomPct((z) => Math.min(180, z + 10));
       } else if (e.key === '-') {
         e.preventDefault();
-        setZoomPct((z) => Math.max(40, z - 10));
+        setZoomPct((z) => Math.max(10, z - 10));
       } else if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
         e.preventDefault();
         const step = e.shiftKey ? 2 : 0.5;
@@ -1405,7 +1405,7 @@ export default function SmartLetterheadStudio() {
                           name="lhMode"
                           checked={settings.letterheadMode === opt.id}
                           onChange={() => setSettings((prev) => ({ ...prev, letterheadMode: opt.id }))}
-                          className="accent-[#e8501a]"
+                          className="accent-[#7C3AED]"
                         />
                         {opt.label}
                       </label>
@@ -1814,7 +1814,7 @@ export default function SmartLetterheadStudio() {
                       onChange={(e) =>
                         setSettings((prev) => ({ ...prev, physicalPrintMode: e.target.checked }))
                       }
-                      className="mt-0.5 accent-[#e8501a]"
+                      className="mt-0.5 accent-[#7C3AED]"
                     />
                     <div>
                       <span className="text-xs font-bold text-text-primary block">
@@ -1833,7 +1833,7 @@ export default function SmartLetterheadStudio() {
                         onChange={(e) =>
                           setSettings((prev) => ({ ...prev, showPhysicalReference: e.target.checked }))
                         }
-                        className="accent-[#e8501a]"
+                        className="accent-[#7C3AED]"
                       />
                       Show faint alignment reference in preview only
                     </label>
@@ -1884,7 +1884,7 @@ export default function SmartLetterheadStudio() {
                         type="checkbox"
                         checked={settings.showSafeGuides}
                         onChange={(e) => setSettings((prev) => ({ ...prev, showSafeGuides: e.target.checked }))}
-                        className="accent-[#e8501a]"
+                        className="accent-[#7C3AED]"
                       />
                       Show safe guides
                     </label>
@@ -1893,7 +1893,7 @@ export default function SmartLetterheadStudio() {
                         type="checkbox"
                         checked={settings.allowOverlap}
                         onChange={(e) => setSettings((prev) => ({ ...prev, allowOverlap: e.target.checked }))}
-                        className="accent-[#e8501a]"
+                        className="accent-[#7C3AED]"
                       />
                       Allow header/footer overlap
                     </label>
@@ -2062,7 +2062,7 @@ export default function SmartLetterheadStudio() {
                         type="checkbox"
                         checked={settings.showPageNumbers}
                         onChange={(e) => setSettings((prev) => ({ ...prev, showPageNumbers: e.target.checked }))}
-                        className="accent-[#e8501a]"
+                        className="accent-[#7C3AED]"
                       />
                       Page Numbers
                     </label>
@@ -2071,7 +2071,7 @@ export default function SmartLetterheadStudio() {
                         type="checkbox"
                         checked={settings.showDateStamp}
                         onChange={(e) => setSettings((prev) => ({ ...prev, showDateStamp: e.target.checked }))}
-                        className="accent-[#e8501a]"
+                        className="accent-[#7C3AED]"
                       />
                       Date Stamp
                     </label>
@@ -2082,7 +2082,7 @@ export default function SmartLetterheadStudio() {
                         onChange={(e) =>
                           setSettings((prev) => ({ ...prev, confidentialStamp: e.target.checked }))
                         }
-                        className="accent-[#e8501a]"
+                        className="accent-[#7C3AED]"
                       />
                       Confidential Stamp
                     </label>
@@ -2370,7 +2370,7 @@ export default function SmartLetterheadStudio() {
               <div className="flex items-center gap-0.5 ml-1">
                 <button
                   type="button"
-                  onClick={() => setZoomPct((z) => Math.max(40, z - 10))}
+                  onClick={() => setZoomPct((z) => Math.max(10, z - 10))}
                   className="p-1 rounded border border-border bg-surface"
                   title="Zoom out"
                 >

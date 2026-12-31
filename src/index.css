@@ -120,28 +120,28 @@
 @layer components {
   /* Modern SonuPix Tool Workspace Controls */
   .ws {
-    @apply bg-surface border border-border rounded-2xl p-3 sm:p-5 lg:p-6 shadow-sm;
+    @apply bg-surface border border-border rounded-xl sm:rounded-2xl p-2 sm:p-5 lg:p-6 shadow-sm;
   }
   .fg {
-    @apply flex flex-col gap-1.5 sm:gap-2;
+    @apply flex flex-col gap-1 sm:gap-2;
   }
   .fl {
     @apply text-xs sm:text-sm font-semibold text-text-secondary;
   }
   .fi {
-    @apply bg-bg-secondary border border-border rounded-xl px-3.5 py-2.5 text-sm sm:text-base text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent transition-all max-w-full;
+    @apply bg-bg-secondary border border-border rounded-lg sm:rounded-xl px-2.5 py-2 sm:px-3.5 sm:py-2.5 text-sm sm:text-base text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent transition-all max-w-full;
   }
   .fta {
-    @apply bg-bg-secondary border border-border rounded-xl px-3.5 py-2.5 text-sm sm:text-base text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent transition-all font-mono min-h-[100px] sm:min-h-[124px] resize-y max-w-full;
+    @apply bg-bg-secondary border border-border rounded-lg sm:rounded-xl px-2.5 py-2 sm:px-3.5 sm:py-2.5 text-sm sm:text-base text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent transition-all font-mono min-h-[88px] sm:min-h-[124px] resize-y max-w-full;
   }
   .fsl {
-    @apply bg-bg-secondary border border-border rounded-xl px-3.5 py-2.5 text-sm sm:text-base text-text-primary focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent transition-all appearance-none bg-no-repeat bg-[url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%239CA3AF%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%226%209%2012%2015%2018%209%22%3E%3C%2Fpolyline%3E%3C%2Fsvg%3E')] bg-[position:right_0.75rem_center] bg-[length:1.1em_1.1em] pr-9 max-w-full;
+    @apply bg-bg-secondary border border-border rounded-lg sm:rounded-xl px-2.5 py-2 sm:px-3.5 sm:py-2.5 text-sm sm:text-base text-text-primary focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent transition-all appearance-none bg-no-repeat bg-[url('data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2224%22%20height%3D%2224%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%239CA3AF%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%226%209%2012%2015%2018%209%22%3E%3C%2Fpolyline%3E%3C%2Fsvg%3E')] bg-[position:right_0.65rem_center] bg-[length:1em_1em] pr-8 max-w-full;
   }
   .frow {
-    @apply grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4;
+    @apply grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-4;
   }
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap;
+    @apply inline-flex items-center justify-center gap-1.5 sm:gap-2 rounded-lg sm:rounded-xl px-3 py-2 sm:px-4 sm:py-2.5 text-xs sm:text-sm font-semibold transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap;
   }
   .btn.bp {
     @apply bg-accent text-white hover:bg-accent-hover shadow-sm hover:shadow-md hover:-translate-y-[1px];
@@ -153,7 +153,7 @@
     @apply bg-success text-white hover:bg-emerald-600 shadow-sm hover:shadow-md hover:-translate-y-[1px];
   }
   .brow {
-    @apply flex flex-wrap gap-2 sm:gap-3 mt-3 sm:mt-4;
+    @apply flex flex-wrap gap-1.5 sm:gap-3 mt-2.5 sm:mt-4;
   }
   .obox {
     @apply bg-bg-secondary border border-border rounded-xl p-3 sm:p-4 relative min-h-[48px] sm:min-h-[60px];
@@ -255,13 +255,16 @@
     .tool-main-preview {
       flex: 0 0 auto;
       height: auto;
-      max-height: 44dvh;
+      min-height: 210px;
+      max-height: 48dvh;
+      overflow: auto;
+      -webkit-overflow-scrolling: touch;
       @apply shrink-0 shadow-xs;
     }
 
     .tool-main-preview.is-cropping-mobile {
-      height: 46dvh;
-      max-height: 46dvh;
+      height: 48dvh;
+      max-height: 48dvh;
     }
   }
 
@@ -297,13 +300,17 @@
 
   /* Preview Content */
   .preview-content-wrapper {
-    @apply flex-1 min-h-0 relative flex items-start justify-center p-1.5 sm:p-2 overflow-auto no-scrollbar;
+    @apply flex-1 min-h-0 min-w-0 relative flex items-center justify-center p-1.5 sm:p-2.5 overflow-auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y pinch-zoom;
   }
 
   .preview-content-wrapper img,
   .preview-content-wrapper > canvas,
   .preview-content-wrapper .main-preview-element {
-    @apply max-w-full max-h-full w-auto h-auto object-contain shadow-md rounded-xl transition-transform duration-150;
+    @apply max-w-full max-h-full w-auto h-auto object-contain shadow-md rounded-lg sm:rounded-xl transition-transform duration-150;
   }
 
   .pdf-editor-canvas-container canvas {

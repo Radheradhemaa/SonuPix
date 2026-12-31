@@ -1910,7 +1910,7 @@ export default function DocsEditor() {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setSettings((s) => ({ ...s, zoom: Math.max(0.5, Number((s.zoom - 0.1).toFixed(2))) }))}
+            onClick={() => setSettings((s) => ({ ...s, zoom: Math.max(0.1, Number((s.zoom - 0.1).toFixed(2))) }))}
             className="p-1 rounded hover:bg-surface"
             aria-label="Zoom out"
           >
@@ -1918,7 +1918,7 @@ export default function DocsEditor() {
           </button>
           <input
             type="range"
-            min={0.5}
+            min={0.1}
             max={1.6}
             step={0.05}
             value={settings.zoom}

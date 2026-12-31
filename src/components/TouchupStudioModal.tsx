@@ -1704,7 +1704,7 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
         setZoom(nextZ);
       } else {
         const curZ = previewZoomRef.current;
-        const nextZ = clamp(curZ * factor, 0.5, 6);
+        const nextZ = clamp(curZ * factor, 0.1, 6);
         if (Math.abs(nextZ - curZ) < 0.0001) return;
         const stageEl = compositeStageRef.current;
         if (stageEl) {
@@ -2065,11 +2065,11 @@ export default function TouchupStudioModal(props: TouchupStudioModalProps) {
       const midY = (t0.clientY + t1.clientY) / 2;
       const vp = viewportRef.current;
       if (activeStep === 'touchup') {
-        const minZ = Math.min(fitZoomRef.current || 0.25, 0.25);
+        const minZ = Math.min(fitZoomRef.current || 0.1, 0.1);
         const nextZ = clamp(pinchRef.current.startZoom * (dist / pinchRef.current.dist), minZ, 8);
         setZoom(nextZ);
       } else {
-        const nextZ = clamp(pinchRef.current.startZoom * (dist / pinchRef.current.dist), 0.5, 6);
+        const nextZ = clamp(pinchRef.current.startZoom * (dist / pinchRef.current.dist), 0.1, 6);
         setPreviewZoom(nextZ);
       }
       if (vp) {

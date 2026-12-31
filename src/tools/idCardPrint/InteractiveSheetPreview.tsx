@@ -616,7 +616,7 @@ export default function InteractiveSheetPreview({
                     type="button"
                     onClick={() =>
                       onUpdateCardImage(selectedBox.cardId, selectedBox.side, {
-                        zoom: Number(clamp((selectedBox.image?.zoom ?? 1) - 0.1, 0.5, 3).toFixed(2)),
+                        zoom: Number(clamp((selectedBox.image?.zoom ?? 1) - 0.1, 0.1, 3).toFixed(2)),
                       })
                     }
                     className="w-6 h-6 rounded bg-surface border border-border flex items-center justify-center hover:border-accent"
@@ -631,7 +631,7 @@ export default function InteractiveSheetPreview({
                     type="button"
                     onClick={() =>
                       onUpdateCardImage(selectedBox.cardId, selectedBox.side, {
-                        zoom: Number(clamp((selectedBox.image?.zoom ?? 1) + 0.1, 0.5, 3).toFixed(2)),
+                        zoom: Number(clamp((selectedBox.image?.zoom ?? 1) + 0.1, 0.1, 3).toFixed(2)),
                       })
                     }
                     className="w-6 h-6 rounded bg-surface border border-border flex items-center justify-center hover:border-accent"

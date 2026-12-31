@@ -141,7 +141,7 @@ export function DonutBreakdown({
   secondaryValue,
   primaryLabel,
   secondaryLabel,
-  primaryColor = '#e8501a',
+  primaryColor = '#7C3AED',
   secondaryColor = '#10b981',
   centerTop,
   centerBottom,

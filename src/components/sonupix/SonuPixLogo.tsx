@@ -4,9 +4,9 @@ export interface SonuPixLogoProps {
 }
 
 const SIZE_MAP = {
-  sm: { iconW: 'w-8 h-6.5', text: 'text-[19px]' },
-  md: { iconW: 'w-9.5 h-7.5', text: 'text-[22px]' },
-  lg: { iconW: 'w-11 h-8.5', text: 'text-[25px]' },
+  sm: { iconW: 'w-7 h-5.5', text: 'text-[17px]' },
+  md: { iconW: 'w-7.5 h-6 sm:w-9.5 sm:h-7.5', text: 'text-[18px] sm:text-[22px]' },
+  lg: { iconW: 'w-9 h-7 sm:w-11 sm:h-8.5', text: 'text-[21px] sm:text-[25px]' },
 };
 
 export default function SonuPixLogo({ size = 'md', className = '' }: SonuPixLogoProps) {

@@ -32,7 +32,7 @@ export default function PreviewPanel({ file, type }: PreviewPanelProps) {
   };
   const handleZoomOut = () => {
     setIsFitToScreen(false);
-    setZoom((prev) => Math.max(0.25, Math.round((prev - 0.25) * 100) / 100));
+    setZoom((prev) => Math.max(0.1, Math.round((prev - (prev <= 0.5 ? 0.1 : 0.2)) * 100) / 100));
   };
   const resetZoom = () => {
     setIsFitToScreen(false);
@@ -78,8 +78,8 @@ export default function PreviewPanel({ file, type }: PreviewPanelProps) {
                 className="relative shadow-2xl rounded-2xl overflow-hidden bg-white flex items-center justify-center shrink-0 transition-all duration-200"
                 style={{ 
                   width: isFitToScreen ? 'auto' : `${Math.round(800 * zoom)}px`,
-                  maxWidth: isFitToScreen ? 'min(90vw, 850px)' : 'none',
-                  maxHeight: isFitToScreen ? 'min(80vh, 850px)' : 'none',
+                  maxWidth: isFitToScreen ? 'min(94vw, 850px)' : 'none',
+                  maxHeight: isFitToScreen ? 'min(65dvh, 850px)' : 'none',
                 }}
               >
                 <img 
@@ -98,8 +98,8 @@ export default function PreviewPanel({ file, type }: PreviewPanelProps) {
                 animate={{ opacity: 1, y: 0 }}
                 className="bg-white shadow-2xl rounded-2xl overflow-hidden border border-border shrink-0 transition-all duration-200"
                 style={{ 
-                  width: isFitToScreen ? 'min(90vw, 850px)' : `${Math.round(850 * zoom)}px`,
-                  height: isFitToScreen ? 'min(80vh, 1100px)' : `${Math.round(1100 * zoom)}px`,
+                  width: isFitToScreen ? 'min(94vw, 850px)' : `${Math.round(850 * zoom)}px`,
+                  height: isFitToScreen ? 'min(65dvh, 1100px)' : `${Math.round(1100 * zoom)}px`,
                   maxWidth: isFitToScreen ? '100%' : 'none',
                 }}
               >

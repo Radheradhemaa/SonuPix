@@ -685,7 +685,7 @@ export default function ToolPage() {
   }
 
   return (
-    <div className={`${isFocusMode ? 'w-full min-h-[100dvh] p-0 m-0' : 'max-w-[1380px] mx-auto px-2.5 sm:px-6 lg:px-8 py-2 sm:py-3.5'}`} ref={toolRef}>
+    <div className={`${isFocusMode ? 'w-full min-h-[100dvh] p-0 m-0' : 'max-w-[1380px] mx-auto px-2 sm:px-6 lg:px-8 py-2 sm:py-3.5'}`} ref={toolRef}>
       <SEO 
         title={pageTitle}
         description={pageDesc}
@@ -697,33 +697,33 @@ export default function ToolPage() {
 
       {/* Breadcrumb */}
       {!isFocusMode && (
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-text-muted mb-3 overflow-hidden">
+        <nav aria-label="Breadcrumb" className="flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs text-text-muted mb-2 sm:mb-3 overflow-hidden">
           <Link to="/" className="hover:text-accent-cyan transition-colors shrink-0">Home</Link>
-          <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+          <ChevronRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
           <Link to={studioCategory.route} className="hover:text-accent-cyan transition-colors shrink-0">
             {studioCategory.name}
           </Link>
-          <ChevronRight className="w-3.5 h-3.5 shrink-0" />
+          <ChevronRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
           <span className="text-text-primary font-medium truncate">{tool.n}</span>
         </nav>
       )}
 
       <div className={isFocusMode ? 'min-h-[100dvh] flex flex-col' : 'w-full'}>
         {/* Main Tool Area */}
-        <div className={isFocusMode ? 'flex-1 min-h-0 flex flex-col' : 'space-y-4 min-w-0'}>
+        <div className={isFocusMode ? 'flex-1 min-h-0 flex flex-col' : 'space-y-2.5 sm:space-y-4 min-w-0'}>
           {/* Studio Tool Header */}
           {!isFocusMode && (
-            <div className="flex items-start gap-3.5 sm:gap-4 bg-surface border border-border rounded-2xl p-4 sm:p-5">
+            <div className="flex items-start gap-2.5 sm:gap-4 bg-surface border border-border rounded-xl sm:rounded-2xl p-2.5 sm:p-5">
               <div
-                className="w-11 h-11 sm:w-13 sm:h-13 rounded-xl flex items-center justify-center text-2xl shrink-0 bg-bg-secondary border border-border/80"
+                className="w-9 h-9 sm:w-13 sm:h-13 rounded-lg sm:rounded-xl flex items-center justify-center text-lg sm:text-2xl shrink-0 bg-bg-secondary border border-border/80"
                 aria-hidden="true"
               >
                 {tool.i}
               </div>
               <div className="flex-1 min-w-0">
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 mb-0.5 sm:mb-1">
                   <div className="min-w-0">
-                    <h1 className="text-lg sm:text-2xl font-extrabold text-text-primary leading-tight tracking-tight font-heading">
+                    <h1 className="text-base sm:text-2xl font-extrabold text-text-primary leading-tight tracking-tight font-heading">
                       {tool.n}
                     </h1>
                     <p className="text-[11px] sm:text-xs font-medium text-text-muted mt-0.5 flex items-center gap-2 flex-wrap">

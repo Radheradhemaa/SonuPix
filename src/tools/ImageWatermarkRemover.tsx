@@ -882,7 +882,7 @@ export default function ImageWatermarkRemover() {
       const r = rectPreviewRef.current;
       ctx.save();
       ctx.fillStyle = 'rgba(232, 80, 26, 0.32)';
-      ctx.strokeStyle = '#e8501a';
+      ctx.strokeStyle = '#7C3AED';
       ctx.lineWidth = Math.max(2, Math.round(canvas.width / 350));
       ctx.fillRect(r.x, r.y, r.w, r.h);
       ctx.strokeRect(r.x, r.y, r.w, r.h);
@@ -981,7 +981,7 @@ export default function ImageWatermarkRemover() {
       ctx.strokeStyle = 'rgba(0,0,0,1)';
     } else {
       ctx.globalCompositeOperation = 'source-over';
-      ctx.strokeStyle = '#e8501a';
+      ctx.strokeStyle = '#7C3AED';
     }
     ctx.beginPath();
     ctx.moveTo(from.x, from.y);
@@ -1148,7 +1148,7 @@ export default function ImageWatermarkRemover() {
       if (mc && r.w > 2 && r.h > 2) {
         const ctx = mc.getContext('2d');
         if (ctx) {
-          ctx.fillStyle = '#e8501a';
+          ctx.fillStyle = '#7C3AED';
           ctx.fillRect(r.x, r.y, r.w, r.h);
         }
       }

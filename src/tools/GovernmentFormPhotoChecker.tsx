@@ -381,7 +381,7 @@ export default function GovernmentFormPhotoChecker() {
       const factor = e.deltaY < 0 ? 1.08 : 1 / 1.08;
       setFraming((prev) => ({
         ...prev,
-        zoom: Math.max(0.35, Math.min(6, Math.round(prev.zoom * factor * 100) / 100)),
+        zoom: Math.max(0.1, Math.min(6, Math.round(prev.zoom * factor * 100) / 100)),
       }));
     };
 
@@ -428,7 +428,7 @@ export default function GovernmentFormPhotoChecker() {
 
       const baseScale = Math.min(targetW / natW, targetH / natH);
       const cropScale = Math.max(targetW / cwPx, targetH / chPx);
-      const nextZoom = Math.max(0.35, Math.min(6, Math.round((cropScale / baseScale) * 100) / 100));
+      const nextZoom = Math.max(0.1, Math.min(6, Math.round((cropScale / baseScale) * 100) / 100));
       const dw = natW * baseScale * nextZoom;
       const dh = natH * baseScale * nextZoom;
       const nextOffsetX = Math.max(-200, Math.min(200, Math.round((((0.5 - cxPct) * dw) / targetW) * 1000) / 10));
@@ -1176,7 +1176,7 @@ export default function GovernmentFormPhotoChecker() {
                       onClick={() => {
                         setFraming((prev) => ({
                           ...prev,
-                          zoom: Math.max(0.35, Math.round((prev.zoom - 0.1) * 100) / 100),
+                          zoom: Math.max(0.1, Math.round((prev.zoom - 0.1) * 100) / 100),
                         }));
                         if (previewTab !== 'framed') setPreviewTab('framed');
                       }}

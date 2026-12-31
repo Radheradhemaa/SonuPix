@@ -1568,7 +1568,7 @@ export default function EditableWordPreview({
       ? [editableDoc.pages[selectedPageIdx]]
       : editableDoc.pages;
 
-  const zoomOut = () => setZoomPct((z) => Math.max(50, z - 25));
+  const zoomOut = () => setZoomPct((z) => Math.max(10, z - (z <= 50 ? 10 : 25)));
   const zoomIn = () => setZoomPct((z) => Math.min(250, z + 25));
   const resetZoom = () => setZoomPct(100);
 
@@ -1871,7 +1871,7 @@ export default function EditableWordPreview({
                     <button
                       type="button"
                       onClick={zoomOut}
-                      disabled={zoomPct <= 50}
+                      disabled={zoomPct <= 10}
                       title="Zoom Out"
                       className="p-1.5 hover:bg-surface disabled:opacity-40 text-text-primary cursor-pointer"
                     >

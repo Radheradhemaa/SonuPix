@@ -609,7 +609,7 @@ export default function AddImageToPdfTool() {
   };
 
   const clampZoom = useCallback((val: number) => {
-    return Math.round(Math.max(0.25, Math.min(3.0, val)) * 100) / 100;
+    return Math.round(Math.max(0.1, Math.min(3.0, val)) * 100) / 100;
   }, []);
 
   const activePagePt = viewingOutput ? outputPageSizePt : pageSizePt;
@@ -1986,8 +1986,8 @@ export default function AddImageToPdfTool() {
             <div className="flex items-center gap-1">
               <button
                 type="button"
-                onClick={() => setZoom((z) => clampZoom(z - 0.25))}
-                disabled={zoom <= 0.25}
+                onClick={() => setZoom((z) => clampZoom(z - (z <= 0.5 ? 0.1 : 0.25)))}
+                disabled={zoom <= 0.1}
                 className="p-1.5 rounded-lg border border-border bg-surface hover:bg-bg-secondary disabled:opacity-40 transition-colors"
                 title="Zoom out"
                 aria-label="Zoom out preview"
@@ -2001,7 +2001,7 @@ export default function AddImageToPdfTool() {
                 onChange={(e) => setZoom(clampZoom(Number(e.target.value) / 100))}
                 className="bg-surface border border-border rounded-lg px-2 py-1 text-xs font-bold text-text-primary cursor-pointer"
               >
-                {![25, 50, 75, 100, 125, 150, 200, 250, 300].includes(Math.round(zoom * 100)) && (
+                {![10, 25, 50, 75, 100, 125, 150, 200, 250, 300].includes(Math.round(zoom * 100)) && (
                   <option value={String(Math.round(zoom * 100))}>{Math.round(zoom * 100)}%</option>
                 )}
                 {[25, 50, 75, 100, 125, 150, 200, 250, 300].map((pct) => (
@@ -2027,7 +2027,7 @@ export default function AddImageToPdfTool() {
               <input
                 type="range"
                 aria-label="Preview zoom slider"
-                min={25}
+                min={10}
                 max={300}
                 step={5}
                 value={Math.round(zoom * 100)}

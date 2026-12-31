@@ -106,7 +106,7 @@ function readImageDimensions(src: string): Promise<{ width: number; height: numb
 }
 
 function buildInnerTransform(photo: SheetPhoto): string {
-  const z = Math.max(0.5, Math.min(3, photo.zoom || 1));
+  const z = Math.max(0.1, Math.min(3, photo.zoom || 1));
   const maxShiftX = Math.max((z - 1) * 50, 25);
   const maxShiftY = Math.max((z - 1) * 50, 25);
   const tx = (photo.offsetX || 0) * maxShiftX;

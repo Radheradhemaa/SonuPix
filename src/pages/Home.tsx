@@ -157,7 +157,7 @@ export default function Home({ categoryProp }: HomeProps) {
         : `Explore all ${tools.length} photo, passport, PDF, conversion, design, and productivity tools on SonuPix.`;
 
     return (
-      <div className="w-full max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-10 space-y-8">
+      <div className="w-full max-w-[1380px] mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-10 space-y-5 sm:space-y-8">
         <SEO
           title={title}
           description={description}
@@ -247,17 +247,17 @@ export default function Home({ categoryProp }: HomeProps) {
           <div className="absolute -bottom-28 right-1/6 w-[440px] h-[440px] rounded-full bg-accent-cyan/12 blur-[120px]" />
         </div>
 
-        <div className="relative max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-            <div className="lg:col-span-6 space-y-6">
-              <div className="space-y-4">
-                <h1 className="text-4xl sm:text-5xl lg:text-[54px] font-extrabold tracking-tight text-text-primary leading-[1.08] text-balance font-heading">
+        <div className="relative max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-16 lg:py-20">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-10 lg:gap-12 items-center">
+            <div className="lg:col-span-6 space-y-4 sm:space-y-6">
+              <div className="space-y-2.5 sm:space-y-4">
+                <h1 className="text-[28px] sm:text-5xl lg:text-[54px] font-extrabold tracking-tight text-text-primary leading-[1.1] text-balance font-heading">
                   Create, Edit &amp; Transform Your Photos{' '}
                   <span className="bg-gradient-to-r from-accent via-violet-400 to-accent-cyan bg-clip-text text-transparent">
                     Online
                   </span>
                 </h1>
-                <p className="text-base sm:text-lg text-text-secondary leading-relaxed max-w-xl">
+                <p className="text-sm sm:text-lg text-text-secondary leading-relaxed max-w-xl">
                   SonuPix brings together photo editing, background removal, passport &amp; ID printing, PDF document workflows, and creative design tools inside one fast, private browser studio.
                 </p>
               </div>
@@ -266,20 +266,20 @@ export default function Home({ categoryProp }: HomeProps) {
                 <SonuPixSearch size="lg" />
               </div>
 
-              <div className="flex flex-wrap items-center gap-3 pt-1">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3 pt-0.5 sm:pt-1">
                 <Link to="/all-tools">
-                  <SonuPixButton variant="primary" size="lg" rightIcon={<ArrowRight className="w-4 h-4" />}>
+                  <SonuPixButton variant="primary" size="md" className="sm:h-11.5 sm:px-6 sm:text-base" rightIcon={<ArrowRight className="w-4 h-4" />}>
                     Explore Tools
                   </SonuPixButton>
                 </Link>
                 <Link to="/background-changer">
-                  <SonuPixButton variant="secondary" size="lg">
+                  <SonuPixButton variant="secondary" size="md" className="sm:h-11.5 sm:px-6 sm:text-base">
                     Open Background Studio
                   </SonuPixButton>
                 </Link>
               </div>
 
-              <p className="text-xs sm:text-sm text-text-muted tabular-nums">
+              <p className="text-[11px] sm:text-sm text-text-muted tabular-nums">
                 {tools.length} browser tools · Private local processing · Desktop &amp; mobile ready
               </p>
             </div>
@@ -306,8 +306,8 @@ export default function Home({ categoryProp }: HomeProps) {
       </section>
 
       {/* CATEGORIES SECTION */}
-      <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+      <section className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 py-8 sm:py-16">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4 mb-5 sm:mb-8">
           <div>
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-text-primary font-heading">
               Explore by Category
@@ -367,8 +367,8 @@ export default function Home({ categoryProp }: HomeProps) {
 
       {/* FEATURED TOOLS */}
       <section className="border-y border-border bg-surface/35">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 py-8 sm:py-16">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4 mb-5 sm:mb-8">
             <div>
               <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-text-primary font-heading">
                 Featured Studio Tools
@@ -395,8 +395,8 @@ export default function Home({ categoryProp }: HomeProps) {
       </section>
 
       {/* POPULAR TOOLS */}
-      <section className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+      <section className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 py-8 sm:py-16">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4 mb-5 sm:mb-8">
           <div>
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-text-primary font-heading">
               Popular Tools
@@ -423,8 +423,8 @@ export default function Home({ categoryProp }: HomeProps) {
 
       {/* RECENTLY ADDED TOOLS */}
       <section className="border-t border-border bg-surface/25">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 py-8 sm:py-16">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4 mb-5 sm:mb-8">
             <div>
               <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-text-primary font-heading">
                 Recently Added Tools
@@ -452,8 +452,8 @@ export default function Home({ categoryProp }: HomeProps) {
 
       {/* WHY CHOOSE SONUPIX */}
       <section className="border-t border-border">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16">
-          <div className="max-w-2xl mb-10">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 py-8 sm:py-16">
+          <div className="max-w-2xl mb-6 sm:mb-10">
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-text-primary font-heading">
               Why Choose SonuPix
             </h2>
@@ -483,8 +483,8 @@ export default function Home({ categoryProp }: HomeProps) {
 
       {/* FAQ ACCORDION */}
       <section className="border-t border-border bg-surface/25">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16">
-          <div className="text-center mb-10">
+        <div className="max-w-4xl mx-auto px-3 sm:px-6 lg:px-8 py-8 sm:py-16">
+          <div className="text-center mb-6 sm:mb-10">
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-text-primary font-heading">
               Frequently Asked Questions
             </h2>

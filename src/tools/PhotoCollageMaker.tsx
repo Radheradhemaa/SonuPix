@@ -337,7 +337,7 @@ export default function PhotoCollageMaker() {
         ctx.save();
         drawRoundedRectPath(ctx, cx, cy, cw, ch, radPx);
         ctx.lineWidth = Math.max(3, 4 * scaleFactor);
-        ctx.strokeStyle = '#e8501a';
+        ctx.strokeStyle = '#7C3AED';
         ctx.stroke();
         ctx.restore();
       }

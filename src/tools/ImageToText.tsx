@@ -1860,7 +1860,7 @@ export default function ImageToText() {
                     }}
                     className={`px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 ${
                       selectCropMode
-                        ? 'bg-[#e8501a] text-white'
+                        ? 'bg-[#7C3AED] text-white'
                         : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
                     }`}
                     title="Drag on image to scan a specific region"
@@ -1891,7 +1891,7 @@ export default function ImageToText() {
                     onClick={() => setShowBoxes((v) => !v)}
                     className={`px-2.5 py-1 rounded-full text-[11px] font-bold flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 ${
                       showBoxes
-                        ? 'bg-[#e8501a]/10 text-[#e8501a]'
+                        ? 'bg-[#7C3AED]/10 text-[#7C3AED]'
                         : 'bg-gray-100 hover:bg-gray-200 text-gray-700'
                     }`}
                     title="Highlight detected words on image"
@@ -1941,7 +1941,7 @@ export default function ImageToText() {
                     {/* Selected OCR Region Box */}
                     {!viewEnhanced && (liveDragBox || activeItem.crop) && (
                       <div
-                        className="absolute border-2 border-[#e8501a] bg-[#e8501a]/10 pointer-events-none"
+                        className="absolute border-2 border-[#7C3AED] bg-[#7C3AED]/10 pointer-events-none"
                         style={{
                           left: `${((liveDragBox || activeItem.crop)!.x * 100).toFixed(2)}%`,
                           top: `${((liveDragBox || activeItem.crop)!.y * 100).toFixed(2)}%`,
@@ -1971,8 +1971,8 @@ export default function ImageToText() {
                               title={`${w.text} (${w.confidence}% confidence) — Click to copy word`}
                               className={`pointer-events-auto absolute border transition-colors ${
                                 isHovered
-                                  ? 'border-[#e8501a] bg-[#e8501a]/25 z-10'
-                                  : 'border-emerald-500/60 bg-emerald-400/10 hover:bg-[#e8501a]/20'
+                                  ? 'border-[#7C3AED] bg-[#7C3AED]/25 z-10'
+                                  : 'border-emerald-500/60 bg-emerald-400/10 hover:bg-[#7C3AED]/20'
                               }`}
                               style={{
                                 left: `${leftPct}%`,
@@ -1989,11 +1989,11 @@ export default function ImageToText() {
                     {/* Scanning Overlay */}
                     {isScanning && (
                       <div className="absolute inset-0 bg-black/50 backdrop-blur-[2px] flex flex-col items-center justify-center p-4 text-white z-20">
-                        <Loader2 className="w-8 h-8 animate-spin text-[#e8501a] mb-2" />
+                        <Loader2 className="w-8 h-8 animate-spin text-[#7C3AED] mb-2" />
                         <p className="text-xs sm:text-sm font-bold text-center">{scanStatus}</p>
                         <div className="w-44 h-1.5 bg-white/25 rounded-full overflow-hidden mt-2">
                           <div
-                            className="h-full bg-[#e8501a] transition-all duration-150"
+                            className="h-full bg-[#7C3AED] transition-all duration-150"
                             style={{ width: `${Math.max(8, scanProgress)}%` }}
                           />
                         </div>
@@ -2021,7 +2021,7 @@ export default function ImageToText() {
               <div className="p-3 sm:p-4 border-b border-gray-100 bg-gray-50/70 space-y-2.5 shrink-0">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 font-extrabold text-sm text-gray-900">
-                    <ScanText className="w-4 h-4 text-[#e8501a]" />
+                    <ScanText className="w-4 h-4 text-[#7C3AED]" />
                     <span>Image to Text (OCR)</span>
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -2029,7 +2029,7 @@ export default function ImageToText() {
                       type="button"
                       disabled={isScanning}
                       onClick={() => scanItemById(activeItem.id)}
-                      className="px-3 py-1.5 rounded-lg bg-[#e8501a] hover:bg-[#d64515] text-white text-xs font-bold flex items-center gap-1.5 transition-colors disabled:opacity-50 whitespace-nowrap shadow-xs"
+                      className="px-3 py-1.5 rounded-lg bg-[#7C3AED] hover:bg-[#d64515] text-white text-xs font-bold flex items-center gap-1.5 transition-colors disabled:opacity-50 whitespace-nowrap shadow-xs"
                     >
                       {isScanning ? (
                         <>
@@ -2058,7 +2058,7 @@ export default function ImageToText() {
                         setLanguage(val);
                         scanItemById(activeItem.id, { lang: val });
                       }}
-                      className="w-full px-2 py-1.5 text-xs font-semibold text-gray-800 bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-[#e8501a]"
+                      className="w-full px-2 py-1.5 text-xs font-semibold text-gray-800 bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-[#7C3AED]"
                     >
                       {OCR_LANGUAGES.map((l) => (
                         <option key={l.code} value={l.code}>
@@ -2079,7 +2079,7 @@ export default function ImageToText() {
                         setEnhanceMode(val);
                         scanItemById(activeItem.id, { enhance: val });
                       }}
-                      className="w-full px-2 py-1.5 text-xs font-semibold text-gray-800 bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-[#e8501a]"
+                      className="w-full px-2 py-1.5 text-xs font-semibold text-gray-800 bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-[#7C3AED]"
                     >
                       <option value="auto">Auto (Smart Clean)</option>
                       <option value="bw">Receipt / Shadow B&amp;W</option>
@@ -2099,7 +2099,7 @@ export default function ImageToText() {
                         setLayoutMode(val);
                         scanItemById(activeItem.id, { layout: val });
                       }}
-                      className="w-full px-2 py-1.5 text-xs font-semibold text-gray-800 bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-[#e8501a]"
+                      className="w-full px-2 py-1.5 text-xs font-semibold text-gray-800 bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-[#7C3AED]"
                     >
                       <option value="auto">Auto + Smart Verify</option>
                       <option value="sparse">Tables / UI / Posters</option>
@@ -2124,7 +2124,7 @@ export default function ImageToText() {
                         setDualPassVerify(checked);
                         scanItemById(activeItem.id, { useDualPass: checked });
                       }}
-                      className="rounded border-gray-300 text-[#e8501a] focus:ring-[#e8501a]"
+                      className="rounded border-gray-300 text-[#7C3AED] focus:ring-[#7C3AED]"
                     />
                     <span>Deep Verify</span>
                   </label>
@@ -2139,7 +2139,7 @@ export default function ImageToText() {
                           setIncludeEnglish(checked);
                           scanItemById(activeItem.id, { mixEng: checked });
                         }}
-                        className="rounded border-gray-300 text-[#e8501a] focus:ring-[#e8501a]"
+                        className="rounded border-gray-300 text-[#7C3AED] focus:ring-[#7C3AED]"
                       />
                       <span>+ English</span>
                     </label>
@@ -2230,7 +2230,7 @@ export default function ImageToText() {
                         ? 'Extracting text from your image...'
                         : 'Extracted text will appear here. You can edit it freely before copying or downloading.'
                     }
-                    className="w-full flex-1 min-h-[160px] p-3 text-sm text-gray-800 bg-gray-50 border border-gray-200 rounded-xl resize-none focus:outline-none focus:border-[#e8501a] focus:bg-white transition-colors leading-relaxed font-sans"
+                    className="w-full flex-1 min-h-[160px] p-3 text-sm text-gray-800 bg-gray-50 border border-gray-200 rounded-xl resize-none focus:outline-none focus:border-[#7C3AED] focus:bg-white transition-colors leading-relaxed font-sans"
                   />
                 ) : (
                   <div className="space-y-4 text-xs">
@@ -2250,7 +2250,7 @@ export default function ImageToText() {
                               onClick={() =>
                                 copyText(group.list.join('\n'), `grp-${group.label}`)
                               }
-                              className="text-[11px] font-bold text-[#e8501a] hover:underline"
+                              className="text-[11px] font-bold text-[#7C3AED] hover:underline"
                             >
                               {copiedId === `grp-${group.label}` ? 'Copied All' : 'Copy All'}
                             </button>
@@ -2269,7 +2269,7 @@ export default function ImageToText() {
                                 <button
                                   type="button"
                                   onClick={() => copyText(val, `item-${group.label}-${idx}`)}
-                                  className="text-[11px] font-bold text-gray-600 hover:text-[#e8501a] shrink-0"
+                                  className="text-[11px] font-bold text-gray-600 hover:text-[#7C3AED] shrink-0"
                                 >
                                   {copiedId === `item-${group.label}-${idx}` ? 'Copied' : 'Copy'}
                                 </button>
@@ -2365,7 +2365,7 @@ export default function ImageToText() {
                     type="button"
                     disabled={!activeItem.text && items.every((i) => !i.text)}
                     onClick={handleDownload}
-                    className="flex-1 py-2.5 px-3 bg-[#e8501a] hover:bg-[#d64515] text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-[#e8501a]/25 transition-colors disabled:opacity-45"
+                    className="flex-1 py-2.5 px-3 bg-[#7C3AED] hover:bg-[#d64515] text-white rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-[#7C3AED]/25 transition-colors disabled:opacity-45"
                   >
                     <Download className="w-4 h-4" />
                     {`Save .${exportExt.toUpperCase()}`}

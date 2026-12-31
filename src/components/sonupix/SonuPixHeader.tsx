@@ -56,8 +56,8 @@ export default function SonuPixHeader({
 
   return (
     <>
-      <header className="sticky top-0 z-[70] h-14 bg-bg/90 backdrop-blur-md border-b border-border shrink-0">
-        <div className="h-full max-w-[1440px] mx-auto px-3 sm:px-6 flex items-center justify-between gap-3">
+      <header className="sticky top-0 z-[70] h-12 sm:h-14 bg-bg/90 backdrop-blur-md border-b border-border shrink-0">
+        <div className="h-full max-w-[1440px] mx-auto px-2.5 sm:px-6 flex items-center justify-between gap-2 sm:gap-3">
           {/* Left: Menu trigger + crisp SonuPix brand mark */}
           <div className="flex items-center gap-2 shrink-0">
             {showSidebarToggle && (
