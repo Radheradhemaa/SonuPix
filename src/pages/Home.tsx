@@ -241,15 +241,11 @@ export default function Home({ categoryProp }: HomeProps) {
       />
 
       {/* HERO SECTION */}
-      <section className="relative overflow-hidden border-b border-border">
-        <div
-          className="pointer-events-none absolute -top-32 left-1/4 w-[520px] h-[520px] rounded-full bg-accent/15 blur-[120px]"
-          aria-hidden="true"
-        />
-        <div
-          className="pointer-events-none absolute -bottom-28 right-1/6 w-[440px] h-[440px] rounded-full bg-accent-cyan/12 blur-[120px]"
-          aria-hidden="true"
-        />
+      <section className="relative z-20 border-b border-border">
+        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+          <div className="absolute -top-32 left-1/4 w-[520px] h-[520px] rounded-full bg-accent/15 blur-[120px]" />
+          <div className="absolute -bottom-28 right-1/6 w-[440px] h-[440px] rounded-full bg-accent-cyan/12 blur-[120px]" />
+        </div>
 
         <div className="relative max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-20">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
@@ -266,7 +262,7 @@ export default function Home({ categoryProp }: HomeProps) {
                 </p>
               </div>
 
-              <div className="max-w-xl">
+              <div className="relative z-30 max-w-xl">
                 <SonuPixSearch size="lg" />
               </div>
 

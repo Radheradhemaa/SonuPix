@@ -156,8 +156,8 @@ export default function SonuPixHeader({
         description="Jump directly to any photo, passport, PDF, or creative tool."
         maxWidthClass="max-w-xl"
       >
-        <div className="pb-44">
-          <SonuPixSearch autoFocus size="lg" onSelectTool={() => setSearchOpen(false)} />
+        <div className="pb-2">
+          <SonuPixSearch autoFocus inlineResults size="lg" onSelectTool={() => setSearchOpen(false)} />
           <div className="mt-5 flex flex-wrap gap-2 text-xs text-text-muted">
             <span className="font-semibold text-text-secondary">Quick jumps:</span>
             {[

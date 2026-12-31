@@ -9,6 +9,7 @@ export interface SonuPixSearchProps {
   placeholder?: string;
   size?: 'sm' | 'lg';
   autoFocus?: boolean;
+  inlineResults?: boolean;
   onSelectTool?: (toolId: string) => void;
   className?: string;
   value?: string;
@@ -19,6 +20,7 @@ export default function SonuPixSearch({
   placeholder = `Search ${tools.length} photo, PDF & creative tools...`,
   size = 'lg',
   autoFocus = false,
+  inlineResults = false,
   onSelectTool,
   className = '',
   value: controlledValue,
@@ -54,23 +56,21 @@ export default function SonuPixSearch({
   }, [results.length]);
 
   useEffect(() => {
-    const onPointerDown = (e: MouseEvent) => {
+    if (inlineResults) return;
+    const onPointerDown = (e: PointerEvent) => {
       if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
         setIsOpen(false);
       }
     };
-    document.addEventListener('mousedown', onPointerDown);
-    return () => document.removeEventListener('mousedown', onPointerDown);
-  }, []);
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [inlineResults]);
 
   const handleSelect = (toolId: string) => {
     setIsOpen(false);
     setQuery('');
-    if (onSelectTool) {
-      onSelectTool(toolId);
-    } else {
-      navigate(`/${toolId}`);
-    }
+    navigate(`/${toolId}`);
+    onSelectTool?.(toolId);
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -93,6 +93,8 @@ export default function SonuPixSearch({
     }
   };
 
+  const showResults = (inlineResults || isOpen) && query.trim().length > 0;
+
   return (
     <div ref={wrapperRef} className={`relative w-full ${className}`}>
       <div className="relative">
@@ -114,7 +116,7 @@ export default function SonuPixSearch({
           placeholder={placeholder}
           aria-label="Search SonuPix tools"
           role="combobox"
-          aria-expanded={isOpen && query.trim().length > 0}
+          aria-expanded={showResults}
           aria-autocomplete="list"
           className={`w-full bg-surface border border-border hover:border-border-hover focus:border-accent text-text-primary placeholder:text-text-muted transition-colors focus:outline-none focus:ring-2 focus:ring-accent/30 ${
             size === 'lg'
@@ -137,10 +139,14 @@ export default function SonuPixSearch({
         )}
       </div>
 
-      {isOpen && query.trim().length > 0 && (
+      {showResults && (
         <div
           role="listbox"
-          className="absolute left-0 right-0 top-full mt-2 bg-surface border border-border rounded-2xl shadow-2xl shadow-black/40 max-h-[380px] overflow-y-auto z-[120] p-1.5"
+          className={
+            inlineResults
+              ? 'mt-2.5 bg-bg border border-border rounded-2xl max-h-[min(360px,52vh)] overflow-y-auto p-1.5 custom-scrollbar'
+              : 'absolute left-0 right-0 top-full mt-2 bg-surface border border-border rounded-2xl shadow-2xl shadow-black/40 max-h-[min(380px,55vh)] overflow-y-auto z-[120] p-1.5 custom-scrollbar'
+          }
         >
           {results.length > 0 ? (
             results.map((tool, idx) => {
@@ -156,9 +162,10 @@ export default function SonuPixSearch({
                     setActiveIndex(idx);
                     prefetchToolChunk(tool.id, tool.c);
                   }}
+                  onTouchStart={() => prefetchToolChunk(tool.id, tool.c)}
                   onClick={() => handleSelect(tool.id)}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-colors cursor-pointer ${
-                    isSelected ? 'bg-accent/15 text-text-primary' : 'hover:bg-bg-secondary text-text-primary'
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-colors cursor-pointer touch-manipulation ${
+                    isSelected ? 'bg-accent/15 text-text-primary' : 'hover:bg-bg-secondary active:bg-accent/15 text-text-primary'
                   }`}
                 >
                   <span className="w-8 h-8 rounded-lg bg-bg-secondary border border-border/70 flex items-center justify-center text-base shrink-0">
