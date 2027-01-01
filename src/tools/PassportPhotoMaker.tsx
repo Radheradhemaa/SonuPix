@@ -3,7 +3,7 @@ import { Download, ImageDown, Layout, Loader2, X, Scissors, Wand2, ArrowRight, A
 import jsPDF from 'jspdf';
 import ReactCrop, { type Crop as CropType, centerCrop, makeAspectCrop, PixelCrop } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
-import PassportPhotoLanding, { sonupixHeader, PassportSocialShareIcons, isSupportedPassportImageFile } from '../components/PassportPhotoLanding';
+import PassportPhotoLanding, { SonupixHeader, PassportSocialShareIcons, isSupportedPassportImageFile } from '../components/PassportPhotoLanding';
 import AiScannerOverlay from '../components/AiScannerOverlay';
 import TouchupStudioModal from '../components/TouchupStudioModal';
 import { removePassportBackground, preloadPassportSegmentation } from '../lib/passportBgRemoval';
@@ -1889,7 +1889,7 @@ export default function PassportPhotoMaker() {
       zoomRef.current = targetZoom;
       setZoom(targetZoom);
 
-      // Preserve the photo's exact original state (0° rotation, no cross tilt or mirrored edges)
+      // Strictly preserve the original photo orientation (0°) — never rotate or paint mirrored edges
       await applyTiltAngle(0, result.cropPercent);
       centerPreviewOnCrop(result.cropPercent);
     } catch (err) {
@@ -4081,7 +4081,12 @@ export default function PassportPhotoMaker() {
 
       if (typeof createImageBitmap === 'function') {
         try {
-          const bmp = await createImageBitmap(selectedFile);
+          let bmp: ImageBitmap;
+          try {
+            bmp = await createImageBitmap(selectedFile, { imageOrientation: 'from-image' });
+          } catch {
+            bmp = await createImageBitmap(selectedFile);
+          }
           if (uploadSessionRef.current !== sessionToken) {
             bmp.close();
             return;
@@ -4314,7 +4319,7 @@ export default function PassportPhotoMaker() {
     return (
       <div className="min-h-[100dvh] bg-[#F8FAFC] text-[#0F172A] flex flex-col">
         {hiddenHeaderFileInput}
-        <sonupixHeader
+        <SonupixHeader
           mode="after"
           onTriggerUpload={() => headerFileInputRef.current?.click()}
           onStartOver={onReset}
@@ -5009,7 +5014,7 @@ export default function PassportPhotoMaker() {
   return (
     <div className="min-h-[100dvh] bg-[#F8FAFC] text-[#0F172A] flex flex-col">
       {hiddenHeaderFileInput}
-      <sonupixHeader
+      <SonupixHeader
         mode="editor"
         activeStep={activeStudioStep}
         onSelectStep={selectStudioStep}

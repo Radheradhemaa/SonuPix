@@ -57,6 +57,14 @@ export function preloadAutoAlignDetector(): Promise<FaceDetector | null> {
   return ensureFaceDetector();
 }
 
+export interface AutoAlignCropOptions {
+  /**
+   * When true, strictly preserves the photo's original orientation (angleDeg = 0,
+   * no tilt/rotation, no mirrored edges) and enforces exact equal left/right margins.
+   */
+  preserveOrientation?: boolean;
+}
+
 export interface AutoAlignCropResult {
   angleDeg: number; // Rotation to apply around center to make eyes horizontally level (-20..20)
   cropPercent: CropType; // Percentage crop { unit: '%', x, y, width, height } on the aligned image
@@ -409,12 +417,12 @@ function clampAspectCropPx(
     h = Math.min(imgH, h);
   }
 
-  // Enforce exact equal left & right distances from desiredCx whenever the image allows it
   if (symmetricCenter) {
+    // Keep left and right margins from desiredCx strictly equal without slicing the face
     const maxHalfW = Math.min(desiredCx, imgW - desiredCx);
     const maxSymW = maxHalfW * 2;
-    const safeMinW = Math.max(imgW * 0.22, minSymmetricW);
-    if (w > maxSymW && maxSymW >= safeMinW) {
+    const floorW = Math.max(imgW * 0.22, Math.min(imgW, minSymmetricW));
+    if (w > maxSymW && maxSymW >= floorW) {
       w = maxSymW;
       if (targetAspect && targetAspect > 0) {
         h = w / targetAspect;
@@ -434,14 +442,10 @@ function clampAspectCropPx(
 /**
  * 100% client-side Auto Align & Crop for passport & portrait photos.
  * Uses two-pass MediaPipe FaceDetector eye/nose/mouth keypoints + MediaPipe Selfie Multiclass masks
- * (with YCbCr skin/moment fallback) to compute exact 0.1-degree horizontal eye-level alignment
- * and biometric passport framing.
+ * (with YCbCr skin/moment fallback) to compute exact horizontal framing.
+ * Pass `{ preserveOrientation: true }` to strictly keep the original 0° photo state
+ * with exact equal left and right margins.
  */
-export interface AutoAlignCropOptions {
-  /** Keep the photo in its exact original upright orientation (angleDeg = 0, no rotation/mirrored edges). */
-  preserveOrientation?: boolean;
-}
-
 export async function detectAutoAlignAndCrop(
   source: HTMLImageElement | HTMLCanvasElement,
   targetAspect?: number,
@@ -471,7 +475,7 @@ export async function detectAutoAlignAndCrop(
       },
       eyesDetected: false,
       confidence: 0.3,
-      label: "Centered Frame",
+      label: preserveOrientation ? "Original Orientation · Exact Center" : "Centered Frame",
     };
   };
 
@@ -676,36 +680,25 @@ export async function detectAutoAlignAndCrop(
     Math.min(anatomicalChin, useBot + rawFaceH * 0.16)
   );
 
-  // Center strictly along the horizontal symmetry axis so left & right margins are identical
-  const faceBoxMidX = (useLeft + useRight) * 0.5;
-  const fdMidX = fdBoxNorm ? (fdBoxNorm.minX + fdBoxNorm.maxX) * 0.5 : null;
-  const eyeMidX = eyeMidNorm ? eyeMidNorm.x : null;
-
+  // Compute horizontal center: exact symmetric midpoint of face/head/shoulders when preserving orientation
   let rawCenterX: number;
   if (preserveOrientation) {
-    let headCenterX = faceBoxMidX;
-    if (eyeMidX !== null && fdMidX !== null) {
-      headCenterX = Math.abs(eyeMidX - fdMidX) <= 0.03 ? (eyeMidX + fdMidX) * 0.5 : fdMidX;
-    } else if (eyeMidX !== null) {
-      headCenterX = Math.abs(eyeMidX - faceBoxMidX) <= 0.04 ? (eyeMidX + faceBoxMidX) * 0.5 : eyeMidX;
-    } else if (fdMidX !== null) {
-      headCenterX = fdMidX;
-    }
+    const faceBoxMidX = (useLeft + useRight) * 0.5;
+    const fdMidX = fdBoxNorm ? (fdBoxNorm.minX + fdBoxNorm.maxX) * 0.5 : null;
+    const headMids: number[] = [faceBoxMidX];
+    if (fdMidX !== null) headMids.push(fdMidX);
+    if (eyeMidNorm) headMids.push(eyeMidNorm.x);
+    let headCenterX = headMids.reduce((a, b) => a + b, 0) / headMids.length;
 
-    // Balance with symmetric shoulders if visible and unclipped on both sides
-    if (
-      shLeftNorm !== null &&
-      shRightNorm !== null &&
-      shLeftNorm > 0.01 &&
-      shRightNorm < 0.99
-    ) {
+    // Gently balance with shoulders only when both shoulders are unclipped and closely aligned with head
+    if (shLeftNorm !== null && shRightNorm !== null && shLeftNorm > 0.01 && shRightNorm < 0.99) {
       const shMidX = (shLeftNorm + shRightNorm) * 0.5;
       if (Math.abs(shMidX - headCenterX) <= 0.05) {
         headCenterX = headCenterX * 0.65 + shMidX * 0.35;
       }
     }
 
-    // If the portrait is already centered within ±1.5%, snap exactly to 0.5 so image-edge margins match too
+    // Snap near-centered photos to exact 0.5 so both image-edge margins and subject-to-crop margins match identically
     rawCenterX = Math.abs(headCenterX - 0.5) <= 0.015 ? 0.5 : headCenterX;
   } else {
     rawCenterX =
@@ -715,7 +708,7 @@ export async function detectAutoAlignAndCrop(
           ? eyeMidNorm.x * 0.68 + noseNorm.x * 0.32
           : eyeMidNorm
             ? eyeMidNorm.x
-            : faceCenterXNorm ?? faceBoxMidX;
+            : faceCenterXNorm ?? (useLeft + useRight) * 0.5;
   }
   const rawEyeY = eyeMidNorm ? eyeMidNorm.y : useTop + rawFaceH * 0.36;
 
@@ -748,7 +741,7 @@ export async function detectAutoAlignAndCrop(
   const aspect = targetAspect && targetAspect > 0 ? targetAspect : natW / natH;
   let desiredW = desiredH * aspect;
 
-  // Ensure both shoulders fit with equal side breathing room when shoulders are unclipped
+  // Gentle guard for ultra-narrow crops without zooming out the head
   if (shLeftNorm !== null && shRightNorm !== null) {
     const shWidthPx = (shRightNorm - shLeftNorm) * natW;
     if (shWidthPx > desiredW * 0.94 && shWidthPx <= natW * 0.95) {
@@ -761,8 +754,8 @@ export async function detectAutoAlignAndCrop(
     }
   }
 
-  const faceWidthPx = Math.max(0, (useRight - useLeft) * natW);
   const desiredTop = pHeadTop.y - desiredH * 0.10;
+  const minSymmetricW = preserveOrientation ? Math.max(0.08, useRight - useLeft) * natW * 1.18 : 0;
   const pxCrop = clampAspectCropPx(
     pCenter.x,
     desiredTop,
@@ -772,7 +765,7 @@ export async function detectAutoAlignAndCrop(
     natH,
     aspect,
     preserveOrientation,
-    faceWidthPx * 1.15
+    minSymmetricW
   );
 
   const cropPercent: CropType = {

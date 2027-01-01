@@ -73,7 +73,7 @@ export function isSupportedPassportImageFile(file: File): boolean {
   return /\.(jpg|jpeg|jfif|png|webp|gif|bmp|avif|heic|heif)$/i.test(file.name);
 }
 
-interface sonupixHeaderProps {
+interface SonupixHeaderProps {
   mode: 'landing' | 'editor' | 'after';
   activeStep?: 1 | 2 | 3 | 4 | 5;
   onSelectStep?: (stepId: 1 | 2 | 3 | 4 | 5) => void;
@@ -170,13 +170,13 @@ export function PassportSocialShareIcons({ compact = false }: { compact?: boolea
   );
 }
 
-export function sonupixHeader({
+export function SonupixHeader({
   mode,
   activeStep = 1,
   onSelectStep,
   onTriggerUpload,
   onStartOver,
-}: sonupixHeaderProps) {
+}: SonupixHeaderProps) {
   const [isNavOpen, setIsNavOpen] = useState(false);
   const navMenuRef = useRef<HTMLDivElement>(null);
 
@@ -594,7 +594,7 @@ export default function PassportPhotoLanding({
         }}
       />
 
-      <sonupixHeader
+      <SonupixHeader
         mode="landing"
         onTriggerUpload={() => fileInputRef.current?.click()}
       />
