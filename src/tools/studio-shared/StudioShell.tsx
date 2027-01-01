@@ -64,12 +64,22 @@ export default function StudioShell({
     startST: number;
   }>({ active: false, startDist: 0, startZoom: 1, startMidX: 0, startMidY: 0, startSL: 0, startST: 0 });
 
+  const zoomRef = useRef(zoom);
+  const onZoomChangeRef = useRef(onZoomChange);
+  useEffect(() => {
+    zoomRef.current = zoom;
+    onZoomChangeRef.current = onZoomChange;
+  }, [zoom, onZoomChange]);
+
+  const hasPinchZoom = typeof zoom === 'number' && typeof onZoomChange === 'function';
+
   useEffect(() => {
     const el = canvasViewportRef.current;
-    if (!el || typeof zoom !== 'number' || !onZoomChange) return;
+    if (!el || !hasPinchZoom) return;
 
     const onTouchStart = (e: TouchEvent) => {
       if (e.touches.length === 2) {
+        if (e.cancelable) e.preventDefault();
         const dist = Math.hypot(
           e.touches[0].clientX - e.touches[1].clientX,
           e.touches[0].clientY - e.touches[1].clientY
@@ -77,7 +87,7 @@ export default function StudioShell({
         pinchRef.current = {
           active: true,
           startDist: Math.max(10, dist),
-          startZoom: zoom,
+          startZoom: typeof zoomRef.current === 'number' ? zoomRef.current : 1,
           startMidX: (e.touches[0].clientX + e.touches[1].clientX) / 2,
           startMidY: (e.touches[0].clientY + e.touches[1].clientY) / 2,
           startSL: el.scrollLeft,
@@ -88,15 +98,18 @@ export default function StudioShell({
 
     const onTouchMove = (e: TouchEvent) => {
       if (e.touches.length === 2 && pinchRef.current.active) {
-        e.preventDefault();
+        if (e.cancelable) e.preventDefault();
         const dist = Math.hypot(
           e.touches[0].clientX - e.touches[1].clientX,
           e.touches[0].clientY - e.touches[1].clientY
         );
         const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
         const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
-        const nextZ = Math.max(minZoom, Math.min(maxZoom, Number((pinchRef.current.startZoom * (dist / pinchRef.current.startDist)).toFixed(2))));
-        onZoomChange(nextZ);
+        const rawNext = pinchRef.current.startZoom * (dist / pinchRef.current.startDist);
+        if (!Number.isFinite(rawNext)) return;
+        const nextZ = Math.max(minZoom, Math.min(maxZoom, Number(rawNext.toFixed(2))));
+        zoomRef.current = nextZ;
+        onZoomChangeRef.current?.(nextZ);
         el.scrollLeft = pinchRef.current.startSL - (midX - pinchRef.current.startMidX);
         el.scrollTop = pinchRef.current.startST - (midY - pinchRef.current.startMidY);
       }
@@ -106,7 +119,7 @@ export default function StudioShell({
       if (e.touches.length < 2) pinchRef.current.active = false;
     };
 
-    el.addEventListener('touchstart', onTouchStart, { passive: true });
+    el.addEventListener('touchstart', onTouchStart, { passive: false });
     el.addEventListener('touchmove', onTouchMove, { passive: false });
     el.addEventListener('touchend', onTouchEnd);
     el.addEventListener('touchcancel', onTouchEnd);
@@ -116,7 +129,7 @@ export default function StudioShell({
       el.removeEventListener('touchend', onTouchEnd);
       el.removeEventListener('touchcancel', onTouchEnd);
     };
-  }, [zoom, onZoomChange, minZoom, maxZoom]);
+  }, [hasPinchZoom, minZoom, maxZoom]);
 
   return (
     <div className="flex flex-col gap-2.5 w-full">

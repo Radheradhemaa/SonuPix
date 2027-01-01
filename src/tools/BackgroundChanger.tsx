@@ -251,7 +251,27 @@ export default function BackgroundChanger() {
 
   // Mutable canvas & media refs (zero React re-renders per frame!)
   const canvasViewportRef = useRef<HTMLDivElement | null>(null);
-  const mainPinchRef = useRef<{ startDist: number; startZoom: number } | null>(null);
+  const zoomRef = useRef<number>(1);
+  const activeTouchPointersRef = useRef<Set<number>>(new Set());
+  const mainPinchRef = useRef<{
+    active: boolean;
+    startDist: number;
+    startZoom: number;
+    startMidX: number;
+    startMidY: number;
+    startSL: number;
+    startST: number;
+    cooldownUntil: number;
+  }>({
+    active: false,
+    startDist: 0,
+    startZoom: 1,
+    startMidX: 0,
+    startMidY: 0,
+    startSL: 0,
+    startST: 0,
+    cooldownUntil: 0,
+  });
   const origFullCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const origPreviewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const origBlobRef = useRef<Blob | null>(null);
@@ -519,6 +539,10 @@ export default function BackgroundChanger() {
     return () => ro.disconnect();
   }, [updateCanvasFitSize, hasPhoto, videoUrl]);
 
+  useEffect(() => {
+    zoomRef.current = zoom;
+  }, [zoom]);
+
   // Wheel zoom (Ctrl/Meta/Shift + wheel) inside preview area
   useEffect(() => {
     const vp = canvasViewportRef.current;
@@ -527,12 +551,90 @@ export default function BackgroundChanger() {
       if ((e.ctrlKey || e.metaKey || e.shiftKey) && ((mode === 'photo' && hasPhoto) || (mode === 'video' && videoUrl))) {
         e.preventDefault();
         const delta = e.deltaY < 0 ? 0.15 : -0.15;
-        setZoom((z) => Math.max(0.1, Math.min(4, +(z + delta).toFixed(2))));
+        setZoom((z) => {
+          const next = Math.max(0.1, Math.min(4, +(z + delta).toFixed(2)));
+          zoomRef.current = next;
+          return next;
+        });
       }
     };
     vp.addEventListener('wheel', onWheel, { passive: false });
     return () => vp.removeEventListener('wheel', onWheel);
   }, [mode, hasPhoto, videoUrl]);
+
+  // Native two-finger pinch zoom & pan (prevents drag/paint crashes and browser zoom conflicts)
+  useEffect(() => {
+    const vp = canvasViewportRef.current;
+    if (!vp) return;
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 2) {
+        if (e.cancelable) e.preventDefault();
+        // Cancel any active single-finger subject drag or mask brush stroke immediately
+        dragStartRef.current = null;
+        dragCommittedRef.current = false;
+        lastPaintPtRef.current = null;
+        setIsDraggingSubject(false);
+        setIsPainting(false);
+
+        const t0 = e.touches[0];
+        const t1 = e.touches[1];
+        const d = Math.hypot(t0.clientX - t1.clientX, t0.clientY - t1.clientY);
+        mainPinchRef.current = {
+          active: true,
+          startDist: Math.max(10, d),
+          startZoom: zoomRef.current,
+          startMidX: (t0.clientX + t1.clientX) / 2,
+          startMidY: (t0.clientY + t1.clientY) / 2,
+          startSL: vp.scrollLeft,
+          startST: vp.scrollTop,
+          cooldownUntil: Date.now() + 220,
+        };
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length === 2 && mainPinchRef.current.active) {
+        if (e.cancelable) e.preventDefault();
+        const t0 = e.touches[0];
+        const t1 = e.touches[1];
+        const d = Math.hypot(t0.clientX - t1.clientX, t0.clientY - t1.clientY);
+        const startDist = mainPinchRef.current.startDist;
+        if (startDist <= 0) return;
+        const rawNext = (mainPinchRef.current.startZoom * d) / startDist;
+        if (!Number.isFinite(rawNext)) return;
+        const next = Math.max(0.1, Math.min(4, +rawNext.toFixed(2)));
+        zoomRef.current = next;
+        setZoom(next);
+
+        const midX = (t0.clientX + t1.clientX) / 2;
+        const midY = (t0.clientY + t1.clientY) / 2;
+        vp.scrollLeft = mainPinchRef.current.startSL - (midX - mainPinchRef.current.startMidX);
+        vp.scrollTop = mainPinchRef.current.startST - (midY - mainPinchRef.current.startMidY);
+      }
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2 && mainPinchRef.current.active) {
+        mainPinchRef.current.active = false;
+        mainPinchRef.current.cooldownUntil = Date.now() + 180;
+      }
+      if (e.touches.length === 0) {
+        activeTouchPointersRef.current.clear();
+      }
+    };
+
+    vp.addEventListener('touchstart', onTouchStart, { passive: false });
+    vp.addEventListener('touchmove', onTouchMove, { passive: false });
+    vp.addEventListener('touchend', onTouchEnd);
+    vp.addEventListener('touchcancel', onTouchEnd);
+    return () => {
+      vp.removeEventListener('touchstart', onTouchStart);
+      vp.removeEventListener('touchmove', onTouchMove);
+      vp.removeEventListener('touchend', onTouchEnd);
+      vp.removeEventListener('touchcancel', onTouchEnd);
+    };
+  }, []);
 
   const openFullViewTouchup = useCallback(() => {
     const prev = origPreviewCanvasRef.current;
@@ -903,7 +1005,29 @@ export default function BackgroundChanger() {
 
   const handlePhotoPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!hasPhoto || compareActive) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
+
+    if (e.pointerType === 'touch') {
+      activeTouchPointersRef.current.add(e.pointerId);
+      if (
+        activeTouchPointersRef.current.size >= 2 ||
+        mainPinchRef.current.active ||
+        Date.now() < mainPinchRef.current.cooldownUntil
+      ) {
+        // Two-finger pinch gesture — abort any single-finger drag or brush stroke cleanly
+        dragStartRef.current = null;
+        dragCommittedRef.current = false;
+        lastPaintPtRef.current = null;
+        setIsDraggingSubject(false);
+        setIsPainting(false);
+        return;
+      }
+    }
+
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore if pointer capture is unavailable or already cancelled
+    }
 
     if (brush.mode !== 'none' && maskPreviewRef.current) {
       const pt = getMaskCoordsFromPointer(e.clientX, e.clientY);
@@ -936,6 +1060,15 @@ export default function BackgroundChanger() {
   };
 
   const handlePhotoPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (
+      e.pointerType === 'touch' &&
+      (activeTouchPointersRef.current.size >= 2 ||
+        mainPinchRef.current.active ||
+        Date.now() < mainPinchRef.current.cooldownUntil)
+    ) {
+      return;
+    }
+
     const canvas = photoCanvasRef.current;
     if (canvas) {
       const rect = canvas.getBoundingClientRect();
@@ -962,26 +1095,34 @@ export default function BackgroundChanger() {
       return;
     }
 
-    if (isDraggingSubject && dragStartRef.current && canvas) {
+    const drag = dragStartRef.current;
+    if (isDraggingSubject && drag && canvas) {
       const rect = canvas.getBoundingClientRect();
-      const dxPct = ((e.clientX - dragStartRef.current.clientX) / Math.max(1, rect.width)) * 100;
-      const dyPct = ((e.clientY - dragStartRef.current.clientY) / Math.max(1, rect.height)) * 100;
+      const dxPct = ((e.clientX - drag.clientX) / Math.max(1, rect.width)) * 100;
+      const dyPct = ((e.clientY - drag.clientY) / Math.max(1, rect.height)) * 100;
+      if (!Number.isFinite(dxPct) || !Number.isFinite(dyPct)) return;
       if (!dragCommittedRef.current && Math.hypot(dxPct, dyPct) > 0.35) {
         pushPhotoSnapshotBeforeDrag();
         dragCommittedRef.current = true;
       }
+      // Snapshot computed coordinates before queueing state update so a concurrent pointercancel/pinch cannot null-deref dragStartRef
+      const nextX = Math.max(-100, Math.min(100, Math.round(drag.origX + dxPct)));
+      const nextY = Math.max(-100, Math.min(100, Math.round(drag.origY + dyPct)));
       setPhotoState((prev) => ({
         ...prev,
         subject: {
           ...prev.subject,
-          x: Math.max(-100, Math.min(100, Math.round(dragStartRef.current!.origX + dxPct))),
-          y: Math.max(-100, Math.min(100, Math.round(dragStartRef.current!.origY + dyPct))),
+          x: nextX,
+          y: nextY,
         },
       }));
     }
   };
 
-  const handlePhotoPointerUp = () => {
+  const handlePhotoPointerUp = (e?: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e && e.pointerType === 'touch') {
+      activeTouchPointersRef.current.delete(e.pointerId);
+    }
     setIsPainting(false);
     setIsDraggingSubject(false);
     lastPaintPtRef.current = null;
@@ -2875,28 +3016,6 @@ export default function BackgroundChanger() {
           {/* Canvas viewport (true layout zoom with m-auto so all 4 edges stay scrollable!) */}
           <div
             ref={canvasViewportRef}
-            onTouchStart={(e) => {
-              if (e.touches.length === 2) {
-                const d = Math.hypot(
-                  e.touches[0].clientX - e.touches[1].clientX,
-                  e.touches[0].clientY - e.touches[1].clientY
-                );
-                mainPinchRef.current = { startDist: Math.max(10, d), startZoom: zoom };
-              }
-            }}
-            onTouchMove={(e) => {
-              if (e.touches.length === 2 && mainPinchRef.current) {
-                const d = Math.hypot(
-                  e.touches[0].clientX - e.touches[1].clientX,
-                  e.touches[0].clientY - e.touches[1].clientY
-                );
-                const next = (mainPinchRef.current.startZoom * d) / mainPinchRef.current.startDist;
-                setZoom(Math.max(0.1, Math.min(4, +next.toFixed(2))));
-              }
-            }}
-            onTouchEnd={() => {
-              mainPinchRef.current = null;
-            }}
             className="flex-1 min-h-0 flex p-3 sm:p-6 overflow-auto overscroll-contain custom-scrollbar"
           >
             {mode === 'photo' ? (

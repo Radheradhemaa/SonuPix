@@ -970,6 +970,10 @@ export default function BackgroundRemover() {
 
   const startDrawing = (e: React.MouseEvent | React.TouchEvent) => {
     if (brushMode === 'magic') return;
+    if ('touches' in e && e.touches.length >= 2) {
+      stopDrawing();
+      return;
+    }
     if (e.cancelable) e.preventDefault();
     updateTouchupCursor(e, 'touches' in e);
     const pos = getCoords(e);
@@ -1001,6 +1005,10 @@ export default function BackgroundRemover() {
 
   const draw = (e: React.MouseEvent | React.TouchEvent) => {
     if (brushMode === 'magic') return;
+    if ('touches' in e && e.touches.length >= 2) {
+      stopDrawing();
+      return;
+    }
     if (e.cancelable) e.preventDefault();
     updateTouchupCursor(e, 'touches' in e);
     if (!isDrawing || !lastPosRef.current || !workCanvasRef.current || !canvasRef.current) return;

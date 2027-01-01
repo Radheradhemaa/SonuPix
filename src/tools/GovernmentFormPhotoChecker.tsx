@@ -476,7 +476,11 @@ export default function GovernmentFormPhotoChecker() {
     if (kind !== 'photo' || previewTab !== 'framed' || !uploaded) return;
     const canvas = previewCanvasRef.current;
     if (!canvas) return;
-    canvas.setPointerCapture(e.pointerId);
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore if pointer capture is unavailable or cancelled
+    }
     activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
     const pointers = Array.from(activePointersRef.current.values());
@@ -517,9 +521,11 @@ export default function GovernmentFormPhotoChecker() {
       const dx = pointers[1].x - pointers[0].x;
       const dy = pointers[1].y - pointers[0].y;
       const dist = Math.hypot(dx, dy);
+      const rawZoom = pinchStateRef.current.startZoom * (dist / pinchStateRef.current.startDist);
+      if (!Number.isFinite(rawZoom)) return;
       const nextZoom = Math.max(
-        0.35,
-        Math.min(6, Math.round((pinchStateRef.current.startZoom * (dist / pinchStateRef.current.startDist)) * 100) / 100)
+        0.1,
+        Math.min(6, Math.round(rawZoom * 100) / 100)
       );
 
       // Two-finger twist rotation with a gentle deadzone so normal pinching stays level
@@ -530,8 +536,11 @@ export default function GovernmentFormPhotoChecker() {
       if (!pinchStateRef.current.twistUnlocked && Math.abs(deltaAngle) >= 3) {
         pinchStateRef.current.twistUnlocked = true;
       }
-      const nextRot = pinchStateRef.current.twistUnlocked
-        ? Math.max(-20, Math.min(20, Math.round((pinchStateRef.current.startRotDeg + deltaAngle) * 10) / 10))
+      const rawRot = pinchStateRef.current.twistUnlocked
+        ? pinchStateRef.current.startRotDeg + deltaAngle
+        : (framingRef.current.rotationDeg ?? 0);
+      const nextRot = Number.isFinite(rawRot)
+        ? Math.max(-20, Math.min(20, Math.round(rawRot * 10) / 10))
         : (framingRef.current.rotationDeg ?? 0);
 
       setFraming((prev) => ({ ...prev, zoom: nextZoom, rotationDeg: nextRot }));

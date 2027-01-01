@@ -19,6 +19,12 @@ export default function PreviewPanel({ file, type }: PreviewPanelProps) {
   const [isFitToScreen, setIsFitToScreen] = useState(true);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const zoomRef = useRef(zoom);
+  const isFitRef = useRef(isFitToScreen);
+  useEffect(() => {
+    zoomRef.current = zoom;
+    isFitRef.current = isFitToScreen;
+  }, [zoom, isFitToScreen]);
   const pinchRef = useRef<{
     active: boolean;
     startDist: number;
@@ -84,7 +90,7 @@ export default function PreviewPanel({ file, type }: PreviewPanelProps) {
         pinchRef.current = {
           active: true,
           startDist: Math.max(10, dist),
-          startZoom: isFitToScreen ? 1.0 : zoom,
+          startZoom: isFitRef.current ? 1.0 : zoomRef.current,
           startMidX: (e.touches[0].clientX + e.touches[1].clientX) / 2,
           startMidY: (e.touches[0].clientY + e.touches[1].clientY) / 2,
           startSL: el.scrollLeft,
@@ -94,10 +100,14 @@ export default function PreviewPanel({ file, type }: PreviewPanelProps) {
         const now = Date.now();
         if (now - lastTapRef.current < 280) {
           e.preventDefault();
-          if (isFitToScreen) {
+          if (isFitRef.current) {
+            isFitRef.current = false;
+            zoomRef.current = 1.5;
             setIsFitToScreen(false);
             setZoom(1.5);
           } else {
+            isFitRef.current = true;
+            zoomRef.current = 1.0;
             setIsFitToScreen(true);
             setZoom(1.0);
             el.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
@@ -117,7 +127,11 @@ export default function PreviewPanel({ file, type }: PreviewPanelProps) {
         const dist = Math.hypot(dx, dy);
         const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
         const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
-        const nextZ = clampZoom(pinchRef.current.startZoom * (dist / pinchRef.current.startDist));
+        const rawNext = pinchRef.current.startZoom * (dist / pinchRef.current.startDist);
+        if (!Number.isFinite(rawNext)) return;
+        const nextZ = clampZoom(rawNext);
+        isFitRef.current = false;
+        zoomRef.current = nextZ;
         setIsFitToScreen(false);
         setZoom(nextZ);
         el.scrollLeft = pinchRef.current.startSL - (midX - pinchRef.current.startMidX);
@@ -141,7 +155,7 @@ export default function PreviewPanel({ file, type }: PreviewPanelProps) {
       el.removeEventListener('touchend', onTouchEnd);
       el.removeEventListener('touchcancel', onTouchEnd);
     };
-  }, [zoom, isFitToScreen]);
+  }, []);
 
   if (!file) return null;
 

@@ -219,7 +219,11 @@ function PanZoomImage({ src, alt, className, style }: { src: string; alt: string
   const containerRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const targetScrollRef = useRef<{ left: number; top: number } | null>(null);
+  const scaleRef = useRef(scale);
   const pinchRef = useRef<{ startDist: number; startScale: number } | null>(null);
+  useEffect(() => {
+    scaleRef.current = scale;
+  }, [scale]);
 
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0, scrollLeft: 0, scrollTop: 0 });
@@ -300,28 +304,62 @@ function PanZoomImage({ src, alt, className, style }: { src: string; alt: string
     return () => container.removeEventListener('wheel', handleWheel);
   }, []);
 
-  const handleTouchStart = (e: React.TouchEvent) => {
-    if (e.touches.length === 2) {
-      const dx = e.touches[0].clientX - e.touches[1].clientX;
-      const dy = e.touches[0].clientY - e.touches[1].clientY;
-      pinchRef.current = { startDist: Math.hypot(dx, dy), startScale: scale };
-    }
-  };
+  useEffect(() => {
+    const container = scrollRef.current;
+    if (!container) return;
 
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (e.touches.length === 2 && pinchRef.current && pinchRef.current.startDist > 0) {
-      e.preventDefault();
-      const dx = e.touches[0].clientX - e.touches[1].clientX;
-      const dy = e.touches[0].clientY - e.touches[1].clientY;
-      const dist = Math.hypot(dx, dy);
-      const next = pinchRef.current.startScale * (dist / pinchRef.current.startDist);
-      changeScale(() => next);
-    }
-  };
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 2) {
+        if (e.cancelable) e.preventDefault();
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        pinchRef.current = { startDist: Math.max(10, Math.hypot(dx, dy)), startScale: scaleRef.current };
+      }
+    };
 
-  const handleTouchEnd = () => {
-    pinchRef.current = null;
-  };
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length === 2 && pinchRef.current && pinchRef.current.startDist > 0) {
+        if (e.cancelable) e.preventDefault();
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const dist = Math.hypot(dx, dy);
+        const next = pinchRef.current.startScale * (dist / pinchRef.current.startDist);
+        if (!Number.isFinite(next)) return;
+        setScale((oldScale) => {
+          const newScale = clampPanZoom(next);
+          if (Math.abs(oldScale - newScale) < 0.001) return oldScale;
+          const cw = container.clientWidth;
+          const ch = container.clientHeight;
+          const cx = container.scrollLeft + cw / 2;
+          const cy = container.scrollTop + ch / 2;
+          const ratio = newScale / Math.max(0.01, oldScale);
+          targetScrollRef.current = {
+            left: Math.max(0, cx * ratio - cw / 2),
+            top: Math.max(0, cy * ratio - ch / 2),
+          };
+          scaleRef.current = newScale;
+          return newScale;
+        });
+      }
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2) {
+        pinchRef.current = null;
+      }
+    };
+
+    container.addEventListener('touchstart', onTouchStart, { passive: false });
+    container.addEventListener('touchmove', onTouchMove, { passive: false });
+    container.addEventListener('touchend', onTouchEnd);
+    container.addEventListener('touchcancel', onTouchEnd);
+    return () => {
+      container.removeEventListener('touchstart', onTouchStart);
+      container.removeEventListener('touchmove', onTouchMove);
+      container.removeEventListener('touchend', onTouchEnd);
+      container.removeEventListener('touchcancel', onTouchEnd);
+    };
+  }, []);
 
   const handleMouseDown = (e: React.MouseEvent) => {
     if (!scrollRef.current || scale <= 1) return;
@@ -418,9 +456,6 @@ function PanZoomImage({ src, alt, className, style }: { src: string; alt: string
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
         onMouseLeave={handleMouseUp}
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
       >
         <div
           className="m-auto shrink-0 flex items-center justify-center"

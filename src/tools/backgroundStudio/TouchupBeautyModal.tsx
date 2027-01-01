@@ -167,7 +167,26 @@ export default function TouchupBeautyModal({
     scrollLeft: number;
     scrollTop: number;
   } | null>(null);
-  const pinchRef = useRef<{ startDist: number; startZoom: number } | null>(null);
+  const activeTouchPointersRef = useRef<Set<number>>(new Set());
+  const pinchRef = useRef<{
+    active: boolean;
+    startDist: number;
+    startZoom: number;
+    startMidX: number;
+    startMidY: number;
+    startSL: number;
+    startST: number;
+    cooldownUntil: number;
+  }>({
+    active: false,
+    startDist: 0,
+    startZoom: 1,
+    startMidX: 0,
+    startMidY: 0,
+    startSL: 0,
+    startST: 0,
+    cooldownUntil: 0,
+  });
   const zoomRef = useRef(1);
   const wheelAnchorRef = useRef<{
     normX: number;
@@ -356,6 +375,77 @@ export default function TouchupBeautyModal({
     return () => vp.removeEventListener('wheel', onWheel);
   }, [open]);
 
+  // Native two-finger pinch zoom & pan (prevents accidental brush strokes & browser zoom conflicts)
+  useEffect(() => {
+    if (!open) return;
+    const vp = viewportRef.current;
+    if (!vp) return;
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 2) {
+        if (e.cancelable) e.preventDefault();
+        panStartRef.current = null;
+        isDrawingRef.current = false;
+        lastPtRef.current = null;
+        strokeSnapRef.current = null;
+        const t0 = e.touches[0];
+        const t1 = e.touches[1];
+        const d = Math.hypot(t0.clientX - t1.clientX, t0.clientY - t1.clientY);
+        pinchRef.current = {
+          active: true,
+          startDist: Math.max(10, d),
+          startZoom: zoomRef.current,
+          startMidX: (t0.clientX + t1.clientX) / 2,
+          startMidY: (t0.clientY + t1.clientY) / 2,
+          startSL: vp.scrollLeft,
+          startST: vp.scrollTop,
+          cooldownUntil: Date.now() + 220,
+        };
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length === 2 && pinchRef.current.active) {
+        if (e.cancelable) e.preventDefault();
+        const t0 = e.touches[0];
+        const t1 = e.touches[1];
+        const d = Math.hypot(t0.clientX - t1.clientX, t0.clientY - t1.clientY);
+        if (pinchRef.current.startDist <= 0) return;
+        const rawNext = (pinchRef.current.startZoom * d) / pinchRef.current.startDist;
+        if (!Number.isFinite(rawNext)) return;
+        const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, +rawNext.toFixed(2)));
+        zoomRef.current = nextZoom;
+        setZoom(nextZoom);
+
+        const midX = (t0.clientX + t1.clientX) / 2;
+        const midY = (t0.clientY + t1.clientY) / 2;
+        vp.scrollLeft = pinchRef.current.startSL - (midX - pinchRef.current.startMidX);
+        vp.scrollTop = pinchRef.current.startST - (midY - pinchRef.current.startMidY);
+      }
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2 && pinchRef.current.active) {
+        pinchRef.current.active = false;
+        pinchRef.current.cooldownUntil = Date.now() + 180;
+      }
+      if (e.touches.length === 0) {
+        activeTouchPointersRef.current.clear();
+      }
+    };
+
+    vp.addEventListener('touchstart', onTouchStart, { passive: false });
+    vp.addEventListener('touchmove', onTouchMove, { passive: false });
+    vp.addEventListener('touchend', onTouchEnd);
+    vp.addEventListener('touchcancel', onTouchEnd);
+    return () => {
+      vp.removeEventListener('touchstart', onTouchStart);
+      vp.removeEventListener('touchmove', onTouchMove);
+      vp.removeEventListener('touchend', onTouchEnd);
+      vp.removeEventListener('touchcancel', onTouchEnd);
+    };
+  }, [open]);
+
   const pushUndo = useCallback(() => {
     if (!workImageRef.current || !workMaskRef.current) return;
     undoStackRef.current = [
@@ -471,6 +561,22 @@ export default function TouchupBeautyModal({
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (showOriginal || splitMode) return;
+
+    if (e.pointerType === 'touch') {
+      activeTouchPointersRef.current.add(e.pointerId);
+      if (
+        activeTouchPointersRef.current.size >= 2 ||
+        pinchRef.current.active ||
+        Date.now() < pinchRef.current.cooldownUntil
+      ) {
+        panStartRef.current = null;
+        isDrawingRef.current = false;
+        lastPtRef.current = null;
+        strokeSnapRef.current = null;
+        return;
+      }
+    }
+
     if (tool === 'pan') {
       const vp = viewportRef.current;
       if (!vp) return;
@@ -480,13 +586,21 @@ export default function TouchupBeautyModal({
         scrollLeft: vp.scrollLeft,
         scrollTop: vp.scrollTop,
       };
-      e.currentTarget.setPointerCapture(e.pointerId);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore if pointer capture is unavailable or cancelled
+      }
       return;
     }
 
     const pt = getCanvasPoint(e.clientX, e.clientY);
     if (!pt || !workImageRef.current) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore if pointer capture is unavailable or cancelled
+    }
     pushUndo();
     strokeSnapRef.current = new Uint8ClampedArray(workImageRef.current.data);
     isDrawingRef.current = true;
@@ -495,6 +609,15 @@ export default function TouchupBeautyModal({
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (
+      e.pointerType === 'touch' &&
+      (activeTouchPointersRef.current.size >= 2 ||
+        pinchRef.current.active ||
+        Date.now() < pinchRef.current.cooldownUntil)
+    ) {
+      return;
+    }
+
     const canvas = displayCanvasRef.current;
     if (canvas) {
       const rect = canvas.getBoundingClientRect();
@@ -521,7 +644,10 @@ export default function TouchupBeautyModal({
     lastPtRef.current = { x: pt.x, y: pt.y };
   };
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (e?: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e && e.pointerType === 'touch') {
+      activeTouchPointersRef.current.delete(e.pointerId);
+    }
     panStartRef.current = null;
     if (!isDrawingRef.current) return;
     isDrawingRef.current = false;
@@ -529,30 +655,6 @@ export default function TouchupBeautyModal({
     strokeSnapRef.current = null;
     // Re-apply active beauty sliders smoothly over updated brush edits
     setEditTick((t) => t + 1);
-  };
-
-  // Mobile two-finger pinch zoom
-  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (e.touches.length === 2) {
-      const d = Math.hypot(
-        e.touches[0].clientX - e.touches[1].clientX,
-        e.touches[0].clientY - e.touches[1].clientY
-      );
-      pinchRef.current = { startDist: Math.max(10, d), startZoom: zoom };
-    }
-  };
-  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (e.touches.length === 2 && pinchRef.current) {
-      const d = Math.hypot(
-        e.touches[0].clientX - e.touches[1].clientX,
-        e.touches[0].clientY - e.touches[1].clientY
-      );
-      const nextZoom = (pinchRef.current.startZoom * d) / pinchRef.current.startDist;
-      setZoom(Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, +nextZoom.toFixed(2))));
-    }
-  };
-  const handleTouchEnd = () => {
-    pinchRef.current = null;
   };
 
   const handleApplyAndClose = () => {
@@ -724,9 +826,6 @@ export default function TouchupBeautyModal({
           {/* Scrollable Zoomable Viewport */}
           <div
             ref={viewportRef}
-            onTouchStart={handleTouchStart}
-            onTouchMove={handleTouchMove}
-            onTouchEnd={handleTouchEnd}
             className="flex-1 min-h-0 flex overflow-auto overscroll-contain custom-scrollbar p-4"
           >
             <div

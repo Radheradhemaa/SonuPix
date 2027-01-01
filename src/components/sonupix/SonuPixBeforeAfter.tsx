@@ -33,7 +33,11 @@ export default function SonuPixBeforeAfter({
 
   const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
     draggingRef.current = true;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore if pointer capture is unavailable or cancelled
+    }
     updatePosition(e.clientX);
   };
 
