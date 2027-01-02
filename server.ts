@@ -50,7 +50,7 @@ async function startServer() {
     res.json({ ok: true });
   });
 
-  // Serve ONNX Runtime WASM binary directly from node_modules
+  // Serve ONNX Runtime WASM binary & MJS glue directly from node_modules
   app.get("/ort/ort-wasm-simd-threaded.asyncify.wasm", (_req, res) => {
     const wasmFile = path.resolve(
       __dirname,
@@ -63,6 +63,20 @@ async function startServer() {
     res.setHeader("Content-Type", "application/wasm");
     res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
     res.sendFile(wasmFile);
+  });
+
+  app.get("/ort/ort-wasm-simd-threaded.asyncify.mjs", (_req, res) => {
+    const mjsFile = path.resolve(
+      __dirname,
+      "node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.mjs"
+    );
+    if (!fs.existsSync(mjsFile)) {
+      res.status(404).end();
+      return;
+    }
+    res.setHeader("Content-Type", "text/javascript; charset=utf-8");
+    res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+    res.sendFile(mjsFile);
   });
 
   // Same-origin speed test endpoints (zero CORS, streaming, bounded memory)

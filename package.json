@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "tsx server.ts",
     "start": "node server.ts",
-    "build": "node generate-sitemap.js && node scripts/build-workers.mjs && vite build && node generate-seo-pages.js",
+    "build": "node generate-sitemap.js && node scripts/build-workers.mjs && vite build && node scripts/copy-ort-assets.mjs && node generate-seo-pages.js",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "eslint ."
