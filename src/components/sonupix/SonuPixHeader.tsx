@@ -133,9 +133,7 @@ export default function SonuPixHeader({
               <span className="hidden sm:inline text-xs font-medium">Search</span>
             </button>
 
-            <div className="hidden sm:block">
-              <LanguageSelector compact />
-            </div>
+            <LanguageSelector compact />
 
             <button
               type="button"

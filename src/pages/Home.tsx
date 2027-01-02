@@ -31,23 +31,23 @@ import {
 } from '../components/sonupix';
 import SEO from '../components/SEO';
 
-import heroStudioImg from '../assets/images/sonupix_hero_studio_1798702374279.jpg';
-import showcaseBgImg from '../assets/images/sonupix_showcase_bg_1798702373316.jpg';
-import showcasePassportImg from '../assets/images/sonupix_showcase_passport_1798702375254.jpg';
-import showcaseCreativeImg from '../assets/images/sonupix_showcase_creative_1798702374820.jpg';
+import heroStudioImg from '../assets/images/sonupix_hero_multitools_1798876508375.jpg';
+import showcaseBgImg from '../assets/images/sonupix_bg_studio_showcase_1798876506744.jpg';
+import showcasePassportImg from '../assets/images/sonupix_passport_sheet_showcase_1798876510084.jpg';
+import showcaseCreativeImg from '../assets/images/sonupix_creative_multitool_showcase_1798876508538.jpg';
 
 const SHOWCASE_IMAGES: Partial<Record<SonuPixCategoryId, { src: string; alt: string }>> = {
   'background-editing': {
     src: showcaseBgImg,
-    alt: 'Studio portrait with clean background replacement',
+    alt: 'Portrait background remover and blue studio backdrop replacement preview',
   },
   'passport-id': {
     src: showcasePassportImg,
-    alt: 'Printed passport and ID photo sheet layout',
+    alt: 'Glossy printed A4 passport photo sheet with scissors, ruler, and ID card',
   },
   'creative-design': {
     src: showcaseCreativeImg,
-    alt: 'Creative design flat-lay with cards, prints, and swatches',
+    alt: 'Creative multi-tool print desk with photo collage, stickers, ID badge, cards, and swatches',
   },
 };
 
@@ -288,11 +288,12 @@ export default function Home({ categoryProp }: HomeProps) {
               <div className="relative rounded-2xl overflow-hidden border border-border bg-surface shadow-2xl shadow-black/45">
                 <img
                   src={heroStudioImg}
-                  alt="SonuPix online photo and document editing workspace"
+                  alt="SonuPix multi-tool photo editing desk featuring passport photo grid, ID cards, camera, and color swatches"
                   width={1280}
                   height={720}
                   fetchPriority="high"
                   decoding="async"
+                  referrerPolicy="no-referrer"
                   className="w-full h-auto aspect-[16/9] object-cover block"
                 />
                 <div

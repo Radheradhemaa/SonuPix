@@ -31,7 +31,8 @@ export default function SonuPixCategoryCard({
           alt={imageAlt || category.name}
           loading="lazy"
           decoding="async"
-          className="absolute inset-0 w-full h-full object-cover object-center opacity-75 group-hover:scale-[1.04] group-hover:opacity-90 transition-all duration-300"
+          referrerPolicy="no-referrer"
+          className="absolute inset-0 w-full h-full object-cover object-[50%_22%] opacity-85 group-hover:scale-[1.04] group-hover:opacity-95 transition-all duration-300"
         />
         <div
           className="absolute inset-0 bg-gradient-to-t from-[#0B1120] via-[#0B1120]/70 to-transparent"

@@ -10,12 +10,7 @@ import {
   AlertCircle,
   RefreshCw,
   RotateCcw,
-  Home,
   ArrowLeft,
-  Menu,
-  Grid3X3,
-  Image as ImageIcon,
-  FileText,
   MessageCircle,
   Facebook,
   Instagram,
@@ -177,24 +172,10 @@ export function SonupixHeader({
   onTriggerUpload,
   onStartOver,
 }: SonupixHeaderProps) {
-  const [isNavOpen, setIsNavOpen] = useState(false);
-  const navMenuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!isNavOpen) return;
-    const handleOutsideClick = (event: MouseEvent) => {
-      if (navMenuRef.current && !navMenuRef.current.contains(event.target as Node)) {
-        setIsNavOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleOutsideClick);
-    return () => document.removeEventListener('mousedown', handleOutsideClick);
-  }, [isNavOpen]);
-
   return (
     <header className="sticky top-0 z-40 bg-white border-b border-slate-200/90">
       <div className="max-w-[1200px] mx-auto px-2.5 sm:px-5 h-12 sm:h-[52px] flex items-center justify-between gap-2">
-        {/* Left: Back to Home + Brand + Menu */}
+        {/* Left: Back to Home */}
         <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
           <Link
             to="/"
@@ -205,97 +186,6 @@ export function SonupixHeader({
             <ArrowLeft className="w-3.5 h-3.5 text-slate-500 shrink-0" />
             <span className="hidden sm:inline">Home</span>
           </Link>
-
-          <Link
-            to="/"
-            className="inline-flex items-center gap-1.5 shrink-0 group focus:outline-none"
-            aria-label="sonupix Home"
-          >
-            <svg
-              viewBox="0 0 40 32"
-              className="w-6 h-5 shrink-0 transition-transform duration-200 group-hover:scale-105"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-              aria-hidden="true"
-            >
-              <path
-                d="M12.5 3.5H23.5L26 7H32.5C34.7091 7 36.5 8.79086 36.5 11V24.5C36.5 26.7091 34.7091 28.5 32.5 28.5H7.5C5.29086 28.5 3.5 26.7091 3.5 24.5V11C3.5 8.79086 5.29086 7 7.5 7H10L12.5 3.5Z"
-                stroke="#0F172A"
-                strokeWidth="2.8"
-                strokeLinejoin="round"
-              />
-              <circle cx="20" cy="17.5" r="5.2" stroke="#7C3AED" strokeWidth="2.8" />
-            </svg>
-            <span className="text-[15px] sm:text-[17px] font-extrabold tracking-[-0.03em] leading-none">
-              <span className="text-[#0F172A]">Sonu</span>
-              <span className="text-[#7C3AED]">Pix</span>
-            </span>
-          </Link>
-
-          {/* Compact Navigation Menu Dropdown */}
-          <div className="relative" ref={navMenuRef}>
-            <button
-              type="button"
-              onClick={() => setIsNavOpen((prev) => !prev)}
-              aria-expanded={isNavOpen}
-              aria-label="Open navigation menu"
-              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Menu className="w-3.5 h-3.5 text-slate-600 shrink-0" />
-              <span className="hidden md:inline">Menu</span>
-              <ChevronDown className={`w-3 h-3 text-slate-400 transition-transform ${isNavOpen ? 'rotate-180' : ''}`} />
-            </button>
-
-            {isNavOpen && (
-              <div className="absolute left-0 top-full mt-1.5 w-52 bg-white border border-slate-200 rounded-xl shadow-lg py-1.5 z-50">
-                <Link
-                  to="/"
-                  onClick={() => setIsNavOpen(false)}
-                  className="flex items-center gap-2 px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-violet-50/70 hover:text-[#6D28D9] transition-colors"
-                >
-                  <Home className="w-3.5 h-3.5 text-[#7C3AED]" />
-                  <span>Go to Homepage</span>
-                </Link>
-                <Link
-                  to="/all"
-                  onClick={() => setIsNavOpen(false)}
-                  className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
-                >
-                  <Grid3X3 className="w-3.5 h-3.5 text-slate-500" />
-                  <span>All sonupix</span>
-                </Link>
-                <Link
-                  to="/image"
-                  onClick={() => setIsNavOpen(false)}
-                  className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
-                >
-                  <ImageIcon className="w-3.5 h-3.5 text-slate-500" />
-                  <span>Image Tools</span>
-                </Link>
-                <Link
-                  to="/pdf"
-                  onClick={() => setIsNavOpen(false)}
-                  className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
-                >
-                  <FileText className="w-3.5 h-3.5 text-slate-500" />
-                  <span>PDF Tools</span>
-                </Link>
-                {mode === 'editor' && onStartOver && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsNavOpen(false);
-                      onStartOver();
-                    }}
-                    className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 border-t border-slate-100 mt-1 pt-2 text-left cursor-pointer"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
-                    <span>Passport Start Screen</span>
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
         </div>
 
         {/* Center 5-Step Progress Tabs on Desktop in Editor Mode */}
